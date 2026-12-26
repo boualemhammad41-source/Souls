@@ -1,0 +1,6 @@
+{
+  "name": "طريق الظلام",
+  "description": "لعبة أكشن سولز ثلاثية الأبعاد بمنظور الشخص الثالث في وادي ياباني غامض: استكشاف، قتال بالتوازن والصد المثالي، شخصيات، مهام متشعبة، وسجل للأساطير والتاريخ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

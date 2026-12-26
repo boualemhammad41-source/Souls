@@ -1,0 +1,14 @@
+{
+  "appId": "com.kagetsuro.pathofshadows",
+  "appName": "طريق الظلام",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#05080d"
+  }
+}

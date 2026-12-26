@@ -1,0 +1,533 @@
+import * as T from 'three';
+import { V, groundY } from './world';
+import { FoeMesh, MoveKey } from './combat';
+import { StatusKind } from './statusEffects';
+import { BLOODSMOKE_DUR, BLOODSMOKE_RAD, SmokeZoneBounds } from './ninjutsu';
+import { disposeOwned } from './engineHelpers';
+
+export interface FoeShot {
+  kind: 'arrow' | 'orb' | 'flask' | 'cannon';
+  m: T.Object3D;
+  v: T.Vector3;
+  life: number;
+  src: FoeMesh;
+  grav?: number;
+  dmg: number;
+  reflected?: boolean;
+}
+
+export interface VenomZone {
+  m: T.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  rad: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface SmokeZone extends SmokeZoneBounds {
+  m: T.Group;
+  discMat: T.MeshBasicMaterial;
+  puffMats: T.MeshBasicMaterial[];
+}
+
+export interface BoltStrike {
+  m: T.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  rad: number;
+  t: number;
+  dur: number;
+  src: FoeMesh;
+}
+
+export interface FoeWave {
+  m: T.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  rad: number;
+  maxRad: number;
+  spd: number;
+  kind: 'slam' | 'terror';
+  hit: boolean;
+}
+
+export interface SpecialHazardsContext {
+  S: T.Scene;
+  P: T.Object3D;
+  foes: FoeMesh[];
+  M: (color: number, em?: number) => T.MeshStandardMaterial;
+  me: {
+    dead: number;
+    hp: number;
+    po: number;
+    stun: number;
+    block: boolean;
+    since: number;
+    win: number;
+    buffD: number;
+    lightning: { t: number; dur: number; src: FoeMesh | null } | null;
+  };
+  skyBoltMove: MoveKey;
+  hasSkill: (id: string) => boolean;
+  getHeight: () => number;
+  getVy: () => number;
+  setVy: (v: number) => void;
+  getRoll: () => number;
+  isSwimming: () => boolean;
+  isSakuraDance?: () => boolean;
+  fwd: () => T.Vector3;
+  burst: (v: T.Vector3, freq: number, pwr: number, col?: number) => void;
+  spawnSlashWave: (pos: T.Vector3, scale: number, col: number, yOff?: number, tiltX?: number) => void;
+  spawnLightningBolt: (from: T.Vector3, to: T.Vector3, col?: number) => void;
+  sound: (f: number, d: number) => void;
+  say: (t: string, d?: number) => void;
+  dmg: (f: FoeMesh, hp: number, po: number, stop_: boolean) => void;
+  addPlayerPo: (n: number) => void;
+  inflictPlayerStatus: (kind: StatusKind, amount: number) => void;
+  inflictFoeStatus: (f: FoeMesh, kind: StatusKind, amount: number) => void;
+  registerDeflectChain: (pt: T.Vector3, freqBase?: number) => number;
+  catchLightning: (f: FoeMesh, a: { k: MoveKey; done?: boolean }) => void;
+  onIncomingHit?: (
+    src: FoeMesh | null,
+    kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'slam' | 'terror' | 'bolt',
+    pt: T.Vector3,
+    dmgVal: number
+  ) => 'reflect' | 'absorb' | 'evade' | 'none';
+  die: () => void;
+}
+
+export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
+  const {
+    S,
+    P,
+    foes,
+    M,
+    me,
+    skyBoltMove,
+    hasSkill,
+    getHeight,
+    getVy,
+    setVy,
+    getRoll,
+    isSwimming,
+    isSakuraDance,
+    fwd,
+    burst,
+    spawnSlashWave,
+    spawnLightningBolt,
+    sound,
+    say,
+    dmg,
+    addPlayerPo,
+    inflictPlayerStatus,
+    inflictFoeStatus,
+    registerDeflectChain,
+    catchLightning,
+    onIncomingHit,
+    die,
+  } = ctx;
+
+  const foeShots: FoeShot[] = [];
+  const venomZones: VenomZone[] = [];
+  const smokeZones: SmokeZone[] = [];
+  const boltStrikes: BoltStrike[] = [];
+  const foeWaves: FoeWave[] = [];
+
+  function clearSpecialHazards() {
+    while (foeShots.length) {
+      const s = foeShots.pop()!;
+      S.remove(s.m);
+      disposeOwned(s.m);
+    }
+    while (venomZones.length) {
+      const z = venomZones.pop()!;
+      S.remove(z.m);
+      disposeOwned(z.m);
+    }
+    while (smokeZones.length) {
+      const z = smokeZones.pop()!;
+      S.remove(z.m);
+      disposeOwned(z.m);
+    }
+    while (boltStrikes.length) {
+      const b = boltStrikes.pop()!;
+      S.remove(b.m);
+      disposeOwned(b.m);
+    }
+    while (foeWaves.length) {
+      const wv = foeWaves.pop()!;
+      S.remove(wv.m);
+      disposeOwned(wv.m);
+    }
+  }
+
+  function spawnFoeShot(kind: FoeShot['kind'], src: FoeMesh, from: T.Vector3, vel: T.Vector3, dmgVal: number, life = 3.2, grav = 0) {
+    let m: T.Object3D;
+    if (kind === 'arrow') {
+      const grpA = new T.Group();
+      const shaft = new T.Mesh(new T.BoxGeometry(0.045, 0.045, 1.15), M(0x8a6a42, 0x22160a));
+      const tip = new T.Mesh(new T.ConeGeometry(0.06, 0.22, 4), M(0xff7838, 0xc83a00));
+      tip.rotation.x = Math.PI / 2;
+      tip.position.z = 0.62;
+      grpA.add(shaft, tip);
+      grpA.position.copy(from);
+      grpA.lookAt(from.clone().add(vel));
+      S.add(grpA);
+      m = grpA;
+    } else if (kind === 'orb') {
+      const mat = new T.MeshStandardMaterial({ color: 0xcc64ff, emissive: 0x8e1de8, emissiveIntensity: 1.8, transparent: true, opacity: 0.9 });
+      mat.userData.ownedMat = true;
+      m = new T.Mesh(new T.SphereGeometry(0.28, 9, 7), mat);
+      m.position.copy(from);
+      S.add(m);
+    } else if (kind === 'cannon') {
+      const grpC = new T.Group();
+      const core = new T.Mesh(new T.SphereGeometry(0.25, 9, 7), M(0x22262e, 0xd84410));
+      const emberMat = new T.MeshBasicMaterial({ color: 0xff7020, transparent: true, opacity: 0.58 });
+      emberMat.userData.ownedMat = true;
+      const glow = new T.Mesh(new T.SphereGeometry(0.35, 8, 6), emberMat);
+      grpC.add(core, glow);
+      grpC.position.copy(from);
+      S.add(grpC);
+      m = grpC;
+    } else {
+      const mat = new T.MeshStandardMaterial({ color: 0x4cff78, emissive: 0x168830, emissiveIntensity: 1.2 });
+      mat.userData.ownedMat = true;
+      m = new T.Mesh(new T.SphereGeometry(0.2, 8, 6), mat);
+      m.position.copy(from);
+      S.add(m);
+    }
+    foeShots.push({ kind, m, v: vel.clone(), life, src, grav, dmg: dmgVal });
+  }
+
+  function spawnVenomZone(x: number, y: number, z: number, rad = 3.1, maxLife = 4.5) {
+    const geo = new T.CircleGeometry(rad, 18);
+    const mat = new T.MeshBasicMaterial({ color: 0x3ce860, transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false });
+    mat.userData.ownedMat = true;
+    const m = new T.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.14, z);
+    S.add(m);
+    venomZones.push({ m, x, y, z, rad, life: maxLife, maxLife });
+    burst(V(x, y + 0.35, z), 260, 0.05, 0x4cff78);
+  }
+
+  function spawnSmokeZone(x: number, y: number, z: number, rad = BLOODSMOKE_RAD, maxLife = BLOODSMOKE_DUR) {
+    const grp = new T.Group();
+    grp.position.set(x, y, z);
+    const discMat = new T.MeshBasicMaterial({ color: 0x8e1222, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false });
+    discMat.userData.ownedMat = true;
+    const disc = new T.Mesh(new T.CircleGeometry(rad, 24), discMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.18;
+    grp.add(disc);
+    const puffMats: T.MeshBasicMaterial[] = [];
+    for (let i = 0; i < 9; i++) {
+      const pMat = new T.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xa6182c : 0x560a14,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      });
+      pMat.userData.ownedMat = true;
+      const puff = new T.Mesh(new T.SphereGeometry(rad * (0.28 + (i % 3) * 0.08), 8, 6), pMat);
+      const ang = (i / 9) * Math.PI * 2;
+      const rr = i === 0 ? 0 : rad * (0.25 + (i % 2) * 0.25);
+      puff.position.set(Math.cos(ang) * rr, 1.05 + (i % 3) * 0.55, Math.sin(ang) * rr);
+      puff.scale.y = 0.65;
+      grp.add(puff);
+      puffMats.push(pMat);
+    }
+    S.add(grp);
+    smokeZones.push({ m: grp, discMat, puffMats, x, y, z, rad, life: maxLife, maxLife });
+    spawnSlashWave(V(x, y + 0.25, z), rad * 0.85, 0xc82438, 1.0);
+    burst(V(x, y + 1.1, z), 520, 0.14, 0x9c1828);
+  }
+
+  function spawnBoltStrike(src: FoeMesh, x: number, y: number, z: number, rad = 2.65, dur = 0.95) {
+    const geo = new T.RingGeometry(0.2, rad, 24);
+    const mat = new T.MeshBasicMaterial({ color: 0x5ce8ff, transparent: true, opacity: 0.65, side: T.DoubleSide, depthWrite: false });
+    mat.userData.ownedMat = true;
+    const m = new T.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.16, z);
+    S.add(m);
+    boltStrikes.push({ m, x, y, z, rad, t: 0, dur, src });
+    sound(1550, 0.12);
+    say('⚡ صاعقة سماوية! اقفز للامساك بالبرق!', 0.9);
+  }
+
+  function spawnFoeWave(x: number, y: number, z: number, maxRad: number, spd: number, kind: 'slam' | 'terror') {
+    const col = kind === 'slam' ? 0xff7020 : 0xc658ff;
+    const geo = new T.RingGeometry(0.75, 1.0, 28);
+    const mat = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false });
+    mat.userData.ownedMat = true;
+    const m = new T.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.22, z);
+    m.scale.setScalar(0.5);
+    S.add(m);
+    foeWaves.push({ m, x, y, z, rad: 0.8, maxRad, spd, kind, hit: false });
+  }
+
+  function updateSpecialFoes(dt: number) {
+    const p = P.position;
+    const h = getHeight();
+    const roll = getRoll();
+    const swim = isSwimming();
+    // Projectiles: arrows, homing terror orbs, arcing venom flasks
+    for (let i = foeShots.length - 1; i >= 0; i--) {
+      const s = foeShots[i];
+      s.life -= dt;
+      if (s.kind === 'orb' && !s.reflected && !me.dead) {
+        const want = V(p.x - s.m.position.x, p.y + 1.15 - s.m.position.y, p.z - s.m.position.z).normalize();
+        const spd = s.v.length() || 7.2;
+        s.v.lerp(want.multiplyScalar(spd), Math.min(1, dt * 3.0)).setLength(spd);
+        s.m.rotation.y += dt * 4;
+      }
+      if (s.grav) s.v.y -= s.grav * dt;
+      s.m.position.addScaledVector(s.v, dt);
+      if (s.kind === 'arrow') s.m.lookAt(s.m.position.clone().add(s.v));
+      let done = s.life <= 0;
+
+      if (s.kind === 'flask' && s.m.position.y <= groundY(s.m.position.x, s.m.position.z) + 0.2) {
+        const fy = groundY(s.m.position.x, s.m.position.z);
+        spawnVenomZone(s.m.position.x, fy, s.m.position.z);
+        done = true;
+      } else if (s.kind === 'cannon' && s.m.position.y <= groundY(s.m.position.x, s.m.position.z) + 0.22) {
+        const fy = groundY(s.m.position.x, s.m.position.z);
+        spawnSlashWave(V(s.m.position.x, fy + 0.15, s.m.position.z), 2.5, 0xff6218, 0.8);
+        burst(V(s.m.position.x, fy + 0.4, s.m.position.z), 210, 0.09, 0xff6218);
+        sound(140, 0.22);
+        if (!me.dead && Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 2.6 && Math.abs(p.y - fy) < 2.1) {
+          if (!(roll > 0.08 && roll < 0.65) && h < 0.4) {
+            const cInt = onIncomingHit ? onIncomingHit(s.src, 'cannon', s.m.position, s.dmg * 0.72) : 'none';
+            if (cInt === 'none') {
+              me.hp -= s.dmg * 0.72 * (me.buffD > 0 ? 0.7 : 1);
+              me.stun = Math.max(me.stun, 0.38);
+              inflictPlayerStatus('burn', 38);
+              if (me.hp <= 0) die();
+            }
+          }
+        }
+        done = true;
+      } else if (s.reflected) {
+        const hitF = foes.find((f) => !f.u.dead && !(f.u.ally && f.u.ally > 0) && f.position.distanceTo(s.m.position) < 1.2 * f.scale.y);
+        if (hitF) {
+          dmg(hitF, s.dmg * (s.kind === 'cannon' ? 2.4 : 2.2), s.kind === 'cannon' ? 50 : 42, true);
+          if (s.kind === 'orb') inflictFoeStatus(hitF, 'terror', 55);
+          else if (s.kind === 'cannon') inflictFoeStatus(hitF, 'burn', 58);
+          burst(s.m.position, 1500, 0.09, s.kind === 'orb' ? 0xcc64ff : s.kind === 'cannon' ? 0xff6218 : 0xffd27a);
+          done = true;
+        }
+      } else if (!me.dead && s.m.position.distanceTo(V(p.x, p.y + 1.1, p.z)) < (s.kind === 'orb' || s.kind === 'cannon' ? 0.9 : 0.72)) {
+        const intercept = onIncomingHit ? onIncomingHit(s.src, s.kind, s.m.position, s.dmg) : 'none';
+        if (intercept === 'evade') {
+          done = true;
+        } else if (intercept === 'reflect') {
+          s.reflected = true;
+          s.life = 2.0;
+          const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+          s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
+        } else if (intercept === 'absorb') {
+          done = true;
+        } else if (roll > 0.05 && roll < 0.72) {
+          // dodged cleanly
+        } else if (me.block && me.stun <= 0 && (h <= 0.12 || hasSkill('mid_air_deflect'))) {
+          const airShotDeflect = h > 0.12;
+          if (me.since < me.win) {
+            // Deflect projectile back at sender and advance Deflect Chain!
+            const ch = registerDeflectChain(s.m.position, airShotDeflect ? 1980 : 1920);
+            s.reflected = true;
+            s.life = 2.0;
+            if (airShotDeflect) setVy(Math.max(getVy(), 2.0));
+            const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+            s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
+            say(
+              (airShotDeflect ? 'صدّ جوي: ' : '') +
+                (s.kind === 'orb' ? 'صدّيت كرة الرعب وأعدتها!' : s.kind === 'cannon' ? 'صدّيت قذيفة المدفع وأعدتها!' : 'صدّيت السهم وأعدته!') +
+                (ch >= 2 ? ` ×${ch}` : ''),
+              0.95
+            );
+          } else {
+            addPlayerPo(s.kind === 'cannon' ? 22 : s.kind === 'orb' ? 16 : 12);
+            if (s.kind === 'orb') inflictPlayerStatus('terror', 16);
+            else if (s.kind === 'cannon') inflictPlayerStatus('burn', 12);
+            burst(s.m.position, 800, 0.04);
+            done = true;
+          }
+        } else {
+          me.hp -= s.dmg * (me.buffD > 0 ? 0.7 : 1);
+          me.stun = Math.max(me.stun, s.kind === 'cannon' ? 0.42 : 0.28);
+          if (s.kind === 'orb') inflictPlayerStatus('terror', 38);
+          else if (s.kind === 'cannon') inflictPlayerStatus('burn', 48);
+          else if (s.kind === 'flask') {
+            inflictPlayerStatus('poison', 45);
+            spawnVenomZone(s.m.position.x, groundY(s.m.position.x, s.m.position.z), s.m.position.z);
+          }
+          burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.07, s.kind === 'orb' ? 0xcc64ff : 0xff6230);
+          if (me.hp <= 0) die();
+          done = true;
+        }
+      }
+      if (done) {
+        S.remove(s.m);
+        disposeOwned(s.m);
+        foeShots.splice(i, 1);
+      }
+    }
+
+    // Lingering Venom Clouds
+    for (let i = venomZones.length - 1; i >= 0; i--) {
+      const z = venomZones[i];
+      z.life -= dt;
+      const mat = z.m.material as T.MeshBasicMaterial;
+      mat.opacity = Math.max(0, (z.life / z.maxLife) * 0.45);
+      const pulse = 1 + Math.sin(performance.now() * 0.006 + i) * 0.05;
+      z.m.scale.setScalar(pulse);
+      if (!me.dead && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
+        inflictPlayerStatus('poison', 36 * dt);
+      }
+      if (z.life <= 0) {
+        S.remove(z.m);
+        disposeOwned(z.m);
+        venomZones.splice(i, 1);
+      }
+    }
+
+    // Bloodsmoke Ninjutsu Clouds
+    for (let i = smokeZones.length - 1; i >= 0; i--) {
+      const z = smokeZones[i];
+      z.life -= dt;
+      const ratio = Math.max(0, z.life / Math.max(0.1, z.maxLife));
+      z.discMat.opacity = ratio * 0.48;
+      for (let pi = 0; pi < z.puffMats.length; pi++) {
+        z.puffMats[pi].opacity = ratio * 0.34;
+      }
+      const pulse = 1 + Math.sin(performance.now() * 0.004 + i) * 0.05;
+      z.m.scale.set(pulse, 1 + (1 - ratio) * 0.22, pulse);
+      z.m.rotation.y += dt * 0.18;
+      if (Math.random() < dt * 8) {
+        const ang = Math.random() * Math.PI * 2;
+        const rr = Math.random() * z.rad * 0.75;
+        burst(V(z.x + Math.cos(ang) * rr, z.y + 1.0, z.z + Math.sin(ang) * rr), 180, 0.04, 0x9c1828);
+      }
+      for (let fi = 0; fi < foes.length; fi++) {
+        const o = foes[fi];
+        const ou = o.u;
+        if (ou.dead || ou.y.boss || (ou.ally && ou.ally > 0) || ou.broken > 0) continue;
+        if (Math.hypot(o.position.x - z.x, o.position.z - z.z) < z.rad + 1.2 && Math.abs(o.position.y - z.y) < 3.4) {
+          ou.st = 'sus';
+          ou.alert = Math.min(ou.alert, 0.2);
+          ou.lost = 0;
+          ou.a = null;
+          ou.aimKind = undefined;
+          ou.queue = [];
+        }
+      }
+      if (z.life <= 0) {
+        S.remove(z.m);
+        disposeOwned(z.m);
+        smokeZones.splice(i, 1);
+      }
+    }
+
+    // Storm Caller Sky Lightning Telegraph Strikes (catchable in mid-air!)
+    for (let i = boltStrikes.length - 1; i >= 0; i--) {
+      const b = boltStrikes[i];
+      b.t += dt;
+      const prog = Math.min(1, b.t / b.dur);
+      b.m.scale.setScalar(1.15 - prog * 0.4);
+      (b.m.material as T.MeshBasicMaterial).opacity = 0.35 + prog * 0.6;
+      const canCatchAir = h > 0.22 || !!isSakuraDance?.();
+      if (b.t >= b.dur - 0.14 && !me.dead && !me.lightning && canCatchAir && Math.hypot(p.x - b.x, p.z - b.z) < b.rad + 0.85 && Math.abs(p.y - b.y) < 3.6) {
+        catchLightning(b.src, { k: skyBoltMove, done: false });
+        spawnLightningBolt(V(b.x, b.y + 11, b.z), P.position.clone().setY(P.position.y + 1.3), 0x72f4ff);
+        S.remove(b.m);
+        disposeOwned(b.m);
+        boltStrikes.splice(i, 1);
+        continue;
+      }
+      if (b.t >= b.dur) {
+        spawnLightningBolt(V(b.x, b.y + 11, b.z), V(b.x, b.y + 0.2, b.z), 0x72f4ff);
+        burst(V(b.x, b.y + 0.6, b.z), 1600, 0.1, 0x6af0ff);
+        sound(190, 0.26);
+        if (!me.dead && Math.hypot(p.x - b.x, p.z - b.z) < b.rad + 0.65 && Math.abs(p.y - b.y) < 3.4) {
+          const bInt = onIncomingHit ? onIncomingHit(b.src, 'bolt', V(p.x, p.y + 1.2, p.z), 24 * (swim ? 1.35 : 1)) : 'none';
+          if (bInt !== 'none') {
+            // Handled by Mist Raven (Aged/Great) or Lilac Umbrella
+          } else if (h > 0.22 || !!isSakuraDance?.()) {
+            catchLightning(b.src, { k: skyBoltMove, done: false });
+          } else if (!(roll > 0.05 && roll < 0.65)) {
+            me.hp -= 24 * (swim ? 1.35 : 1) * (me.buffD > 0 ? 0.7 : 1);
+            me.stun = Math.max(me.stun, 0.45);
+            inflictPlayerStatus('lightning', 65);
+            if (me.hp <= 0) die();
+          }
+        }
+        S.remove(b.m);
+        disposeOwned(b.m);
+        boltStrikes.splice(i, 1);
+      }
+    }
+
+    // Expanding Ground Waves (Colossus Magma Slam & Wraith Terror Pulse)
+    for (let i = foeWaves.length - 1; i >= 0; i--) {
+      const wv = foeWaves[i];
+      wv.rad += wv.spd * dt;
+      wv.m.scale.setScalar(wv.rad);
+      (wv.m.material as T.MeshBasicMaterial).opacity = Math.max(0, 1 - wv.rad / wv.maxRad) * 0.85;
+      const distP = Math.hypot(p.x - wv.x, p.z - wv.z);
+      if (!wv.hit && !me.dead && Math.abs(distP - wv.rad) < 0.85 && Math.abs(p.y - wv.y) < 2.0) {
+        if (wv.kind === 'slam') {
+          // Jump over the shockwave to dodge cleanly, or block/evade via Umbrella/Mist Raven!
+          if (h < 0.35 && !(roll > 0.08 && roll < 0.62)) {
+            wv.hit = true;
+            const wInt = onIncomingHit ? onIncomingHit(null, 'slam', V(p.x, p.y + 0.6, p.z), 26) : 'none';
+            if (wInt === 'none') {
+              me.hp -= 26 * (me.buffD > 0 ? 0.7 : 1);
+              me.stun = Math.max(me.stun, 0.5);
+              addPlayerPo(26);
+              burst(V(p.x, p.y + 0.5, p.z), 140, 0.09, 0xff7020);
+              say('موجة ارتطام! اقفز فوقها!', 0.9);
+              if (me.hp <= 0) die();
+            }
+          }
+        } else {
+          if (!(roll > 0.08 && roll < 0.62)) {
+            wv.hit = true;
+            const tInt = onIncomingHit ? onIncomingHit(null, 'terror', V(p.x, p.y + 1.0, p.z), 12) : 'none';
+            if (tInt === 'none') {
+              me.hp -= 12 * (me.buffD > 0 ? 0.7 : 1);
+              inflictPlayerStatus('terror', 42);
+              burst(V(p.x, p.y + 1.0, p.z), 190, 0.07, 0xc864ff);
+              if (me.hp <= 0) die();
+            }
+          }
+        }
+      }
+      if (wv.rad >= wv.maxRad) {
+        S.remove(wv.m);
+        disposeOwned(wv.m);
+        foeWaves.splice(i, 1);
+      }
+    }
+  }
+
+  return {
+    foeShots,
+    smokeZones,
+    venomZones,
+    clearSpecialHazards,
+    spawnFoeShot,
+    spawnVenomZone,
+    spawnSmokeZone,
+    spawnBoltStrike,
+    spawnFoeWave,
+    updateSpecialFoes,
+  };
+}
