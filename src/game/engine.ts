@@ -113,6 +113,23 @@ import {
   recordMainBossDefeated,
   markPostBossDefeated,
 } from './postBossEncounters';
+import {
+  BossObservedAction,
+  BossDecisionContext,
+  getBossAIProfile,
+  createBossCombatState,
+  resetBossCombatState,
+  tickBossCombatState,
+  observeBossPlayerAction,
+  onBossInterrupt,
+  onBossPhaseChange,
+  onBossTargetLost,
+  recordBossSwingOutcome,
+  evaluateBossDefense,
+  chooseBossCombo,
+  chooseBossComboBranch,
+  computeBossRecoveryCooldown,
+} from './bossCombatAI';
 import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './economy';
 import {
   COMBAT_ARTS,
@@ -1147,6 +1164,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       aiVision: createEnemyVisionState(x, z),
       aiMem: createPatternMemory(),
       aiProfile: getArchetypeProfile(type, y),
+      bossAI: getBossAIProfile(type) ? createBossCombatState(type, 1) : undefined,
     };
     const mainBuilt = g as unknown as { _mainKat?: T.Group; _mainYari?: T.Group | null };
     if (mainBuilt._mainKat) {
@@ -1251,6 +1269,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.aiVision = createEnemyVisionState(u.home[0], u.home[1]);
     u.aiMem = createPatternMemory();
     u.aiProfile = getArchetypeProfile(u.type, u.y);
+    if (getBossAIProfile(u.type)) {
+      if (u.bossAI) resetBossCombatState(u.bossAI, 1);
+      else u.bossAI = createBossCombatState(u.type, 1);
+    }
     resetStatusState(u.statuses);
     g.position.set(u.home[0], u.homeY, u.home[1]);
     g.rotation.y = 0;
@@ -2874,6 +2896,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.broken = 3;
     u.a = null;
     u.queue = [];
+    if (u.bossAI) onBossInterrupt(u.bossAI, 'posture_break');
     if (u.aiVision && interruptCallout(u.aiVision) && !silent) {
       say('قطعت نداء الاستنفار!', 1.2);
     } else if (!silent) {
@@ -2890,6 +2913,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     setPhase(f);
     u.a = null;
     u.queue = [];
+    if (u.bossAI) onBossPhaseChange(u.bossAI, u.phase);
     u.hurt = Math.max(u.hurt, 0.72);
     u.cd = 0.75;
     const pt = f.position.clone().setY(f.position.y + 1.25 * f.scale.y);
@@ -2920,6 +2944,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     setPhase(f);
     u.a = null;
     u.queue = [];
+    if (u.bossAI) onBossPhaseChange(u.bossAI, u.phase);
     u.hurt = Math.max(u.hurt, 0.82);
     u.cd = 0.85;
     const pt = f.position.clone().setY(f.position.y + 1.25 * f.scale.y);
@@ -3491,7 +3516,29 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     return (sneak || !!wallHug) && shielded;
   };
+  const observeBossAction = (action: BossObservedAction, focus?: FoeMesh | null) => {
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      const u = f.u;
+      if (u.dead || !u.bossAI || (u.ally && u.ally > 0)) continue;
+      if (focus && f !== focus) continue;
+      if (!focus && (u.st !== 'chase' || f.position.distanceToSquared(P.position) > 484)) continue;
+      observeBossPlayerAction(u.bossAI, action);
+    }
+  };
   const observeCombatPattern = (action: ObservedPlayerAction, focus?: FoeMesh | null, meta?: { toolId?: string; moveKey?: string }) => {
+    if (
+      action === 'attack' ||
+      action === 'heavy' ||
+      action === 'deflect' ||
+      action === 'combat_art' ||
+      action === 'prosthetic' ||
+      action === 'backstab'
+    ) {
+      observeBossAction(action, focus);
+    } else if (action === 'dodge') {
+      observeBossAction('retreat', focus);
+    }
     for (let i = 0; i < foes.length; i++) {
       const f = foes[i];
       const u = f.u;
@@ -3500,6 +3547,74 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       if (!focus && (u.st !== 'chase' || f.position.distanceToSquared(P.position) > 256)) continue;
       observePlayerAction(u.aiMem, action, meta);
     }
+  };
+  const bossCtxScratch: BossDecisionContext = {
+    distance: 0,
+    reach: 2.2,
+    facingCos: 1,
+    hasLOS: true,
+    playerAirborne: false,
+    playerAttacking: false,
+    playerGuarding: false,
+    playerBlockTime: 0,
+    playerRetreating: false,
+    playerHealing: false,
+    playerWhiffRecent: false,
+    playerHpRatio: 1,
+    playerPoRatio: 0,
+    enemyHpRatio: 1,
+    enemyPoRatio: 0,
+    phase: 1,
+    arenaSpaceBehind: 4,
+    arenaSpaceFront: 4,
+    nearArenaEdge: false,
+  };
+  const buildBossCtx = (f: FoeMesh, d: number, to: number): BossDecisionContext => {
+    const u = f.u;
+    const fp = f.position;
+    const ar = u.y.arena;
+    let spaceBehind = 6;
+    let spaceFront = 6;
+    let nearEdge = false;
+    if (arenaSession && f === arenaSession.foe) {
+      const distCenter = Math.hypot(fp.x - ARENA_X, fp.z - ARENA_Z);
+      const rem = Math.max(0, ARENA_R - distCenter);
+      spaceBehind = rem;
+      spaceFront = rem;
+      nearEdge = rem < 2.2;
+    } else if (ar) {
+      const dMinX = fp.x - ar[0];
+      const dMaxX = ar[1] - fp.x;
+      const dMinZ = fp.z - ar[2];
+      const dMaxZ = ar[3] - fp.z;
+      const minEdge = Math.min(dMinX, dMaxX, dMinZ, dMaxZ);
+      nearEdge = minEdge < 2.2;
+      const fx = Math.sin(f.rotation.y);
+      const fz = Math.cos(f.rotation.y);
+      spaceFront = Math.max(0, Math.min(fx > 0.1 ? dMaxX / fx : fx < -0.1 ? -dMinX / fx : 12, fz > 0.1 ? dMaxZ / fz : fz < -0.1 ? -dMinZ / fz : 12));
+      spaceBehind = Math.max(0, Math.min(-fx > 0.1 ? -dMaxX / fx : -fx < -0.1 ? dMinX / fx : 12, -fz > 0.1 ? -dMaxZ / fz : -fz < -0.1 ? dMinZ / fz : 12));
+    }
+    const pSpeedOut = (vx * (P.position.x - fp.x) + vz * (P.position.z - fp.z)) / Math.max(0.5, d);
+    bossCtxScratch.distance = d;
+    bossCtxScratch.reach = u.reach;
+    bossCtxScratch.facingCos = Math.cos(to - f.rotation.y);
+    bossCtxScratch.hasLOS = !lineCrossesSmoke(fp, P.position);
+    bossCtxScratch.playerAirborne = h > 0.35;
+    bossCtxScratch.playerAttacking = !!(me.a && !me.a.k.kill && me.a.t <= me.a.k.w + me.a.k.a);
+    bossCtxScratch.playerGuarding = !!(me.block || me.umbrella);
+    bossCtxScratch.playerBlockTime = me.blockTime;
+    bossCtxScratch.playerRetreating = pSpeedOut > 1.8 && d > u.reach * 0.85;
+    bossCtxScratch.playerHealing = heal > 0;
+    bossCtxScratch.playerWhiffRecent = !!(me.a && !me.a.done && me.a.t > me.a.k.w + me.a.k.a);
+    bossCtxScratch.playerHpRatio = clamp(me.hp / Math.max(1, me.max), 0, 1);
+    bossCtxScratch.playerPoRatio = clamp(me.po / 100, 0, 1);
+    bossCtxScratch.enemyHpRatio = clamp(u.hp / Math.max(1, u.y.hp), 0, 1);
+    bossCtxScratch.enemyPoRatio = clamp(u.po / 100, 0, 1);
+    bossCtxScratch.phase = u.phase;
+    bossCtxScratch.arenaSpaceBehind = spaceBehind;
+    bossCtxScratch.arenaSpaceFront = spaceFront;
+    bossCtxScratch.nearArenaEdge = nearEdge;
+    return bossCtxScratch;
   };
   const lineCrossesSmoke = (a: T.Vector3, b: T.Vector3): boolean => lineCrossesSmokeZone(a, b, smokeZones);
   const isPuppeteerEligible = (f: FoeMesh): boolean => {
@@ -4903,14 +5018,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       return;
     }
-    u.lives--;
+      u.lives--;
     if (u.lives > 0) {
       u.hp = u.y.hp;
       u.po = 0;
       u.broken = 0;
+      u.a = null;
+      u.queue = [];
       u.hurt = 1.6;
       u.phase++;
       setPhase(f);
+      if (u.bossAI) onBossPhaseChange(u.bossAI, u.phase);
       u.cd = 1.6;
       const phasePt = f.position.clone().setY(f.position.y + 1.2 * f.scale.y);
       if (u.type === 'boss') {
@@ -4960,6 +5078,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.dead = true;
     u.hp = 0;
     u.broken = 0;
+    if (u.bossAI) onBossInterrupt(u.bossAI, 'death');
     if (arenaSession && f === arenaSession.foe) {
       u.sw.visible = false;
       if (u.sw2) u.sw2.visible = false;
@@ -5419,11 +5538,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         );
         recordDrillEvent('parry');
         observeCombatPattern('deflect', f);
+        if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'deflected');
         me.last = -9;
         if (u.po >= 100) broke(u);
         return;
       }
       addPo(me, (k.heavy ? 40 : 20) * (has('def1') ? 0.75 : 1) * (hasRelic('cap') ? 0.88 : 1) * (hasRelic('mboss_tetsumori') ? 0.82 : 1) * (me.statuses.lightning.active > 0 ? 1.25 : 1));
+      if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'blocked');
       if (atkStatus && (atkStatus.kind === 'terror' || atkStatus.kind === 'lightning')) {
         inflictPlayerStatus(atkStatus.kind, atkStatus.amount * 0.45);
       }
@@ -5457,6 +5578,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.ninjutsuReady = null;
       me.stun = 0.35;
       burst(pt, 110, 0.07);
+      if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'hit');
       if (atkStatus) inflictPlayerStatus(atkStatus.kind, atkStatus.amount);
     }
     if (me.po >= 100) {
@@ -5561,8 +5683,109 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
     }
     const isBossTier = !!(u.y.boss || u.y.mainBoss || u.y.miniBoss);
+    const bossProfile = u.bossAI ? getBossAIProfile(u.type) : null;
+    if (bossProfile && u.bossAI && !k.counter && !sweepPunish && !k.peril) {
+      const inActiveSwing = !!(u.a && u.a.t >= u.a.k.w * 0.65 && u.a.t <= u.a.k.w + u.a.k.a);
+      const inRecovery = !!(u.a && u.a.t > u.a.k.w + u.a.k.a);
+      const bDef = evaluateBossDefense(bossProfile, u.bossAI, {
+        isFrontHit,
+        isCounter: !!k.counter,
+        isSweepPunish: sweepPunish,
+        isPerilous: !!k.peril,
+        isNoBounce: !!a.noBounce,
+        isHeavyPlayerAtk: !!k.heavy || !!a.artId,
+        playerPower: power(),
+        attackDmg: k.dm,
+        playerArtId: a.artId,
+        inActiveSwing,
+        inRecovery,
+        isBroken: u.broken > 0,
+        isShocked: u.shock > 0,
+        isHurt: u.hurt > 0,
+        hasLOS: !lineCrossesSmoke(f.position, P.position),
+        enemyPoRatio: u.po / 100,
+        distance: f.position.distanceTo(P.position),
+      });
+      if (bDef.result === 'perfect_deflect') {
+        // Distinct Perfect Deflect: zero HP damage, mutual posture exchange (strong player impact + smaller positive boss cost), distinct FX/SFX & counter chance
+        addPo(me, bDef.playerPostureDelta);
+        addPo(u, bDef.enemyPostureDelta);
+        u.flinch = 0.08;
+        u.a = null;
+        u.queue = [];
+        me.a = null;
+        me.artSeq = null;
+        me.artCharge = null;
+        me.shadowFallReady = null;
+        me.stun = Math.max(me.stun, bDef.stunPlayer);
+        spawnSlashWave(pt, 2.05, 0xffd258, 0.06);
+        burst(pt, 2100, 0.11, 0xfff0a0);
+        sound(1680, 0.14);
+        say('✦ صدّ مثالي من الخصم!', 0.72);
+        if (bDef.counterComboId && u.po < 100) {
+          const bCtx = buildBossCtx(f, f.position.distanceTo(P.position), angToPlayer);
+          const ctrChoice = chooseBossCombo(bossProfile, u.bossAI, bCtx, Math.random, bDef.counterComboId);
+          u.a = startAtk(ctrChoice.firstMove);
+          u.queue = ctrChoice.queuedMoves;
+          u.cd = 0;
+        } else if (bDef.reposition && u.po < 100) {
+          u.hop = 0.24;
+          u.cd = Math.min(u.cd, 0.28);
+        }
+        if (me.po >= 100) {
+          me.po = 55;
+          me.stun = 1.4;
+          guardUp();
+          say('انكسر توازنك');
+        }
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      if (bDef.result === 'normal_block') {
+        // Distinct Normal Block: negates normal damage (small chip on piercing arts), mutual posture exchange (player rises + boss rises slightly — never zero!)
+        if (bDef.dmgMul > 0) u.hp -= k.dm * power() * bDef.dmgMul * vulnMul * flameHitBonus * archMul;
+        addPo(me, bDef.playerPostureDelta);
+        addPo(u, bDef.enemyPostureDelta);
+        u.flinch = 0.11;
+        u.side = 1;
+        if (!a.noBounce) {
+          me.a = null;
+          me.artSeq = null;
+          me.artCharge = null;
+          me.shadowFallReady = null;
+          me.stun = Math.max(me.stun, bDef.stunPlayer);
+        }
+        burst(pt, 980, 0.06, 0xb8d4f0);
+        sound(540, 0.08);
+        say('صدّ الخصم', 0.55);
+        if (bDef.counterComboId && !u.a && u.po < 100) {
+          const bCtx = buildBossCtx(f, f.position.distanceTo(P.position), angToPlayer);
+          const ctrChoice = chooseBossCombo(bossProfile, u.bossAI, bCtx, Math.random, bDef.counterComboId);
+          u.a = startAtk(ctrChoice.firstMove);
+          u.queue = ctrChoice.queuedMoves;
+          u.cd = 0;
+        } else if (bDef.reposition && !u.a && u.po < 100) {
+          u.hop = 0.24;
+        }
+        if (me.po >= 100) {
+          me.po = 55;
+          me.stun = 1.4;
+          guardUp();
+          say('انكسر توازنك');
+        }
+        if (u.y.phase2HpPct && u.phase === 1 && !u.phase2Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase2HpPct) {
+          triggerMiniBossPhase2(f);
+        } else if (u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase3HpPct) {
+          triggerMainBossPhase3(f);
+        }
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      // Valid hit landed — observe past attack pattern on boss AI (never input reading)
+      observeBossPlayerAction(u.bossAI, !isFrontHit ? 'backstab' : a.artId ? 'combat_art' : k.heavy ? 'heavy' : 'attack');
+    }
     const exposedFromBehind = !isBossTier && Math.cos(angToPlayer - f.rotation.y) < -0.25;
-    if (!open && !(u.type === 'spear' && close) && !exposedFromBehind) {
+    if (!isBossTier && !open && !(u.type === 'spear' && close) && !exposedFromBehind) {
       if (a.noBounce) {
         const pierceRatio = Math.min(1, (a.pierce ?? 0.35) + (hasRelic('armored_knight') ? 0.12 : 0));
         u.hp -= k.dm * power() * pierceRatio * vulnMul * flameHitBonus * archMul;
@@ -5734,12 +5957,16 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       if (!me.dead && p.x > ar[0] && p.x < ar[1] && p.z > ar[2] && p.z < ar[3] && p.y < 2.5) {
         u.st = 'chase';
         if (u.type === 'boss') unlockLore(sv, 'boss_kage');
-      } else if (d > 30) u.st = 'patrol';
+      } else if (d > 30) {
+        u.st = 'patrol';
+        if (u.bossAI) onBossTargetLost(u.bossAI);
+      }
       return;
     }
     if (me.dead) {
       u.st = 'patrol';
       u.alert = 0;
+      if (u.bossAI) onBossTargetLost(u.bossAI);
       if (u.aiVision) {
         u.aiVision.alertState = 'unaware';
         u.aiVision.suspicion = 0;
@@ -6145,6 +6372,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.vuln = Math.max(0, (u.vuln || 0) - dt);
     u.specialCd = Math.max(0, (u.specialCd || 0) - dt);
     u.blinkCd = Math.max(0, (u.blinkCd || 0) - dt);
+    if (u.bossAI) tickBossCombatState(u.bossAI, dt);
     u.hoverPh = (u.hoverPh || 0) + dt * 2.2;
     if ((u.shieldBroken || 0) > 0) {
       u.shieldBroken = Math.max(0, (u.shieldBroken || 0) - dt);
@@ -6250,6 +6478,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      if (u.bossAI) onBossInterrupt(u.bossAI, 'shock');
       if (Math.random() < dt * 7) {
         const pt = fp.clone().setY(fp.y + 1.2 * y.sc);
         spawnLightningBolt(pt, pt.clone().add(V((Math.random() - 0.5) * 0.8, 0.7, (Math.random() - 0.5) * 0.8)), 0x6af0ff);
@@ -6469,8 +6698,43 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.sw2
         );
         if (u.a === activeAtk && activeAtk.t > k.w + k.a + (u.queue.length ? 0.1 : k.r * (rage ? 0.6 : 1) * (activeAtk.done ? 1 : 1.7))) {
-          if (u.queue.length) u.a = startAtk(u.queue.shift()!);
-          else {
+          const bossProfStep = u.bossAI ? getBossAIProfile(u.type) : null;
+          if (bossProfStep && u.bossAI) {
+            const swingOutcome = activeAtk.done
+              ? u.bossAI.lastOutcome === 'none'
+                ? 'hit'
+                : u.bossAI.lastOutcome
+              : 'whiff';
+            recordBossSwingOutcome(u.bossAI, swingOutcome);
+            const fallbackNext = u.queue.length ? u.queue[0] : null;
+            const brRes = chooseBossComboBranch(
+              bossProfStep,
+              u.bossAI,
+              u.bossAI.stepIdx,
+              swingOutcome,
+              buildBossCtx(f, d, to),
+              fallbackNext
+            );
+            if (brRes.move) {
+              if (brRes.queuedOverride) {
+                u.queue = brRes.queuedOverride.slice();
+              } else if (u.queue.length) {
+                u.queue.shift();
+              }
+              u.a = startAtk(brRes.move);
+              if (brRes.move.peril) {
+                say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][brRes.move.peril], 0.95);
+              }
+            } else {
+              u.queue = [];
+              u.a = null;
+              u.cd = computeBossRecoveryCooldown(bossProfStep, u.bossAI, brRes.recoveryMul, swingOutcome);
+              const mbSide = bossTac(u.type)?.sidestepChance;
+              if (brRes.reposition || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
+            }
+          } else if (u.queue.length) {
+            u.a = startAtk(u.queue.shift()!);
+          } else {
             u.a = null;
             u.cd = (rage ? 0.25 : 0.6) + Math.random() * 0.8;
             const mbSide = bossTac(u.type)?.sidestepChance;
@@ -6597,39 +6861,50 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           mv = y.spd * (rage ? 1.3 : 1) * foeSlow;
           stepFoe(f, f.rotation.y, mv * dt);
         } else if (u.cd <= 0 && !busy(f)) {
-          const set = u.moves;
-          const perilSet = set.filter((seq) => seq.some((m) => !!m.peril));
-          const wideSet = set.filter((seq) => seq.some((m) => m.peril === 2 || m.heavy));
-          const boltSet = set.filter((seq) => seq.some((m) => m.peril === 4));
-          const antiJumpSet = set.filter((seq) => seq.some((m) => m.peril === 4 || m.peril === 3 || m.peril === 1 || m.heavy));
-          const isAdaptiveEligible = !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && !!u.aiMem && !!u.aiProfile;
-          const adapt = isAdaptiveEligible ? computeAdaptation(u.aiMem!, u.aiProfile!) : null;
-          let c: MoveKey[];
-          if (u.type === 'training_dummy' && arenaSession) {
-            if (arenaSession.pattern === 'parry') c = [set[0], set[1]][(Math.random() * 2) | 0];
-            else if (arenaSession.pattern === 'mikiri') c = set[2];
-            else if (arenaSession.pattern === 'sweep') c = set[3];
-            else if (arenaSession.pattern === 'lightning') c = set[4];
-            else c = set[(Math.random() * set.length) | 0];
-          } else if (h > 0.45 && antiJumpSet.length && d < u.reach + 2.8 && Math.random() < (u.y.boss ? 0.72 : 0.5)) {
-            c = antiJumpSet[(Math.random() * antiJumpSet.length) | 0];
-          } else if (boltSet.length && d > 1.7 && Math.random() < (rage ? 0.34 : 0.24)) {
-            c = boltSet[(Math.random() * boltSet.length) | 0];
-          } else if (perilSet.length && (me.blockTime > 0.55 || (adapt && Math.random() < adapt.counterBias)) && Math.random() < 0.68) {
-            c = perilSet[(Math.random() * perilSet.length) | 0];
-          } else if (adapt && wideSet.length && Math.random() < adapt.wideMoveBias) {
-            c = wideSet[(Math.random() * wideSet.length) | 0];
+          const bossProfSel = u.bossAI ? getBossAIProfile(u.type) : null;
+          if (bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+            u.a = startAtk(chosen.firstMove);
+            u.queue = chosen.queuedMoves;
+            if (chosen.firstMove.peril) {
+              say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
+            }
           } else {
-            const avail = set.length > 1 && u.lastMoveIdx !== undefined && u.lastMoveIdx >= 0 ? set.filter((_, idx) => idx !== u.lastMoveIdx) : set;
-            c = avail[(Math.random() * avail.length) | 0];
-          }
-          u.lastMoveIdx = set.indexOf(c);
-          // Slight bounded windup timing variation on adaptive non-boss foes against deflect spam
-          const baseMove = adapt && adapt.timingMul > 1.02 && !c[0].peril ? { ...c[0], w: c[0].w * adapt.timingMul } : c[0];
-          u.a = startAtk(baseMove);
-          u.queue = c.slice(1);
-          if (c[0].peril) {
-            say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][c[0].peril], 0.95);
+            const set = u.moves;
+            const perilSet = set.filter((seq) => seq.some((m) => !!m.peril));
+            const wideSet = set.filter((seq) => seq.some((m) => m.peril === 2 || m.heavy));
+            const boltSet = set.filter((seq) => seq.some((m) => m.peril === 4));
+            const antiJumpSet = set.filter((seq) => seq.some((m) => m.peril === 4 || m.peril === 3 || m.peril === 1 || m.heavy));
+            const isAdaptiveEligible = !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && !!u.aiMem && !!u.aiProfile;
+            const adapt = isAdaptiveEligible ? computeAdaptation(u.aiMem!, u.aiProfile!) : null;
+            let c: MoveKey[];
+            if (u.type === 'training_dummy' && arenaSession) {
+              if (arenaSession.pattern === 'parry') c = [set[0], set[1]][(Math.random() * 2) | 0];
+              else if (arenaSession.pattern === 'mikiri') c = set[2];
+              else if (arenaSession.pattern === 'sweep') c = set[3];
+              else if (arenaSession.pattern === 'lightning') c = set[4];
+              else c = set[(Math.random() * set.length) | 0];
+            } else if (h > 0.45 && antiJumpSet.length && d < u.reach + 2.8 && Math.random() < (u.y.boss ? 0.72 : 0.5)) {
+              c = antiJumpSet[(Math.random() * antiJumpSet.length) | 0];
+            } else if (boltSet.length && d > 1.7 && Math.random() < (rage ? 0.34 : 0.24)) {
+              c = boltSet[(Math.random() * boltSet.length) | 0];
+            } else if (perilSet.length && (me.blockTime > 0.55 || (adapt && Math.random() < adapt.counterBias)) && Math.random() < 0.68) {
+              c = perilSet[(Math.random() * perilSet.length) | 0];
+            } else if (adapt && wideSet.length && Math.random() < adapt.wideMoveBias) {
+              c = wideSet[(Math.random() * wideSet.length) | 0];
+            } else {
+              const avail = set.length > 1 && u.lastMoveIdx !== undefined && u.lastMoveIdx >= 0 ? set.filter((_, idx) => idx !== u.lastMoveIdx) : set;
+              c = avail[(Math.random() * avail.length) | 0];
+            }
+            u.lastMoveIdx = set.indexOf(c);
+            // Slight bounded windup timing variation on adaptive non-boss foes against deflect spam
+            const baseMove = adapt && adapt.timingMul > 1.02 && !c[0].peril ? { ...c[0], w: c[0].w * adapt.timingMul } : c[0];
+            u.a = startAtk(baseMove);
+            u.queue = c.slice(1);
+            if (c[0].peril) {
+              say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][c[0].peril], 0.95);
+            }
           }
         } else if (u.type === 'dual' || u.type === 'iron_dancer' || u.type === 'venom_viper' || !!mbTac?.sidestepChance) {
           stepFoe(f, to + 1.57 * u.side, 1.8 * dt);
@@ -6711,6 +6986,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     } else {
       u.b.rotation.x = y.aquatic ? 0.35 : u.type === 'beast_wolf' && mv > 0 ? 0.1 : 0;
       u.b.rotation.z = 0;
+    }
+    if (u.bossAI && u.bossAI.defenseState !== 'none' && u.shock <= 0 && u.broken <= 0 && u.hurt <= 0) {
+      want = u.bossAI.defenseState === 'perfect_deflect' ? BLOCK : GUARD;
     }
     if (dSq <= 1764 && u.arms.length > 0 && u.sw.visible) {
       const atkMode = a ? a.k.m || 0 : 0;
@@ -7607,6 +7885,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (me.dead || me.a || me.stun > 0 || heal > 0 || move || roll >= 0 || !gourds || me.hp >= me.max) return;
     gourds--;
     heal = has('heal2') ? 0.65 : 1;
+    observeBossAction('heal');
     apply();
   };
 
@@ -10139,6 +10418,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       h = 0.001;
       fallPeakY = p.y;
       jumpQ = 0;
+      observeBossAction('jump');
       spend(12);
     }
     if (fast) spend(18 * dt);
