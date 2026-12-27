@@ -1,5 +1,5 @@
 import { SaveState } from './narrative';
-import { MINI_BOSSES } from './miniBosses';
+import { ALL_MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES } from './mainBosses';
 
 export interface TrainingRecords {
@@ -175,7 +175,7 @@ export const REMATCH_BOSSES: RematchBossDef[] = [
   { id: 'mb_north', name: 'هاراد', title: 'جلّاد السفوح (مرحلتان)', targetSec: 80, icon: '斧' },
   { id: 'colossus_golem', name: 'عملاق الحجر والبرونز', title: 'الحارس المصفّح (مرحلتان)', targetSec: 95, icon: '鋼' },
   { id: 'iron_dancer', name: 'سيد السلاسل والخطاف', title: 'مبارز الظلال (مرحلتان)', targetSec: 75, icon: '鎖' },
-  ...MINI_BOSSES.map((mb) => ({
+  ...ALL_MINI_BOSSES.map((mb) => ({
     id: mb.id,
     name: mb.title,
     title: `${mb.regionName} (${(mb.enemy.lives || 1) > 1 ? 'روحان' : 'مرحلتان'})`,

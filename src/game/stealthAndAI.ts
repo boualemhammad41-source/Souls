@@ -536,7 +536,15 @@ export function classifyEnemyArchetype(
   if (type === 'archer_sniper' || type === 'storm_caller' || type === 'mb_mizunari_hunter' || type === 'mb_tetsumori_cannon') {
     return 'ranged';
   }
-  if (type === 'terror_wraith' || type === 'rare_crypt' || type === 'mb_takehara_phantom' || type === 'mb_kasumi_bell') {
+  if (
+    type === 'terror_wraith' ||
+    type === 'rare_crypt' ||
+    type === 'mb_takehara_phantom' ||
+    type === 'mb_kasumi_bell' ||
+    type === 'pb_kasumi_apostate' ||
+    type === 'pb_namikage_siren' ||
+    type === 'pb_kokuen_revenant'
+  ) {
     return 'spirit';
   }
   if (
@@ -548,7 +556,9 @@ export function classifyEnemyArchetype(
     type === 'mb_kagaribi_warden' ||
     type === 'mb_kokuen_sentinel' ||
     type === 'mboss_tetsumori' ||
-    type === 'mboss_kagaribi'
+    type === 'mboss_kagaribi' ||
+    type === 'pb_tetsumori_inquisitor' ||
+    type === 'pb_kagaribi_forgemaster'
   ) {
     return 'heavy';
   }
@@ -560,7 +570,11 @@ export function classifyEnemyArchetype(
     type === 'rare_mist_peak' ||
     type === 'mb_aokiba_reaper' ||
     type === 'mb_yukitsume_tengu' ||
-    type === 'mb_tsukishiro_twinblade'
+    type === 'mb_tsukishiro_twinblade' ||
+    type === 'pb_aokiba_ghost' ||
+    type === 'pb_oni_avenger' ||
+    type === 'pb_takehara_silencer' ||
+    type === 'pb_yukitsume_valkyrie'
   ) {
     return 'swift';
   }
@@ -573,6 +587,7 @@ export function classifyEnemyArchetype(
     type === 'mb_north' ||
     type === 'mb_aokiba_warden' ||
     type === 'mb_tsukishiro_dragon' ||
+    type === 'pb_tsukishiro_regent' ||
     meta?.boss ||
     meta?.mainBoss
   ) {

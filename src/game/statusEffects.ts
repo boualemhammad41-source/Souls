@@ -1,4 +1,4 @@
-import { MINI_BOSSES, MINI_BOSS_MAP } from './miniBosses';
+import { ALL_MINI_BOSSES, MINI_BOSS_MAP } from './miniBosses';
 import { MAIN_BOSSES, MAIN_BOSS_MAP } from './mainBosses';
 
 export type StatusKind = 'burn' | 'poison' | 'terror' | 'lightning';
@@ -163,7 +163,7 @@ export const ENEMY_RESIST: Record<string, ResistProfile> = {
   training_dummy: { burn: 1.0, poison: 1.0, terror: 0.5, lightning: 1.2 },
 };
 
-for (const mb of MINI_BOSSES) {
+for (const mb of ALL_MINI_BOSSES) {
   ENEMY_RESIST[mb.id] = mb.resist;
 }
 for (const mb of MAIN_BOSSES) {

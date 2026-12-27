@@ -398,9 +398,9 @@ describe('Adaptive Enemy Combat AI, Stagger & Tactical Retreat', () => {
     );
   });
 
-  it('classifies all 58 existing enemy types and preserves all 10 main bosses and 20 mini-bosses', () => {
+  it('classifies all 68 enemy types (58 base + 10 post-boss mini-bosses) and preserves all 10 main bosses and 20 core mini-bosses', () => {
     const keys = Object.keys(TY);
-    assert.equal(keys.length, 58);
+    assert.equal(keys.length, 68);
     for (const k of keys) {
       const cls = classifyEnemyArchetype(k, TY[k]);
       assert.ok(ARCHETYPE_PROFILES[cls], `missing profile for ${k} -> ${cls}`);

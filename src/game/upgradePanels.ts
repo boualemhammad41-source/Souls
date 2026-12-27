@@ -262,11 +262,24 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
             ? 'got art-card-unlocked'
             : `art-card-locked state-${uiSt.state}`;
 
+          const levelsHtml = def.levelDescs
+            ? `<div class="art-levels" style="margin-top:4px;display:flex;flex-direction:column;gap:2px">${def.levelDescs
+                .map((txt, idx) => {
+                  const lvlNum = idx + 1;
+                  const activeLvl = unlocked && lv >= lvlNum;
+                  const col = activeLvl ? '#9cf4b8' : '#9aa8b8';
+                  const mark = activeLvl ? '✓' : '○';
+                  return `<small style="color:${col}">${mark} ${txt}</small>`;
+                })
+                .join('')}</div>`
+            : '';
+
           return `<article class="art-card ${cardStateCls}" ${unlocked ? '' : `data-artlockcard="${def.id}"`}>
             <div>
               <b>${unlocked ? def.name : `🔒 ${def.name}`} <span class="art-state-badge state-${uiSt.state}">${uiSt.badgeText}</span></b>
               <small>${catLabel} · ${def.tag} · ${costLabel} · ${airLabel}</small>
               <small>${def.desc}</small>
+              ${levelsHtml}
               ${
                 unlocked
                   ? `<small style="color:#e0b868">${def.tactic}</small>`

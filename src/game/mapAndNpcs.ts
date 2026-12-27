@@ -21,6 +21,7 @@ import {
 } from './exploration';
 import { FoeMesh, glyph } from './combat';
 import { MAIN_BOSS_MAP, MAIN_BOSS_REQUIRED_SEALS, countRegionalSeals } from './mainBosses';
+import { POST_BOSS_MAP, isEncounterVisibleOnMap, isPostBossMiniBoss } from './postBossEncounters';
 
 export interface NpcInstance {
   def: NpcDef;
@@ -399,11 +400,21 @@ export function createMapController(opts: {
     foes.forEach((f) => {
       const u = f.u;
       const [x, z] = u.home;
-      if ((u.y.boss || u.y.elite || u.y.rare) && seenAt(x, z)) {
+      if ((u.y.boss || u.y.elite || u.y.rare) && isEncounterVisibleOnMap(sv, u.type) && seenAt(x, z)) {
         const done = sv.claimed.includes(u.type) || (u.type === 'boss' && sv.boss) || (u.type === 'oni' && sv.oni);
-        const col = done ? '#5f636b' : u.y.mainBoss ? '#ff2c42' : u.y.boss ? '#e03a2a' : u.y.rare ? '#c864ff' : '#ff8a3a';
+        const col = done
+          ? '#5f636b'
+          : u.y.mainBoss
+            ? '#ff2c42'
+            : isPostBossMiniBoss(u.type)
+              ? '#ff5577'
+              : u.y.boss
+                ? '#e03a2a'
+                : u.y.rare
+                  ? '#c864ff'
+                  : '#ff8a3a';
         dot(c, X(x), Y(z), col, u.y.mainBoss ? s_ + 2.5 : u.y.boss ? s_ + 1.5 : s_, 1);
-      } else if (!labels && !u.dead && u.st === 'chase') {
+      } else if (!labels && !u.dead && f.visible && u.st === 'chase') {
         dot(c, X(f.position.x), Y(f.position.z), '#e03a2a', 4.5);
       }
     });
@@ -530,7 +541,13 @@ export function createMapController(opts: {
     } else {
       const i = SHR.findIndex((h_, idx) => sv.shr.includes(idx) && by(h_.x, h_.z));
       const npc = npcInstances.find((inst, idx) => sv.met.includes(idx) && by(inst.x, inst.z));
-      const bo = foes.find((f) => (f.u.y.boss || f.u.y.elite || f.u.y.rare) && seenAt(f.u.home[0], f.u.home[1]) && by(f.u.home[0], f.u.home[1]));
+      const bo = foes.find(
+        (f) =>
+          (f.u.y.boss || f.u.y.elite || f.u.y.rare) &&
+          isEncounterVisibleOnMap(sv, f.u.type) &&
+          seenAt(f.u.home[0], f.u.home[1]) &&
+          by(f.u.home[0], f.u.home[1])
+      );
       const ch = CHESTS.find((c) => !sv.chests.includes(c.id) && seenAt(c.x, c.z) && by(c.x, c.z));
       const stIt = STORY_ITEMS.find((it) => it.worldPickup && !sv.storyItems.includes(it.id) && seenAt(it.x, it.z) && by(it.x, it.z));
       const spotHit = SECRET_QUEST_SPOTS.find((sp) => sv.visitedSpots.includes(sp.id) && seenAt(sp.x, sp.z) && by(sp.x, sp.z));
@@ -547,10 +564,13 @@ export function createMapController(opts: {
       } else if (bo) {
         const done = sv.claimed.includes(bo.u.type) || (bo.u.type === 'boss' && sv.boss) || (bo.u.type === 'oni' && sv.oni);
         const mainDef = MAIN_BOSS_MAP[bo.u.type];
+        const pbDef = POST_BOSS_MAP[bo.u.type];
         info(
           mainDef
             ? `زعيم رئيسي — ${bo.u.y.n} (${done ? `مهزوم ✓ · ${mainDef.sealName}` : `يحمل: ${mainDef.sealName}`})`
-            : bo.u.y.n + (done ? ' (مهزوم ✓)' : '')
+            : pbDef
+              ? `تحدٍّ متقدّم — ${bo.u.y.n} (${done ? 'مهزوم ✓' : `ظهر بعد سقوط ${pbDef.unlockAfterMainBossName}`})`
+              : bo.u.y.n + (done ? ' (مهزوم ✓)' : '')
         );
       } else if (!sv.keys.includes('opened_tsukishiro_seal_gate') && seenAt(0, -250) && Math.abs(x) < 22 && Math.abs(z + 250.4) < 8) {
         const sc = countRegionalSeals(sv.keys || []);

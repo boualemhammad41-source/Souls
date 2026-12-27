@@ -96,7 +96,7 @@ import {
   axis,
   createSamurai,
 } from './combat';
-import { MINI_BOSSES, MINI_BOSS_MAP, buildMiniBossModel, isMiniBoss } from './miniBosses';
+import { ALL_MINI_BOSSES, MINI_BOSS_MAP, buildMiniBossModel, isMiniBoss } from './miniBosses';
 import {
   MAIN_BOSSES,
   MAIN_BOSS_MAP,
@@ -105,6 +105,14 @@ import {
   countRegionalSeals,
   isMainBoss,
 } from './mainBosses';
+import {
+  POST_BOSS_MINI_BOSSES,
+  POST_BOSS_MAP,
+  isPostBossMiniBoss,
+  canPostBossEncounterSpawn,
+  recordMainBossDefeated,
+  markPostBossDefeated,
+} from './postBossEncounters';
 import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './economy';
 import {
   COMBAT_ARTS,
@@ -121,6 +129,16 @@ import {
   claimScrollCombatArtReward,
   sanitizeCombatArtSlots,
 } from './combatArtsUnlocks';
+import {
+  DragonFangTargetInfo,
+  DRAGON_FANG_MIN_BODY_RADIUS,
+  normalizeAngle,
+  canStartCombatArtEmblemCheck,
+  validateDragonFangStart,
+  canWrapBehindTarget,
+  computeWrapDestination,
+  stepDragonFangWrap,
+} from './combatArtsMechanics';
 import {
   NINJUTSU_MAP,
   NinjutsuId,
@@ -224,7 +242,7 @@ const MAJOR_BOSS_IDS = new Set([
   'mb_east',
   'mb_temple',
   'mb_north',
-  ...MINI_BOSSES.map((m) => m.id),
+  ...ALL_MINI_BOSSES.map((m) => m.id),
   ...MAIN_BOSSES.map((m) => m.id),
 ]);
 
@@ -609,6 +627,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       chainWindow?: number;
       spawnWave?: { charged: boolean; lv: number; spawned?: boolean };
       charged?: boolean;
+      stepTag?: string;
+      plungeDm?: number;
+      plungePo?: number;
+      isWrapStep?: boolean;
+      ascensionUp?: boolean;
+      artTarget?: FoeMesh | null;
+      noHit?: boolean;
     } | null,
     stun: 0,
     block: false,
@@ -655,7 +680,26 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         spinCount?: number;
         stage?: number;
         chainWindow?: number;
+        stepTag?: string;
+        plungeDm?: number;
+        plungePo?: number;
+        isWrapStep?: boolean;
+        ascensionUp?: boolean;
+        artTarget?: FoeMesh | null;
+        noHit?: boolean;
       }[];
+    } | null,
+    dragonFangState: null as {
+      target: FoeMesh;
+      hadLock: boolean;
+      wrap: {
+        active: boolean;
+        progress: number;
+        dur: number;
+        startAngle: number;
+        startRadius: number;
+        sideSign: 1 | -1;
+      } | null;
     } | null,
     mistStance: null as { t: number; dur: number; lv: number } | null,
     toolCombo: null as { i: number; t: number; aim: FoeMesh | null; azure?: boolean; charges?: number; formId?: ProstheticFormId; greatRaven?: boolean } | null,
@@ -1271,11 +1315,78 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     foe('storm_caller', 126, -152, undefined, undefined, 7.0),
     foe('colossus_golem', 142, 42, undefined, undefined, 3.2),
     foe('iron_dancer', -142, 64),
-    // 20 Named Regional Mini-Bosses (2 per Kagetsuro Region)
-    ...MINI_BOSSES.map((mb) => foe(mb.id, mb.x, mb.z, undefined, undefined, mb.homeY)),
+    // 20 Named Regional Mini-Bosses + 10 Post-Boss World Progression Mini-Bosses
+    ...ALL_MINI_BOSSES.map((mb) => foe(mb.id, mb.x, mb.z, undefined, undefined, mb.homeY)),
     // 8 New Regional Main Bosses (oni & boss are already spawned above)
     ...MAIN_BOSSES.filter((mb) => !mb.existingEnemy).map((mb) => foe(mb.id, mb.x, mb.z, undefined, undefined, mb.homeY)),
   ];
+
+  // Subtle combat rings for the 10 Post-Boss Mini-Bosses (stay hidden until their trigger Main Boss falls)
+  const postBossArenaMeshes = new Map<string, T.Group>();
+  for (const pb of POST_BOSS_MINI_BOSSES) {
+    const ag = new T.Group();
+    ag.position.set(pb.x, pb.homeY, pb.z);
+    const hw = Math.min(10.5, Math.max(7.2, (pb.arena[1] - pb.arena[0]) * 0.42));
+    const hd = Math.min(10.5, Math.max(7.2, (pb.arena[3] - pb.arena[2]) * 0.42));
+    const rad = Math.min(hw, hd) * 0.75;
+    const ring = new T.Mesh(
+      new T.RingGeometry(rad * 0.92, rad, 32),
+      new T.MeshBasicMaterial({
+        color: pb.arenaAccent,
+        transparent: true,
+        opacity: 0.34,
+        side: T.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    ag.add(ring);
+    for (const [cx, cz] of [
+      [-hw * 0.78, -hd * 0.78],
+      [hw * 0.78, -hd * 0.78],
+      [-hw * 0.78, hd * 0.78],
+      [hw * 0.78, hd * 0.78],
+    ]) {
+      cyl(ag, 0.2, 0.28, 1.5, pb.arenaCol, cx, 0.75, cz, 6);
+      box(ag, 0.3, 0.3, 0.3, pb.arenaAccent, cx, 1.65, cz, pb.arenaAccent);
+    }
+    ag.visible = false;
+    S.add(ag);
+    postBossArenaMeshes.set(pb.id, ag);
+  }
+
+  const syncWorldPostBossSpawns = (newlyUnlockedIds?: Set<string>) => {
+    for (const f of foes) {
+      if (!isPostBossMiniBoss(f.u.type)) continue;
+      const canSpawn = canPostBossEncounterSpawn(sv, f.u.type);
+      if (canSpawn) {
+        if (!f.visible || f.u.dead) {
+          reset(f);
+          f.visible = true;
+          f.u.dead = false;
+          if (newlyUnlockedIds?.has(f.u.type)) {
+            burst(
+              f.position.clone().setY(f.position.y + 1.2),
+              360,
+              0.08,
+              POST_BOSS_MAP[f.u.type]?.arenaAccent || 0xffaa38
+            );
+          }
+        }
+      } else {
+        f.visible = false;
+        f.u.dead = true;
+        f.u.st = 'patrol';
+        f.u.alert = 0;
+        if (f.u.aimLine) f.u.aimLine.visible = false;
+        f.u.sign.visible = false;
+        if (target === f) lock(null);
+      }
+      const ag = postBossArenaMeshes.get(f.u.type);
+      if (ag) ag.visible = canSpawn;
+    }
+  };
 
   // Control & runtime state
   let yaw = 0;
@@ -1798,8 +1909,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         (((sv as unknown as Record<string, boolean>)[f.u.type] || (f.u.y.mainBoss && sv.claimed.includes(f.u.type))) &&
           !sv.revive.includes(f.u.type));
       const eliteDown = (f.u.y.elite || f.u.y.rare) && sv.claimed.includes(f.u.type);
-      f.visible = !(bossDown || eliteDown);
+      const postBossLocked = isPostBossMiniBoss(f.u.type) && !canPostBossEncounterSpawn(sv, f.u.type);
+      f.visible = !(bossDown || eliteDown || postBossLocked);
       f.u.dead = !f.visible;
+      if (isPostBossMiniBoss(f.u.type)) {
+        const ag = postBossArenaMeshes.get(f.u.type);
+        if (ag) ag.visible = f.visible;
+      }
     });
     clearSpecialHazards();
     clearArtWaves();
@@ -1837,6 +1953,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.lightning = null;
     me.artSeq = null;
     me.artCharge = null;
+    me.dragonFangState = null;
     me.mistStance = null;
     me.toolCombo = null;
     me.umbrella = null;
@@ -1874,6 +1991,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.a = null;
     me.artSeq = null;
     me.artCharge = null;
+    me.dragonFangState = null;
     me.ninjutsuReady = null;
     if (me.umbrella || me.raven || me.sabimaruCombo || me.spearPull) {
       me.umbrella = null;
@@ -2325,6 +2443,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.a = null;
     me.artSeq = null;
     me.artCharge = null;
+    me.dragonFangState = null;
     me.actAnim = null;
     me.mistStance = null;
     me.toolCombo = null;
@@ -2440,6 +2559,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.a = null;
     me.artSeq = null;
     me.artCharge = null;
+    me.dragonFangState = null;
     me.actAnim = null;
     me.mistStance = null;
     me.toolCombo = null;
@@ -2466,6 +2586,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     sv.emblems = spirit;
     // Note: keep any newly awarded emblemBank gained from drills/gauntlets
     w.applyAtmosphere(sv.boss, isLightEnding(), false);
+    syncWorldPostBossSpawns();
     $('death').hidden = true;
     $('loot').hidden = true;
     syncDojoBar();
@@ -3088,17 +3209,25 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             : u.type === 'mb_north'
             ? 'يفتح مفتاح السراديب الشمالية مدخل مقابر كوكوين من حي كاغاريبي.'
             : mbWin
-            ? `أُضيف ${mbWin.title} إلى سجل الإنجازات ومبارزات الدوجو (${mbWin.regionName}).`
-            : undefined;
+              ? `أُضيف ${mbWin.title} إلى سجل الإنجازات ومبارزات الدوجو (${mbWin.regionName}).`
+              : undefined;
+        const awakenedCards: [string, string, string][] = [...cards];
+        if (MAIN_BOSS_MAP[u.type]) {
+          for (const pb of POST_BOSS_MINI_BOSSES) {
+            if (pb.unlockAfterMainBoss === u.type && !sv.claimed.includes(pb.id)) {
+              awakenedCards.push([pb.icon, `تحدٍّ جديد: ${pb.name}`, `ظهر في إقليم ${pb.regionName} بعد انتصارك!`]);
+            }
+          }
+        }
         externalPause = true;
         setPaused(true);
-        cards.forEach((_, i) => later(() => sound(680 + i * 160, 0.28), i * 240));
+        awakenedCards.forEach((_, i) => later(() => sound(680 + i * 160, 0.28), i * 240));
         options.onBossWin({
           type: u.type,
           name: u.y.n,
           isFinalBoss: u.type === 'boss',
           stamp: u.type === 'boss' ? '制' : '撃',
-          cards,
+          cards: awakenedCards,
           nextHint,
         });
         return;
@@ -3816,8 +3945,39 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     say(`تقنية السيف: ${def.name} (م${artLevel(sv, def.id)})`, 1.1);
   }
 
+  const toDragonFangTargetInfo = (f: FoeMesh): DragonFangTargetInfo => {
+    const y = f.u.y;
+    const tac = bossTac(f.u.type);
+    return {
+      x: f.position.x,
+      y: f.position.y,
+      z: f.position.z,
+      rotY: f.rotation.y,
+      scale: f.scale.x || 1,
+      dead: !!f.u.dead,
+      ally: !!(f.u.ally && f.u.ally > 0),
+      type: f.u.type,
+      isBoss: !!y.boss,
+      isMainBoss: !!y.mainBoss,
+      isMiniBoss: !!y.miniBoss,
+      broken: f.u.broken || 0,
+      hurt: f.u.hurt || 0,
+      shock: f.u.shock || 0,
+      peril: f.u.a?.k.peril || 0,
+      phase: f.u.phase || 1,
+      armorTag: !!tac?.armorTag,
+      isGuarding: !!(!f.u.a && !f.u.broken && !f.u.hurt && !f.u.shock && y.guard > 0),
+      shieldUp: !!f.u.shieldUp && (f.u.shieldBroken || 0) <= 0,
+    };
+  };
+
+  const getDragonFangBounds = (f: FoeMesh | null): readonly [number, number, number, number] | null =>
+    arenaSession
+      ? [ARENA_X - ARENA_R + 0.45, ARENA_X + ARENA_R - 0.45, ARENA_Z - ARENA_R + 0.45, ARENA_Z + ARENA_R - 0.45]
+      : f?.u.y.arena || null;
+
   function useCombatArt(opts?: { charged?: boolean; fromCharge?: boolean }): boolean {
-    if (me.dead || move || ledge || climb || me.mistStance || me.lightning || me.umbrella) return false;
+    if (me.dead || move || ledge || climb || me.mistStance || me.lightning || me.umbrella || me.dragonFangState?.wrap?.active) return false;
     // Allow chaining directly into Shadowfall after Shadowrush vault even mid-air
     if (me.shadowFallReady && h > 0.1 && (!me.a || !me.a.k.kill) && me.stun <= 0 && roll < 0 && !tool && isCombatArtUnlocked(sv, 'shadowrush')) {
       return triggerShadowfall(me.shadowFallReady.lv);
@@ -3831,36 +3991,50 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     artQ = 0;
     const id = activeArtId();
-    if (!isCombatArtUnlocked(sv, id) || artLevel(sv, id) <= 0) {
-      say('هذه التقنية القتالية مقفلة ولم تُكتسب بعد', 1.1);
-      return false;
-    }
+    const unlocked = isCombatArtUnlocked(sv, id);
+    const lv = Math.max(0, artLevel(sv, id));
     const def = COMBAT_ART_MAP[id];
-    const lv = Math.max(1, artLevel(sv, id));
     if (!def) return false;
-    if (h > 0.1 && def.air === 'ground') {
-      say(`${def.name}: تتطلب الوقوف على الأرض`, 0.9);
+
+    const e = target && !target.u.dead && !(target.u.ally && target.u.ally > 0) ? target : near();
+    const dfCheck =
+      id === 'dragon_fang'
+        ? validateDragonFangStart(P.position, e ? toDragonFangTargetInfo(e) : null, blocked, getDragonFangBounds(e))
+        : undefined;
+    const startCheck = canStartCombatArtEmblemCheck({
+      sv,
+      def,
+      unlocked,
+      lv,
+      h,
+      spirit,
+      stam,
+      isTraining: arenaSession?.mode === 'training',
+      dragonFangCheck: dfCheck,
+    });
+    if (!startCheck.ok) {
+      if (id !== 'dragon_fang' && !startCheck.reason?.includes('طاقة')) {
+        if (arenaSession?.mode !== 'training' && spirit < def.cost) flashSpDeny('art');
+      } else if (arenaSession?.mode !== 'training' && spirit < def.cost) {
+        flashSpDeny('art');
+      }
+      if (startCheck.reason && !startCheck.reason.includes('طاقة')) say(startCheck.reason, 1.1);
       return false;
     }
-    if (arenaSession?.mode !== 'training' && spirit < def.cost) {
-      flashSpDeny('art');
-      say(`رموز أرواح غير كافية (${spirit}/${def.cost} مطلوبة لـ${def.name})`, 1.1);
-      return false;
-    }
-    if (stam < 6) return false;
     if (canAirArtCancel) {
       me.a = null;
       me.artSeq = null;
     }
+    me.dragonFangState = null;
     const isAirStart = h > 0.1;
-    spendEmblems(def.cost);
+    // Deduct Spirit Emblems once upon valid start (0 deducted if pre-check failed)
+    spendEmblems(startCheck.costToSpend);
     stam = Math.max(0, stam - def.stamina);
     rest = 0.75;
     setSneak(false);
     guardUp();
     me.counter = 0;
-    const e = target || near();
-    if (e && e.position.distanceTo(P.position) < (id === 'dragon_flash' ? 20 : id === 'nightjar_slash' ? 12 : 6.5)) face2(e);
+    if (e && e.position.distanceTo(P.position) < (id === 'dragon_flash' ? 20 : id === 'nightjar_slash' || id === 'dragon_fang' ? 12 : 6.5)) face2(e);
 
     if (id === 'whirlwind') {
       if (isAirStart) vy = Math.max(vy, 2.0);
@@ -4303,6 +4477,168 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.artSeq = { id, lv, queue: stageQueue };
       sound(820, 0.12);
       say('ممر السحاب الحلزوني · مرحلة 1!', 0.75);
+    } else if (id === 'crescent_reaper') {
+      me.a = {
+        k: { ...ART_MOVES.crescentLow, dm: 22, po: 28 },
+        t: 0,
+        prev: 0,
+        artId: id,
+        artLv: lv,
+        noBounce: true,
+        pierce: 0.42 + (lv - 1) * 0.06,
+        aoe: 3.4,
+        aoeCone: -0.25,
+        stepTag: 'crescent_low',
+        hitSet: new Set(),
+      };
+      const crQueue: NonNullable<typeof me.artSeq>['queue'] = [];
+      if (lv >= 2) {
+        crQueue.push({
+          k: { ...ART_MOVES.crescentHigh, dm: 25, po: 32 },
+          noBounce: true,
+          pierce: 0.48 + (lv - 1) * 0.06,
+          aoe: 3.9,
+          aoeCone: -0.35,
+          stepTag: 'crescent_high',
+        });
+      }
+      if (lv >= 3) {
+        crQueue.push({
+          k: { ...ART_MOVES.crescentSpin, dm: 31, po: 46 },
+          noBounce: true,
+          pierce: 0.62,
+          aoe: 4.3,
+          shockwave: true,
+          spinCount: 1,
+          stepTag: 'crescent_spin',
+        });
+      }
+      me.artSeq = crQueue.length ? { id, lv, queue: crQueue } : null;
+      sound(620, 0.14);
+      say(lv >= 3 ? 'حاصد الهلال: الدوران الكامل!' : lv >= 2 ? 'حاصد الهلال: القوس المزدوج!' : 'حاصد الهلال!', 0.75);
+    } else if (id === 'heaven_splitter') {
+      const launchVy = lv === 1 ? (isAirStart ? Math.max(vy, 3.0) : 5.6) : lv === 2 ? (isAirStart ? Math.max(vy, 4.2) : 7.4) : isAirStart ? Math.max(vy, 4.8) : 8.0;
+      vy = launchVy;
+      h = Math.max(h, 0.14);
+      if (lv === 1) {
+        me.a = {
+          k: { ...ART_MOVES.heavenPlunge, dm: 26, po: 44 },
+          t: 0,
+          prev: 0,
+          artId: id,
+          artLv: lv,
+          noBounce: true,
+          pierce: 0.5,
+          aoe: 2.8,
+          aoeCone: -0.15,
+          fromAir: true,
+          plungeSlam: true,
+          plungeDm: 22,
+          plungePo: 38,
+          shockwave: true,
+          stepTag: 'heaven_plunge',
+          hitSet: new Set(),
+        };
+        me.artSeq = null;
+      } else {
+        me.a = {
+          k: { ...ART_MOVES.heavenAir1, dm: lv === 3 ? 19 : 18, po: 22 },
+          t: 0,
+          prev: 0,
+          artId: id,
+          artLv: lv,
+          noBounce: true,
+          pierce: 0.45,
+          aoe: 2.9,
+          aoeCone: -0.1,
+          fromAir: true,
+          stepTag: 'heaven_air1',
+          hitSet: new Set(),
+        };
+        const hsQueue: NonNullable<typeof me.artSeq>['queue'] = [];
+        if (lv >= 3) {
+          hsQueue.push({
+            k: { ...ART_MOVES.heavenAir2, dm: 22, po: 26 },
+            noBounce: true,
+            pierce: 0.48,
+            aoe: 3.0,
+            aoeCone: -0.1,
+            fromAir: true,
+            stepTag: 'heaven_air2',
+          });
+        }
+        hsQueue.push({
+          k: { ...ART_MOVES.heavenPlunge, dm: lv >= 3 ? 33 : 29, po: lv >= 3 ? 58 : 50 },
+          noBounce: true,
+          pierce: lv >= 3 ? 0.64 : 0.56,
+          aoe: lv >= 3 ? 3.5 : 3.2,
+          aoeCone: -0.2,
+          fromAir: true,
+          plungeSlam: true,
+          plungeDm: lv >= 3 ? 30 : 26,
+          plungePo: lv >= 3 ? 52 : 44,
+          shockwave: true,
+          stepTag: 'heaven_plunge',
+        });
+        me.artSeq = { id, lv, queue: hsQueue };
+      }
+      spawnSlashWave(P.position, 2.2, 0x90e0ff, 0.9);
+      sound(760, 0.16);
+      say(lv >= 3 ? 'شاق السماء: سقوط الأعالي!' : lv >= 2 ? 'شاق السماء: ارتقاء السماء!' : 'شاق السماء!', 0.8);
+    } else if (id === 'dragon_fang' && e) {
+      me.dragonFangState = {
+        target: e,
+        hadLock: !!(target && target === e),
+        wrap: null,
+      };
+      me.a = {
+        k: { ...ART_MOVES.dragonFangThrust1, dm: 24 + (lv - 1) * 2, po: 30 + (lv - 1) * 2 },
+        t: 0,
+        prev: 0,
+        artId: id,
+        artLv: lv,
+        noBounce: false,
+        pierce: 0.25,
+        stepTag: 'df_thrust1',
+        artTarget: e,
+        hitSet: new Set(),
+      };
+      if (lv >= 2) {
+        const dfQueue: NonNullable<typeof me.artSeq>['queue'] = [
+          {
+            k: { ...ART_MOVES.dragonFangWrapMove },
+            noBounce: false,
+            noHit: true,
+            isWrapStep: true,
+            stepTag: 'df_wrap',
+            artTarget: e,
+          },
+          {
+            k: { ...ART_MOVES.dragonFangThrust2, dm: 28 + (lv - 2) * 3, po: 34 + (lv - 2) * 4 },
+            noBounce: false,
+            pierce: 0.35,
+            stepTag: 'df_thrust2',
+            artTarget: e,
+          },
+        ];
+        if (lv >= 3) {
+          dfQueue.push({
+            k: { ...ART_MOVES.dragonFangAscension, dm: 34, po: 44 },
+            noBounce: false,
+            pierce: 0.4,
+            shockwave: true,
+            ascensionUp: true,
+            stepTag: 'df_ascension',
+            artTarget: e,
+          });
+        }
+        me.artSeq = { id, lv, queue: dfQueue };
+      } else {
+        me.artSeq = null;
+      }
+      burst(P.position.clone().setY(P.position.y + 1.0), 960, 0.04, 0xff8a65);
+      sound(980, 0.14);
+      say(lv >= 3 ? 'ناب التنين: الصعود!' : lv >= 2 ? 'ناب التنين: الالتفاف!' : 'ناب التنين!', 0.8);
     }
     hud();
     return true;
@@ -4825,6 +5161,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       sv.qStage = { ...sv.qStage, blade: 3 };
     }
 
+    // Trigger post-boss Mini-Boss progression when a Main Boss falls
+    if (isMainBoss(u.type)) {
+      const newlyUnlockedPost = recordMainBossDefeated(sv, u.type);
+      for (const pb of newlyUnlockedPost) {
+        addWorldEvent(sv, `unlock_${pb.id}`, pb.unlockWorldEventTitle, pb.unlockWorldEventDetail);
+      }
+      if (newlyUnlockedPost.length > 0) {
+        syncWorldPostBossSpawns(new Set(newlyUnlockedPost.map((pb) => pb.id)));
+        later(() => say(newlyUnlockedPost[0].awakeningBanner, 4.2), 1800);
+      }
+    }
+
     persist();
     u.sw.visible = false;
     if (u.sw2) u.sw2.visible = false;
@@ -4836,6 +5184,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.ninjutsuReady = { f, t: 1.9, nid: nidKill, eligible: [nidKill] };
     }
     reward(u);
+    if (isPostBossMiniBoss(u.type)) {
+      markPostBossDefeated(sv, u.type);
+      const ag = postBossArenaMeshes.get(u.type);
+      if (ag) ag.visible = false;
+      persist();
+    }
     hud();
     if (target === f) lock(null);
   }
@@ -5206,7 +5560,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         say('درع حجري سميك! استخدم الفأس أو انتظر فتح الصدر!', 0.95);
       }
     }
-    if (!open && !(u.type === 'spear' && close)) {
+    const isBossTier = !!(u.y.boss || u.y.mainBoss || u.y.miniBoss);
+    const exposedFromBehind = !isBossTier && Math.cos(angToPlayer - f.rotation.y) < -0.25;
+    if (!open && !(u.type === 'spear' && close) && !exposedFromBehind) {
       if (a.noBounce) {
         const pierceRatio = Math.min(1, (a.pierce ?? 0.35) + (hasRelic('armored_knight') ? 0.12 : 0));
         u.hp -= k.dm * power() * pierceRatio * vulnMul * flameHitBonus * archMul;
@@ -5627,6 +5983,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   const farPatrolAcc = new WeakMap<FoeMesh, number>();
   function updateFoe(f: FoeMesh, dt: number) {
+    if (!f.visible) return;
     const u = f.u;
     const y = u.y;
     const fp = f.position;
@@ -7966,17 +8323,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (me.a?.plungeSlam || tool?.airSlam) {
             const isShadow = !!me.a?.shadowFall;
             const isAxe = !!tool?.airSlam;
-            const slamRad = isAxe ? 3.2 : isShadow ? 3.0 : 2.6;
+            const slamRad = isAxe ? 3.2 : isShadow ? 3.0 : me.a?.aoe ? Math.max(2.6, me.a.aoe) : 2.6;
             const slamCol = isAxe ? 0xff9848 : isShadow ? 0x9cb4ff : me.a?.artId ? COMBAT_ART_MAP[me.a.artId]?.color || 0x9ef078 : 0xffd27a;
             const slamMul = getAirDamageMul(true, isAxe ? 'tool' : me.a?.artId ? 'art' : 'katana');
+            const baseSlamDm = isAxe ? 24 : me.a?.plungeDm ?? 18;
+            const baseSlamPo = isAxe ? 44 : me.a?.plungePo ?? 30;
             spawnSlashWave(p.clone(), slamRad, slamCol, 0.35);
             burst(p.clone().setY(p.y + 0.3), 180, 0.14, slamCol);
-            shake = Math.max(shake, isAxe ? 0.32 : 0.22);
+            shake = Math.max(shake, isAxe || (me.a?.plungePo || 0) >= 44 ? 0.32 : 0.22);
             foes.forEach((f) => {
               if (f.u.dead || (f.u.ally && f.u.ally > 0)) return;
               if (me.a?.hitSet && me.a.hitSet.has(f)) return;
               if (Math.hypot(f.position.x - p.x, f.position.z - p.z) <= slamRad && Math.abs(f.position.y - p.y) < 2.4) {
-                dmg(f, (isAxe ? 24 : 18) * power() * slamMul, (isAxe ? 44 : 30) * slamMul, true);
+                dmg(f, baseSlamDm * power() * slamMul, baseSlamPo * slamMul, true);
                 f.u.flinch = Math.max(f.u.flinch, 0.35);
                 if (me.a?.hitSet) me.a.hitSet.add(f);
               }
@@ -8513,32 +8872,74 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (a.victim) deathblow(a.victim, a.stealthChunk);
         }
       } else {
-        if (k.lunge && a.t < k.w + k.a && nd > 1.2) {
-          const nx = P.position.x + Math.sin(P.rotation.y) * k.lunge * dt;
-          const nz = P.position.z + Math.cos(P.rotation.y) * k.lunge * dt;
-          if (!blocked(nx, nz, 0.35, P.position.y)) {
-            P.position.x = nx;
-            P.position.z = nz;
+        if (a.isWrapStep && me.dragonFangState?.wrap?.active) {
+          const st = me.dragonFangState;
+          const wr = st.wrap!;
+          const targetFoe = st.target;
+          const lockStillMatches = !st.hadLock || target === targetFoe;
+          const stepRes = stepDragonFangWrap({
+            progress: wr.progress,
+            dur: wr.dur,
+            dt,
+            startAngle: wr.startAngle,
+            startRadius: wr.startRadius,
+            sideSign: wr.sideSign,
+            playerPos: P.position,
+            foe: targetFoe ? toDragonFangTargetInfo(targetFoe) : null,
+            lockStillMatches,
+            isBlocked: blocked,
+            arenaBounds: getDragonFangBounds(targetFoe),
+          });
+          if (stepRes.aborted) {
+            me.dragonFangState = null;
+            me.artSeq = null;
+            me.a = null;
+            if (stepRes.reason) say(stepRes.reason, 1.2);
+          } else {
+            wr.progress = stepRes.nextProgress;
+            wr.active = stepRes.active;
+            P.position.x = stepRes.x;
+            P.position.z = stepRes.z;
+            P.rotation.y = stepRes.faceRotY;
+            if (Math.random() < dt * 28) {
+              burst(P.position.clone().setY(P.position.y + 0.9), 720, 0.02, 0xff8a65);
+            }
+            if (stepRes.completed) {
+              wr.active = false;
+              a.t = k.w + k.a;
+            }
+          }
+        } else {
+          if (k.lunge && a.t < k.w + k.a && nd > (a.artId === 'dragon_fang' ? 1.45 : 1.2)) {
+            const nx = P.position.x + Math.sin(P.rotation.y) * k.lunge * dt;
+            const nz = P.position.z + Math.cos(P.rotation.y) * k.lunge * dt;
+            if (!blocked(nx, nz, 0.35, P.position.y)) {
+              P.position.x = nx;
+              P.position.z = nz;
+            }
+          }
+          if (a.backLunge && a.t < k.w + k.a + k.r * 0.45) {
+            const nx = P.position.x - Math.sin(P.rotation.y) * a.backLunge * dt;
+            const nz = P.position.z - Math.cos(P.rotation.y) * a.backLunge * dt;
+            if (!blocked(nx, nz, 0.35, P.position.y)) {
+              P.position.x = nx;
+              P.position.z = nz;
+            }
+          }
+          if (a.t < k.w && nd < 3.2 && nd > 1.5 && !a.backLunge && !a.isWrapStep) {
+            const nx = P.position.x + Math.sin(P.rotation.y) * 2 * dt;
+            const nz = P.position.z + Math.cos(P.rotation.y) * 2 * dt;
+            if (!blocked(nx, nz, 0.35)) {
+              P.position.x = nx;
+              P.position.z = nz;
+            }
           }
         }
-        if (a.backLunge && a.t < k.w + k.a + k.r * 0.45) {
-          const nx = P.position.x - Math.sin(P.rotation.y) * a.backLunge * dt;
-          const nz = P.position.z - Math.cos(P.rotation.y) * a.backLunge * dt;
-          if (!blocked(nx, nz, 0.35, P.position.y)) {
-            P.position.x = nx;
-            P.position.z = nz;
-          }
+        if ((a.artId === 'diving_swallow' || a.shadowFall || a.stepTag === 'heaven_plunge') && a.t >= k.w * 0.55 && h > 0) {
+          vy = Math.min(vy, a.stepTag === 'heaven_plunge' ? -10.5 : -9.8);
         }
-        if (a.t < k.w && nd < 3.2 && nd > 1.5 && !a.backLunge) {
-          const nx = P.position.x + Math.sin(P.rotation.y) * 2 * dt;
-          const nz = P.position.z + Math.cos(P.rotation.y) * 2 * dt;
-          if (!blocked(nx, nz, 0.35)) {
-            P.position.x = nx;
-            P.position.z = nz;
-          }
-        }
-        if ((a.artId === 'diving_swallow' || a.shadowFall) && a.t >= k.w * 0.55 && h > 0) {
-          vy = Math.min(vy, -9.8);
+        if ((a.stepTag === 'heaven_air1' || a.stepTag === 'heaven_air2') && h > 0.1) {
+          vy = Math.max(vy, 1.4);
         }
         if (a.artId === 'sakura_dance' && h > 0.1) {
           // Keep player gracefully airborne throughout Sakura Dance so aerial follow-ups & lightning catch flow cleanly
@@ -8557,6 +8958,29 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (a.artId === 'whirlwind' || a.artId === 'mortal_draw') {
             spawnSlashWave(P.position, a.aoe || 2.9, col, 1.1);
             sound(a.artId === 'mortal_draw' ? 200 : 620, 0.16);
+          } else if (a.artId === 'crescent_reaper') {
+            const isSpin = a.stepTag === 'crescent_spin';
+            const isHigh = a.stepTag === 'crescent_high';
+            const wavePos = isSpin ? P.position : P.position.clone().addScaledVector(fwd(), isHigh ? 1.45 : 1.25);
+            wavePos.y += isSpin ? 1.0 : isHigh ? 1.25 : 0.65;
+            spawnSlashWave(wavePos, a.aoe || 3.4, isSpin ? 0xffa838 : col, isSpin ? 1.25 : 1.0);
+            burst(wavePos, isSpin ? 340 : 880, isSpin ? 0.1 : 0.04, col);
+            if (isSpin) shake = Math.max(shake, 0.24);
+            sound(isSpin ? 240 : isHigh ? 760 : 620, isSpin ? 0.22 : 0.12);
+          } else if (a.artId === 'heaven_splitter') {
+            const isPlunge = a.stepTag === 'heaven_plunge';
+            const fp = P.position.clone().addScaledVector(fwd(), isPlunge ? 1.35 : 1.2);
+            spawnSlashWave(fp, a.aoe || (isPlunge ? 3.1 : 2.8), isPlunge ? 0xb4ecff : col, isPlunge ? 0.4 : 1.05);
+            burst(fp.clone().setY(fp.y + (isPlunge ? 0.5 : 1.2)), isPlunge ? 240 : 860, isPlunge ? 0.09 : 0.035, col);
+            sound(isPlunge ? 220 : a.stepTag === 'heaven_air2' ? 920 : 780, isPlunge ? 0.2 : 0.1);
+          } else if (a.artId === 'dragon_fang') {
+            if (!a.isWrapStep) {
+              const isAsc = a.stepTag === 'df_ascension';
+              const fp = P.position.clone().addScaledVector(fwd(), isAsc ? 1.25 : 1.35);
+              spawnSlashWave(fp, isAsc ? 3.2 : 2.1, isAsc ? 0xffc470 : col, isAsc ? 1.2 : 0.95);
+              burst(fp.clone().setY(fp.y + (isAsc ? 1.45 : 1.05)), isAsc ? 320 : 920, isAsc ? 0.09 : 0.035, isAsc ? 0xffc470 : col);
+              sound(isAsc ? 420 : a.stepTag === 'df_thrust2' ? 1120 : 980, isAsc ? 0.2 : 0.12);
+            }
           } else if (a.artId === 'ichimonji' || a.artId === 'diving_swallow' || a.shadowFall) {
             const fp = P.position.clone().addScaledVector(fwd(), 1.3);
             spawnSlashWave(fp, a.aoe || 2.4, col, 0.3);
@@ -8593,7 +9017,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             sound(isFin ? 260 : 880 + (a.stage || 0) * 160, isFin ? 0.2 : 0.08);
           }
         }
-        if (a.aoe && !a.done && a.t >= k.w && a.t <= k.w + k.a + 0.04) {
+        if (a.noHit) {
+          // Non-damaging maneuver step (e.g., Dragon Fang wrap-around dash)
+        } else if (a.aoe && !a.done && a.t >= k.w && a.t <= k.w + k.a + 0.04) {
           const aoeBonus = me.bestowalBlade > 0 ? 0.65 : 0;
           foes.forEach((f) => {
             if (a.done || f.u.dead || (f.u.ally && f.u.ally > 0)) return;
@@ -8635,41 +9061,114 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         const end = k.w + k.a + (matchingArtSeq ? 0.02 : k.r);
         if (matchingArtSeq && me.artSeq && a.t >= k.w + k.a) {
           const nxt = me.artSeq.queue.shift()!;
-          if (me.artSeq.id === 'shadowrush') {
-            vy = 6.2;
-            h = Math.max(h, 0.14);
-          } else if (me.artSeq.id === 'senpou_kick' && h > 0.05) {
-            vy = Math.max(vy, 2.4);
-          } else if (me.artSeq.id === 'sakura_dance') {
-            vy = Math.max(vy, nxt.spinCount === 2 ? 3.2 : 1.6);
-            h = Math.max(h, 0.25);
+          if (me.artSeq.id === 'dragon_fang' && nxt.isWrapStep) {
+            const st = me.dragonFangState;
+            const targetFoe = st?.target || nxt.artTarget || null;
+            const lockOk = st ? !st.hadLock || target === targetFoe : true;
+            const info = targetFoe ? toDragonFangTargetInfo(targetFoe) : null;
+            const perm = info ? canWrapBehindTarget(info) : { allowed: false, reason: 'فُقد الهدف!' };
+            const dest = info && lockOk && perm.allowed
+              ? computeWrapDestination(P.position, info, blocked, getDragonFangBounds(targetFoe))
+              : null;
+            if (!targetFoe || !info || !lockOk || !perm.allowed || !dest || !dest.ok) {
+              const reason = !lockOk
+                ? 'تم إلغاء قفل الهدف — توقف الالتفاف بأمان'
+                : !perm.allowed
+                  ? perm.reason
+                  : dest?.reason || 'لا يمكن الالتفاف خلف الهدف الآن';
+              me.dragonFangState = null;
+              me.artSeq = null;
+              me.a = null;
+              if (reason) say(reason, 1.3);
+            } else {
+              const startAngle = normalizeAngle(Math.atan2(P.position.x - info.x, P.position.z - info.z));
+              const startRadius = Math.max(DRAGON_FANG_MIN_BODY_RADIUS, Math.hypot(P.position.x - info.x, P.position.z - info.z));
+              const rawDelta = normalizeAngle(dest.destAngle - startAngle);
+              st!.wrap = {
+                active: true,
+                progress: 0,
+                dur: nxt.k.w + nxt.k.a,
+                startAngle,
+                startRadius,
+                sideSign: rawDelta >= 0 ? 1 : -1,
+              };
+              sound(720, 0.11);
+              me.a = {
+                k: nxt.k,
+                t: 0,
+                prev: 0,
+                artId: me.artSeq.id,
+                artLv: me.artSeq.lv,
+                noBounce: false,
+                noHit: true,
+                isWrapStep: true,
+                stepTag: nxt.stepTag,
+                artTarget: targetFoe,
+                hitSet: new Set(),
+              };
+            }
+          } else {
+            if (me.artSeq.id === 'dragon_fang') {
+              if (me.dragonFangState) me.dragonFangState.wrap = null;
+              if (nxt.ascensionUp) {
+                vy = Math.max(vy, 3.2);
+                h = Math.max(h, 0.08);
+              }
+              const dfT = me.dragonFangState?.target || nxt.artTarget;
+              if (dfT && !dfT.u.dead) face2(dfT);
+            } else if (me.artSeq.id === 'shadowrush') {
+              vy = 6.2;
+              h = Math.max(h, 0.14);
+            } else if (me.artSeq.id === 'senpou_kick' && h > 0.05) {
+              vy = Math.max(vy, 2.4);
+            } else if (me.artSeq.id === 'sakura_dance') {
+              vy = Math.max(vy, nxt.spinCount === 2 ? 3.2 : 1.6);
+              h = Math.max(h, 0.25);
+            } else if (me.artSeq.id === 'heaven_splitter') {
+              if (nxt.stepTag === 'heaven_air2') {
+                vy = Math.max(vy, 2.4);
+                h = Math.max(h, 0.22);
+              } else if (nxt.stepTag === 'heaven_plunge') {
+                vy = Math.min(vy, -1.5);
+                h = Math.max(h, 0.14);
+              }
+            }
+            if (me.a !== null) {
+              me.a = {
+                k: nxt.k,
+                t: 0,
+                prev: 0,
+                artId: me.artSeq.id,
+                artLv: me.artSeq.lv,
+                pierce: nxt.pierce,
+                noBounce: nxt.noBounce,
+                aoe: nxt.aoe,
+                aoeCone: nxt.aoeCone,
+                shockwave: nxt.shockwave,
+                fromAir: nxt.fromAir,
+                plungeSlam: nxt.plungeSlam,
+                plungeDm: nxt.plungeDm,
+                plungePo: nxt.plungePo,
+                shadowFall: nxt.shadowFall,
+                sheathe: nxt.sheathe,
+                bareHand: nxt.bareHand,
+                backLunge: nxt.backLunge,
+                flipDir: nxt.flipDir,
+                spinCount: nxt.spinCount,
+                stage: nxt.stage,
+                chainWindow: nxt.chainWindow,
+                chainNext: a.chainNext,
+                stepTag: nxt.stepTag,
+                isWrapStep: nxt.isWrapStep,
+                ascensionUp: nxt.ascensionUp,
+                artTarget: nxt.artTarget,
+                noHit: nxt.noHit,
+                hitSet: new Set(),
+              };
+            }
+            const e = target || near();
+            if (e && e.position.distanceTo(P.position) < 4.5) face2(e);
           }
-          me.a = {
-            k: nxt.k,
-            t: 0,
-            prev: 0,
-            artId: me.artSeq.id,
-            artLv: me.artSeq.lv,
-            pierce: nxt.pierce,
-            noBounce: nxt.noBounce,
-            aoe: nxt.aoe,
-            aoeCone: nxt.aoeCone,
-            shockwave: nxt.shockwave,
-            fromAir: nxt.fromAir,
-            plungeSlam: nxt.plungeSlam,
-            shadowFall: nxt.shadowFall,
-            sheathe: nxt.sheathe,
-            bareHand: nxt.bareHand,
-            backLunge: nxt.backLunge,
-            flipDir: nxt.flipDir,
-            spinCount: nxt.spinCount,
-            stage: nxt.stage,
-            chainWindow: nxt.chainWindow,
-            chainNext: a.chainNext,
-            hitSet: new Set(),
-          };
-          const e = target || near();
-          if (e && e.position.distanceTo(P.position) < 4.5) face2(e);
         } else if (
           a.chainNext &&
           a.t >= k.w + k.a &&
@@ -8774,6 +9273,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           const wasSheathe = !!(a.artId === 'ashina_cross' || a.artId === 'one_mind');
           me.a = null;
           me.artSeq = null;
+          me.dragonFangState = null;
           me.chain = 0.35;
           if (wasSheathe) sound(1520, 0.06);
         }
@@ -10054,6 +10554,39 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     } else if (me.a?.shadowFall) {
       legs = [[-1.1, 1.85, 0], [-0.35, 0.95, 0]];
       lean = 0.7;
+    } else if (me.a?.artId === 'crescent_reaper') {
+      const isLow = me.a.stepTag === 'crescent_low';
+      const isSpin = me.a.stepTag === 'crescent_spin';
+      legs = isLow ? [[-0.95, 1.65, 0], [-0.45, 0.95, 0]] : [[-0.75, 1.4, 0], [-0.35, 0.85, 0]];
+      lean = isSpin ? 0.42 : isLow ? 0.36 : 0.22;
+      crouch = isLow ? 0.28 : isSpin ? 0.16 : 0.08;
+    } else if (me.a?.artId === 'heaven_splitter') {
+      if (me.a.stepTag === 'heaven_plunge') {
+        const wind = me.a.t < me.a.k.w;
+        legs = [[-1.08, 1.85, 0], [-0.35, 0.92, 0]];
+        lean = wind ? -0.25 : 0.68;
+        crouch = wind ? 0 : 0.18;
+      } else {
+        legs = [[-0.85, 1.55, 0], [-0.4, 0.95, 0]];
+        lean = 0.38;
+        crouch = 0;
+      }
+    } else if (me.a?.artId === 'dragon_fang') {
+      if (me.a.isWrapStep) {
+        legs = [[-1.05, 1.75, 0], [-0.55, 1.05, 0]];
+        arms = [[-0.55, -1.1, 0.22], [-0.62, -1.15, -0.24]];
+        lean = 0.46;
+        crouch = 0.34;
+      } else if (me.a.ascensionUp) {
+        const prog = Math.min(1, me.a.t / (me.a.k.w + me.a.k.a));
+        legs = [[-0.78, 1.35, 0], [-0.28, 0.82, 0]];
+        lean = -0.28 + prog * 0.42;
+        crouch = 0.12 * (1 - prog);
+      } else {
+        legs = [[-0.95, 1.65, 0], [0.42, 0.45, 0]];
+        lean = 0.52;
+        crouch = 0.22;
+      }
     } else if (me.a?.artId === 'diving_swallow') {
       legs = [[-1.1, 1.9, 0], [-0.3, 0.9, 0]];
       lean = 0.65;
@@ -10094,7 +10627,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           ? dive
             ? 1.08
             : 0.78
-          : (me.a?.artId === 'diving_swallow' || me.a?.shadowFall) && me.a.t < me.a.k.w
+          : (me.a?.artId === 'diving_swallow' || me.a?.shadowFall || me.a?.stepTag === 'heaven_plunge') && me.a.t < me.a.k.w
             ? Math.min(1, me.a.t / me.a.k.w) * Math.PI * 2
             : me.a?.flipDir
               ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a + 0.08)) * Math.PI * 2 * me.a.flipDir
@@ -10102,17 +10635,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     pivot.rotation.y =
       me.a?.artId === 'whirlwind'
         ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
-        : me.a?.artId === 'senpou_kick'
+        : me.a?.stepTag === 'crescent_spin'
           ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
-          : me.a?.artId === 'sakura_dance'
-            ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * (me.a.spinCount || 1)
-            : me.a?.artId === 'spiral_cloud'
-              ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * ((me.a.stage || 0) + 1) * (me.a.spinCount || 1)
-              : me.a?.k.counterKind === 'lightning'
-                ? Math.sin(Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2) * 0.9
-                : me.actAnim?.kind === 'sweep_kick'
-                  ? Math.sin((me.actAnim.t / me.actAnim.dur) * Math.PI) * 0.65
-                  : 0;
+          : me.a?.artId === 'senpou_kick'
+            ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
+            : me.a?.artId === 'sakura_dance'
+              ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * (me.a.spinCount || 1)
+              : me.a?.artId === 'spiral_cloud'
+                ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * ((me.a.stage || 0) + 1) * (me.a.spinCount || 1)
+                : me.a?.k.counterKind === 'lightning'
+                  ? Math.sin(Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2) * 0.9
+                  : me.actAnim?.kind === 'sweep_kick'
+                    ? Math.sin((me.actAnim.t / me.actAnim.dur) * Math.PI) * 0.65
+                    : 0;
     const bob = swim ? Math.sin(t * 2.5) * 0.06 : Math.abs(cs) * amp * 0.08;
     pivot.position.y += ((roll >= 0 ? 0.55 : swim ? 0.72 + bob : 1 - crouch + bob) - pivot.position.y) * kAnim;
 

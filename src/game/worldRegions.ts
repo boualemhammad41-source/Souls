@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES } from './mainBosses';
+import { POST_BOSS_MINI_BOSSES } from './postBossEncounters';
 
 export interface RegionDef {
   id: string;
@@ -1100,6 +1101,9 @@ export function buildKagetsuroRegions(b: KagetsuroBuilders) {
 
   const inBossArena = (x: number, z: number) =>
     MINI_BOSSES.some(
+      (mb) => x >= mb.arena[0] - 2 && x <= mb.arena[1] + 2 && z >= mb.arena[2] - 2 && z <= mb.arena[3] + 2
+    ) ||
+    POST_BOSS_MINI_BOSSES.some(
       (mb) => x >= mb.arena[0] - 2 && x <= mb.arena[1] + 2 && z >= mb.arena[2] - 2 && z <= mb.arena[3] + 2
     ) ||
     MAIN_BOSSES.some(

@@ -5,7 +5,7 @@ import { PROSTHETIC_TOOLS, PROSTHETIC_SKILLS, getActiveToolForm, toolFormCost, s
 import { K, SPIN, RISE, DASH } from './combat';
 import { FoeMesh } from './combat';
 import { EMBLEM_PACK_PRICE, EMBLEM_PACK_SIZE, emblemDropForEnemy } from './emblems';
-import { MINI_BOSSES } from './miniBosses';
+import { ALL_MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES } from './mainBosses';
 
 export const ITEMS_DATA: readonly [string, number, number, number][] = [
@@ -328,7 +328,7 @@ export const LOOT: Record<string, LootDef> = {
   },
 };
 
-for (const mb of MINI_BOSSES) {
+for (const mb of ALL_MINI_BOSSES) {
   LOOT[mb.id] = mb.loot;
 }
 for (const mb of MAIN_BOSSES) {

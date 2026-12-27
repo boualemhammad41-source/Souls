@@ -78,6 +78,9 @@ export const ALL_COMBAT_ART_IDS: CombatArtId[] = [
   'praying_strikes',
   'praying_exorcism',
   'spiral_cloud',
+  'crescent_reaper',
+  'heaven_splitter',
+  'dragon_fang',
 ];
 
 export const COMBAT_ART_UNLOCK_SPECS: Record<CombatArtId, CombatArtUnlockSpec> = {
@@ -289,6 +292,42 @@ export const COMBAT_ART_UNLOCK_SPECS: Record<CombatArtId, CombatArtUnlockSpec> =
     unlockSp: 0,
     scrollId: 'kage_altar_tablet',
   },
+  crescent_reaper: {
+    artId: 'crescent_reaper',
+    name: 'حاصد الهلال (Crescent Reaper)',
+    shortDesc: 'ضربات هلالية أفقية واسعة لمواجهة عدة أعداء، تتطور إلى قوس مزدوج ثم ثلاثية بدوران 360°.',
+    source: 'boss',
+    sourceId: 'mb_aokiba_reaper',
+    sourceName: 'كيوزو — حاصد حقول الشمال (قرية أوكيبا)',
+    conditionText: 'اهزم الحاصد «كيوزو — حاصد حقول الشمال» في قرية أوكيبا لانتزاع أسلوب الحصاد الهلالي (م1) ثم طوّر م2 و م3 بنقاط المهارة.',
+    rationale: 'كيوزو يقاتل بمنجل حصاد واسع الأقواس في قرية أوكيبا؛ هزيمته تفتح حاصد الهلال وتندمج طبيعياً مع تقدم القرية.',
+    unlockSp: 0,
+    bossId: 'mb_aokiba_reaper',
+  },
+  heaven_splitter: {
+    artId: 'heaven_splitter',
+    name: 'شاق السماء (Heaven Splitter)',
+    shortDesc: 'قفزة هجومية بضربات سيف في الهواء وهبوط عمودي ساحق على التوازن (م1–م3).',
+    source: 'skill_tree',
+    sourceId: 'air_master',
+    sourceName: 'شجرة المهارات (فرع الشينوبي الجوي)',
+    conditionText: 'تتطلب مهارة «مخلب السماء» في شجرة المهارات + نقطتي مهارة (2 SP)، ثم طوّر م2 و م3 بنقاط المهارة.',
+    rationale: 'توسّع مسار القتال الجوي بعد إتقان مخلب السماء بضربات هوائية متصاعدة وسحق عمودي على Posture.',
+    unlockSp: 2,
+    reqSkill: 'air_master',
+  },
+  dragon_fang: {
+    artId: 'dragon_fang',
+    name: 'ناب التنين (Dragon Fang)',
+    shortDesc: 'اندفاع خاطف نحو الهدف المقفول بطعنة دقيقة، يتطور لالتفاف سلس خلف الهدف وضربة صاعدة (م1–م3).',
+    source: 'skill_tree',
+    sourceId: 'dash',
+    sourceName: 'شجرة المهارات (فرع الساموراي)',
+    conditionText: 'تتطلب مهارة «طعنة الاندفاع» في شجرة المهارات + نقطتي مهارة (2 SP)، ثم طوّر م2 و م3 بنقاط المهارة.',
+    rationale: 'تربط تقنية الاندفاع الموجه والالتفاف بفرع طعنة الاندفاع في شجرة الساموراي.',
+    unlockSp: 2,
+    reqSkill: 'dash',
+  },
 };
 
 const SOURCE_STATE_LABELS: Record<CombatArtUIState, string> = {
@@ -414,7 +453,15 @@ export function getCombatArtProgress(
     if (spec.reqSkill) {
       const okSkill = hasSkill(spec.reqSkill);
       checks.push(okSkill);
-      if (!okSkill) missingLabels.push(spec.reqSkill === 'par1' ? 'مهارة عين الصقر' : 'مهارة انقضاض الظل');
+      const skillNames: Record<string, string> = {
+        par1: 'مهارة عين الصقر',
+        shinobi_step: 'مهارة انقضاض الظل',
+        air_master: 'مهارة مخلب السماء',
+        dash: 'مهارة طعنة الاندفاع',
+        atk1: 'مهارة نصل كوسابيمارو الحاد',
+        combo4: 'مهارة الدوامة',
+      };
+      if (!okSkill) missingLabels.push(skillNames[spec.reqSkill] || 'المهارة المطلوبة');
     }
     const okSp = availableSp >= spec.unlockSp;
     checks.push(okSp);

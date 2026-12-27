@@ -18,7 +18,10 @@ export type CombatArtId =
   | 'nightjar_reversal'
   | 'praying_strikes'
   | 'praying_exorcism'
-  | 'spiral_cloud';
+  | 'spiral_cloud'
+  | 'crescent_reaper'
+  | 'heaven_splitter'
+  | 'dragon_fang';
 
 export type CombatArtCategory = 'sword' | 'shinobi' | 'air';
 
@@ -30,6 +33,7 @@ export interface CombatArtDef {
   tag: string;
   desc: string;
   tactic: string;
+  levelDescs?: [string, string, string];
   cost: number;
   stageCost?: number;
   chargeable?: boolean;
@@ -347,6 +351,71 @@ export const COMBAT_ARTS: CombatArtDef[] = [
     color: 0x7ce6ff,
     stamina: 18,
   },
+  // === 3 Original Progressive Combat Arts ===
+  {
+    id: 'crescent_reaper',
+    name: 'حاصد الهلال (Crescent Reaper)',
+    shortName: 'الهلال',
+    category: 'sword',
+    tag: 'ضربات أفقية واسعة · حشود وتوازن',
+    desc: 'تقنية هجومية أفقية واسعة لمواجهة عدة أعداء والضغط على توازنهم، تتطور من قاطع منخفض إلى ثلاثية بدوران 360°.',
+    tactic: 'مخصصة لمواجهة الحشود: م1 ضربة أفقية منخفضة واسعة، م2 ضربتان (منخفضة ثم أعلى)، م3 ثلاث ضربات تنتهي بدوران واسع أقوى في كسر Posture.',
+    levelDescs: [
+      'المستوى 1 — حاصد الهلال: ضربة أفقية منخفضة واسعة تصيب الأعداء أمامك وتُحدث ضرراً وتؤثر على Posture.',
+      'المستوى 2 — القوس المزدوج: ضربتان متتاليتان منفصلتان ضمن Combo واحدة؛ منخفضة أفقية ثم ضربة أعلى بمدى أوسع.',
+      'المستوى 3 — إعصار الهلال: ثلاث ضربات متتابعة؛ منخفضة ثم أفقية أعلى ثم دوران واسع يصيب المحيطين بأقوى تأثير على Posture.',
+    ],
+    cost: 2,
+    unlockSp: 2,
+    air: 'ground',
+    maxLv: 3,
+    color: 0xffe28a,
+    stamina: 18,
+  },
+  {
+    id: 'heaven_splitter',
+    name: 'شاق السماء (Heaven Splitter)',
+    shortName: 'شاق',
+    category: 'air',
+    tag: 'قفزة هجومية · ضربات جوية وسحق عمودي',
+    desc: 'تقنية قفز جوي تضرب بالسيف في الهواء وتنتهي بضربة عمودية ساحقة على التوازن عند الهبوط.',
+    tactic: 'مخصصة للقتال الجوي والضغط على Posture: م1 قفزة قصيرة وسقوط عمودي، م2 قفزة أعلى + ضربة هوائية + هبوط عمودي، م3 ضربتان في الهواء + سحق هبوط بأكبر تأثير Posture.',
+    levelDescs: [
+      'المستوى 1 — شاق السماء: قفزة هجومية قصيرة تتبعها ضربة عمودية قوية إلى الأسفل بضرر وتأثير كبير على Posture.',
+      'المستوى 2 — ارتقاء السماء: قفزة أعلى وأطول مع ضربة إضافية في الهواء تنتهي بضربة عمودية قوية عند الهبوط.',
+      'المستوى 3 — شق الأعالي: قفزة هجومية بضربتين متتاليتين في الهواء ثم ضربة هبوط عمودية ذات أكبر تأثير على Posture.',
+    ],
+    cost: 2,
+    unlockSp: 2,
+    reqSkill: 'air_master',
+    reqSkillName: 'مخلب السماء',
+    air: 'both',
+    maxLv: 3,
+    color: 0x90e0ff,
+    stamina: 18,
+  },
+  {
+    id: 'dragon_fang',
+    name: 'ناب التنين (Dragon Fang)',
+    shortName: 'الناب',
+    category: 'shinobi',
+    tag: 'اندفاع موجه · التفاف سلس خلف العدو',
+    desc: 'اندفاع سريع نحو الهدف المقفول بطعنة دقيقة، يتطور لالتفاف حقيقي خلف العدو وضربة صاعدة ختامية.',
+    tactic: 'مخصصة لمهاجمة هدف واحد: م1 اندفاع وطعنة، م2 التفاف سلس خلف الهدف وطعنة ثانية، م3 يضيف ضربة صاعدة منفصلة (يحترم الحواجز والدفاعات ومقاومة الزعماء).',
+    levelDescs: [
+      'المستوى 1 — Dragon Fang: اندفاع سريع للأمام نحو الهدف المحدد وتنفيذ طعنة واحدة دقيقة وسريعة.',
+      'المستوى 2 — Dragon Fang: Backstep: اندفاع وطعنة أولى، ثم التفاف سلس خلف الهدف، ثم طعنة ثانية مباشرة من خلفه.',
+      'المستوى 3 — Dragon Fang: Ascension: يحتفظ بحركات م2 كاملة ويُتبع الطعنة الثانية بضربة صاعدة قوية ومنفصلة بالسيف.',
+    ],
+    cost: 2,
+    unlockSp: 2,
+    reqSkill: 'dash',
+    reqSkillName: 'طعنة الاندفاع',
+    air: 'ground',
+    maxLv: 3,
+    color: 0xff8a65,
+    stamina: 18,
+  },
 ];
 
 export const COMBAT_ART_MAP: Record<CombatArtId, CombatArtDef> = COMBAT_ARTS.reduce(
@@ -556,4 +625,48 @@ export const ART_MOVES = {
           lunge: 4.5 + stage * 1.1,
         };
   },
+  // === 3 Original Progressive Combat Arts MoveKeys ===
+  // 1. Crescent Reaper (Lv1 low wide -> Lv2 low + higher reach -> Lv3 low + high + 360 spin finisher)
+  crescentLow: {
+    ...K(0.17, 0.2, 0.24, [-0.55, 0.72, 0.25, -2.55, -0.35], [0.48, 0.76, 0.62, 2.45, -0.25], 22, 28, false),
+    lunge: 4.5,
+  } as MoveKey,
+  crescentHigh: {
+    ...K(0.12, 0.19, 0.24, [0.52, 1.38, 0.22, 2.6, 0.18], [-0.52, 1.28, 0.75, -2.75, 0.08], 25, 32, false),
+    lunge: 5.0,
+  } as MoveKey,
+  crescentSpin: {
+    ...K(0.14, 0.24, 0.34, [-0.55, 1.15, 0.28, -3.1, 0.05], [0.55, 1.12, 0.72, 3.4, 0.02], 31, 46, true),
+    lunge: 3.5,
+  } as MoveKey,
+  // 2. Heaven Splitter (Lv1 short jump + vertical slam -> Lv2 air1 + plunge -> Lv3 air1 + air2 + heavy plunge)
+  heavenAir1: {
+    ...K(0.1, 0.14, 0.1, [-0.45, 1.48, 0.2, -2.1, 0.3], [0.4, 1.12, 0.65, 1.85, -0.1], 18, 22, false),
+    lunge: 5.5,
+  } as MoveKey,
+  heavenAir2: {
+    ...K(0.08, 0.14, 0.1, [0.42, 1.52, 0.2, 2.2, 0.28], [-0.45, 1.08, 0.68, -2.1, -0.12], 21, 26, false),
+    lunge: 4.8,
+  } as MoveKey,
+  heavenPlunge: {
+    ...K(0.15, 0.24, 0.32, [0.05, 2.22, -0.12, 0.15, 2.55], [-0.04, 0.68, 0.76, -0.12, -0.78], 26, 44, true),
+    lunge: 5.0,
+  } as MoveKey,
+  // 3. Dragon Fang (Lv1 lunge+thrust -> Lv2 thrust1 + wrap + thrust2 -> Lv3 + separate upward ascension slash)
+  dragonFangThrust1: {
+    ...K(0.14, 0.15, 0.2, [-0.08, 1.14, -0.28, 0, 0.04], [0.02, 1.16, 1.02, 0, 0.02], 26, 32, false),
+    lunge: 14,
+  } as MoveKey,
+  dragonFangWrapMove: {
+    ...K(0.11, 0.16, 0.04, [-0.28, 0.96, 0.12, -0.45, -0.18], [-0.22, 1.02, 0.18, 0.35, -0.1], 0, 0, false),
+    lunge: 0,
+  } as MoveKey,
+  dragonFangThrust2: {
+    ...K(0.07, 0.15, 0.22, [0.06, 1.12, -0.26, 0.12, 0.05], [0, 1.18, 1.06, -0.05, 0.02], 28, 34, false),
+    lunge: 6.5,
+  } as MoveKey,
+  dragonFangAscension: {
+    ...K(0.11, 0.18, 0.32, [-0.36, 0.68, 0.34, -0.75, -0.82], [-0.05, 2.02, 0.56, 0.25, 1.52], 34, 44, true),
+    lunge: 4.5,
+  } as MoveKey,
 };

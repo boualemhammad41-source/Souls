@@ -1,7 +1,7 @@
 import { SaveState, defaultSave, syncNarrativeMigration, QUESTS } from './narrative';
 import { ensureTraining } from './training';
 import { REG } from './world';
-import { MINI_BOSSES } from './miniBosses';
+import { ALL_MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES } from './mainBosses';
 import { EndingId } from './storyData';
 
@@ -20,7 +20,7 @@ const TOTAL_MAIN_BOSSES = Array.from(
     'mnk',
     'oni',
     'boss',
-    ...MINI_BOSSES.map((m) => m.id),
+    ...ALL_MINI_BOSSES.map((m) => m.id),
     ...MAIN_BOSSES.map((m) => m.id),
   ])
 );
@@ -126,6 +126,9 @@ export function hydrateSave(raw: string | null): SaveState {
         sv.lv = [...sv.lv, ...baseSv.lv.slice(sv.lv.length)];
       }
       if (!Array.isArray(sv.exploredCells)) sv.exploredCells = [];
+      if (!Array.isArray(sv.defeatedMainBosses)) sv.defeatedMainBosses = [];
+      if (!Array.isArray(sv.unlockedPostBosses)) sv.unlockedPostBosses = [];
+      if (!Array.isArray(sv.defeatedPostBosses)) sv.defeatedPostBosses = [];
       if (!Number.isFinite(sv.coin) || sv.coin < 0) sv.coin = 0;
       if (!Number.isFinite(sv.iron) || sv.iron < 0) sv.iron = 0;
       if (!Number.isFinite(sv.playtimeSec) || (sv.playtimeSec ?? 0) < 0) sv.playtimeSec = 0;

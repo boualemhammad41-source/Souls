@@ -3,6 +3,7 @@ import type { WorldCtx } from './world';
 import type { EnemyType, MoveKey, Pose } from './combat';
 import type { LootDef } from './economy';
 import type { ResistProfile, StatusKind } from './statusEffects';
+import { POST_BOSS_MINI_BOSSES } from './postBossEncounters';
 
 export interface MiniBossTactics {
   rangedKind?: 'snipe' | 'cannon' | 'orb' | 'bolt' | 'tessen';
@@ -1547,7 +1548,9 @@ export const MINI_BOSSES: MiniBossDef[] = [
   },
 ];
 
-export const MINI_BOSS_MAP: Record<string, MiniBossDef> = MINI_BOSSES.reduce(
+export const ALL_MINI_BOSSES: MiniBossDef[] = [...MINI_BOSSES, ...POST_BOSS_MINI_BOSSES];
+
+export const MINI_BOSS_MAP: Record<string, MiniBossDef> = ALL_MINI_BOSSES.reduce(
   (acc, mb) => {
     acc[mb.id] = mb;
     return acc;
@@ -1558,7 +1561,7 @@ export const MINI_BOSS_MAP: Record<string, MiniBossDef> = MINI_BOSSES.reduce(
 export const isMiniBoss = (type: string): boolean => Boolean(MINI_BOSS_MAP[type]);
 
 export function registerMiniBosses(TY: Record<string, EnemyType>): void {
-  for (const mb of MINI_BOSSES) {
+  for (const mb of ALL_MINI_BOSSES) {
     TY[mb.id] = mb.enemy;
   }
 }

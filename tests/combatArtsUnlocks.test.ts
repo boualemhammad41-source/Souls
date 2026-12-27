@@ -20,9 +20,9 @@ import {
 import { COMBAT_ARTS, ART_MOVES, artLevel, spentArtPoints } from '../src/game/combatArts.ts';
 
 describe('Combat Arts Progressive Acquisition & Unlock System', () => {
-  it('defines progressive unlock metadata for all 17 Combat Arts across diverse sources', () => {
-    assert.equal(ALL_COMBAT_ART_IDS.length, 17);
-    assert.equal(COMBAT_ARTS.length, 17);
+  it('defines progressive unlock metadata for all 20 Combat Arts across diverse sources', () => {
+    assert.equal(ALL_COMBAT_ART_IDS.length, 20);
+    assert.equal(COMBAT_ARTS.length, 20);
     const sources = new Set<string>();
     for (const art of COMBAT_ARTS) {
       const spec = COMBAT_ART_UNLOCK_SPECS[art.id];
@@ -41,12 +41,12 @@ describe('Combat Arts Progressive Acquisition & Unlock System', () => {
     assert.equal(ART_MOVES.mortal1.dm, 44);
   });
 
-  it('starts with only whirlwind unlocked and all 16 other Combat Arts locked', () => {
+  it('starts with only whirlwind unlocked and all 19 other Combat Arts locked', () => {
     const sv = defaultSave();
     const unlocked = getUnlockedCombatArts(sv);
     const locked = getLockedCombatArts(sv);
     assert.deepEqual(unlocked, ['whirlwind']);
-    assert.equal(locked.length, 16);
+    assert.equal(locked.length, 19);
     assert.equal(isCombatArtUnlocked(sv, 'whirlwind'), true);
     assert.equal(isCombatArtUnlocked(sv, 'ichimonji'), false);
     assert.equal(isCombatArtUnlocked(sv, 'mortal_draw'), false);

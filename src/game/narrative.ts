@@ -1,6 +1,7 @@
 import { TrainingRecords, defaultTrainingRecords } from './training';
-import { MINI_BOSSES } from './miniBosses';
+import { MINI_BOSSES, ALL_MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES, MAIN_BOSS_REQUIRED_SEALS, countRegionalSeals } from './mainBosses';
+import { syncPostBossProgression } from './postBossEncounters';
 import { ensureProstheticUnlocks, type ToolUnlockMeta } from './prostheticUnlocks';
 import { ensureCombatArtsUnlocks, type CombatArtUnlockMeta } from './combatArtsUnlocks';
 import { ensurePassiveSkillsUnlocks, type PassiveUnlockMeta } from './passiveSkillsUnlocks';
@@ -99,6 +100,9 @@ export interface SaveState {
   unlockedNinjutsu?: string[];
   ninjutsuUnlockMeta?: Record<string, NinjutsuUnlockMeta>;
   ninjutsuDeathblows?: number;
+  defeatedMainBosses?: string[];
+  unlockedPostBosses?: string[];
+  defeatedPostBosses?: string[];
 }
 
 export const defaultSave = (): SaveState => ({
@@ -136,6 +140,9 @@ export const defaultSave = (): SaveState => ({
   unlockedNinjutsu: [],
   ninjutsuUnlockMeta: {},
   ninjutsuDeathblows: 0,
+  defeatedMainBosses: [],
+  unlockedPostBosses: [],
+  defeatedPostBosses: [],
   toolForms: [
     'hook_base',
     'shuriken_base',
@@ -1050,7 +1057,7 @@ export const LORE_ENTRIES: LoreEntry[] = [
     unlockHint: 'واجه الشوغون كاغي في ساحة القصر الإمبراطوري.',
     text: 'مقاتل بارع يتقن الكاتانا، ثم الرمح الطويل، وأخيرًا القتال المزدوج بسيفين. إرادته الملعونة هي ما يبقي الكسوف خانقًا لمملكة كاغيتسورو.',
   },
-  ...MINI_BOSSES.map((mb) => ({
+  ...ALL_MINI_BOSSES.map((mb) => ({
     id: `lore_${mb.id}`,
     cat: 'chars' as const,
     title: mb.loreTitle,
@@ -2055,7 +2062,7 @@ export function syncNarrativeMigration(sv: SaveState): void {
   if (sv.claimed.some((id) => ['cap', 'mnk', 'mb_gate', 'mb_bamboo', 'mb_east', 'mb_temple', 'mb_north'].includes(id))) {
     unlockLore(sv, 'boss_raiden_jinkai');
   }
-  for (const mb of MINI_BOSSES) {
+  for (const mb of ALL_MINI_BOSSES) {
     if (sv.claimed.includes(mb.id)) unlockLore(sv, `lore_${mb.id}`);
   }
   for (const mb of MAIN_BOSSES) {
@@ -2066,6 +2073,7 @@ export function syncNarrativeMigration(sv: SaveState): void {
       }
     }
   }
+  syncPostBossProgression(sv);
   sv.storyItems.forEach((id) => {
     const it = STORY_ITEMS.find((s) => s.id === id);
     if (it) unlockLore(sv, it.loreId);
