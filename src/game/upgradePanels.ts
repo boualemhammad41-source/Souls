@@ -11,7 +11,15 @@ import {
   artUpgradeNeed,
   slotUpgradeNeed,
 } from './combatArts';
-import { NINJUTSU_ARTS, NINJUTSU_MAP, NinjutsuId, hasNinjutsu, activeNinjutsu } from './ninjutsu';
+import { NINJUTSU_ARTS, NINJUTSU_MAP, NinjutsuId } from './ninjutsu';
+import {
+  isNinjutsuUnlocked,
+  getUnlockedNinjutsu,
+  getNinjutsuUIStatus,
+  unlockNinjutsu,
+  equipNinjutsu,
+  sanitizeEquippedNinjutsu,
+} from './ninjutsuUnlocks';
 import {
   PROSTHETIC_TOOLS,
   PROSTHETIC_FORM_MAP,
@@ -20,6 +28,21 @@ import {
   getActiveToolForm,
   toolFormCost,
 } from './prosthetics';
+import { isToolUnlocked, getToolLockNote, getToolUnlockSpec } from './prostheticUnlocks';
+import {
+  CombatArtsUnlockManager,
+  isCombatArtUnlocked,
+  getUnlockedCombatArts,
+  getCombatArtUIStatus,
+  unlockCombatArtViaSkillTree,
+  sanitizeCombatArtSlots,
+} from './combatArtsUnlocks';
+import {
+  PassiveSkillsUnlockManager,
+  getPassiveSkillUIStatus,
+  purchasePassiveSkill,
+} from './passiveSkillsUnlocks';
+import { getStoryChapter } from './prostheticUnlocks';
 import {
   EMBLEM_BANK_CAP,
   EMBLEM_PACK_PRICE,
@@ -102,7 +125,11 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
 
   let tab = 'الإحصائيات';
   let artCat: 'all' | CombatArtCategory = 'all';
-  let prosthTab = 0; // 0: المهارات + نظرة عامة، 1..5: أداة محددة
+  let prosthTab = 0; // 0: المهارات + نظرة عامة، 1..11: أداة محددة
+  let lockNoteToolIdx: number | null = null;
+  let lockNoteArtId: CombatArtId | null = null;
+  let lockNoteSkillId: string | null = null;
+  let lockNoteNinId: NinjutsuId | null = null;
 
   const row = (name: string, desc: string, label: string, off?: boolean, got?: boolean, key?: string) =>
     `<article class="${got ? 'got' : ''}"><div><b>${name}</b><small>${desc}</small></div>${
@@ -141,7 +168,7 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         );
     } else if (tab === 'التقنيات') {
       const maxSl = artMaxSlots(sv);
-      const slots = sv.artSlots || ['whirlwind'];
+      const slots = sanitizeCombatArtSlots(sv);
       const curIdx = Math.min(sv.artCur || 0, Math.max(0, slots.length - 1));
       const slotHtml = Array.from({ length: 3 }, (_, idx) => {
         if (idx >= maxSl) {
@@ -154,7 +181,7 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
           }</div>`;
         }
         const eqId = slots[idx] as CombatArtId | undefined;
-        const eqDef = eqId ? COMBAT_ART_MAP[eqId] : null;
+        const eqDef = eqId && isCombatArtUnlocked(sv, eqId) ? COMBAT_ART_MAP[eqId] : null;
         return `<div class="art-slot ${idx === curIdx ? 'active' : ''}"><b>الخانة ${idx + 1}${idx === curIdx ? ' · نشطة' : ''}</b><small>${
           eqDef ? `${eqDef.name} (م${artLevel(sv, eqDef.id)})` : 'فارغة'
         }</small><button data-slotsel="${idx}" ${!eqDef || idx === curIdx ? 'disabled' : ''}>${!eqDef ? 'فارغة' : idx === curIdx ? 'مفعّلة' : 'تنشيط'}</button></div>`;
@@ -175,92 +202,200 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         artCat === 'all' ? true : artCat === 'air' ? a.air === 'air' || a.air === 'both' : a.category === artCat
       );
 
-      const listHtml = visibleArts.map((def) => {
-        const lv = artLevel(sv, def.id);
-        const lockedReqArt = !!(lv === 0 && def.req && artLevel(sv, def.req) <= 0);
-        const lockedReqSkill = !!(lv === 0 && def.reqSkill && !has(def.reqSkill));
-        const lockedReq = lockedReqArt || lockedReqSkill;
-        const reqParts: string[] = [];
-        if (lockedReqArt && def.req) reqParts.push(`تقنية: ${COMBAT_ART_MAP[def.req].name}`);
-        if (lockedReqSkill && def.reqSkillName) reqParts.push(`مهارة: ${def.reqSkillName}`);
-        const need = artUpgradeNeed(def.id, lv);
-        const canAct = !lockedReq && lv < def.maxLv && sp >= need.sp && sv.coin >= need.sen && sv.iron >= need.iron;
-        const costLabel = def.stageCost
-          ? `${def.stageCost} روح/مرحلة (حتى 3)`
-          : def.cost
-            ? `${def.cost} أرواح`
-            : 'مجانية (0 أرواح)';
-        const airLabel = def.air === 'air' ? 'هوائية/قفز' : def.air === 'both' ? 'أرض + جو' : 'أرضية';
-        const catLabel = def.category === 'sword' ? 'سيف كوسابيمارو' : def.category === 'shinobi' ? 'فنون الشينوبي' : 'قتال جوي';
-        const actLabel =
-          lv === 0
-            ? lockedReq
-              ? 'مقفلة بالمهارة'
-              : `فتح (${need.sp} نقطة)`
-            : lv >= def.maxLv
-              ? 'أقصى مستوى'
-              : `تطوير م${lv + 1} (${need.sp} ن، ${need.sen} Sen، ${need.iron} حديد)`;
-        const equipBtns =
-          lv > 0
-            ? Array.from({ length: maxSl }, (_, si) => {
-                const isHere = slots[si] === def.id;
-                return `<button data-equip="${def.id}:${si}" ${isHere ? 'disabled' : ''}>${isHere ? `بخانة ${si + 1}` : `تجهيز #${si + 1}`}</button>`;
-              }).join('')
-            : '';
-        const bossSource = Object.entries(LOOT).find(([, l]) => l.artUnlock === def.id)?.[0];
-        const bossTag = bossSource
-          ? (sv.free || []).includes(`art:${def.id}`)
-            ? ' · مكتسبة من زعيم'
-            : ` · أو من هزيمة ${bossSource === 'boss' ? 'الشوغون كاغي' : bossSource === 'cap' ? 'قائد الحرس رايدن' : bossSource === 'mnk' ? 'الراهب جينكاي' : bossSource === 'mb_bamboo' ? 'سيد الخيزران' : 'راهب المعبد'}`
-          : '';
-        return `<article class="${lv > 0 ? 'got' : ''}">
-          <div>
-            <b>${def.name} ${lv > 0 ? `(مستوى ${lv}/${def.maxLv})` : '(مقفلة)'}</b>
-            <small>${catLabel} · ${def.tag} · ${costLabel} · ${airLabel}${bossTag}</small>
-            <small>${def.desc}</small>
-            <small style="color:#e0b868">${def.tactic}${reqParts.length ? ` · تتطلب فتح: ${reqParts.join(' + ')}` : ''}</small>
-          </div>
-          <div class="art-acts">
-            <button data-artup="${def.id}" ${lv >= def.maxLv || !canAct ? 'disabled' : ''}>${actLabel}</button>
-            ${equipBtns}
-          </div>
-        </article>`;
-      }).join('');
-
-      const activeNin = activeNinjutsu(sv);
-      const ninHtml = NINJUTSU_ARTS.map((def) => {
-        const got = hasNinjutsu(sv, def.id);
-        const isEq = activeNin === def.id;
-        const canBuy = !got && sp >= def.unlockSp;
-        const bossAcquired = (sv.free || []).includes(`ninjutsu:${def.id}`);
-        const statusTxt = got ? (bossAcquired ? 'مكتسبة من زعيم' : 'مكتسبة') : 'مقفلة';
-        return `<article class="${got ? 'got' : ''}">
-          <div>
-            <b>${def.kanji} ${def.name} (${statusTxt})</b>
-            <small>نينجوتسو · ${def.tag} · ${def.cost} أرواح · أو بهزيمة ${def.bossName}</small>
-            <small>${def.desc}</small>
-          </div>
-          <div class="art-acts">
+      let artLockBannerHtml = '';
+      if (lockNoteArtId && !isCombatArtUnlocked(sv, lockNoteArtId)) {
+        const uiSt = getCombatArtUIStatus(sv, lockNoteArtId, has, sp);
+        artLockBannerHtml = `<div class="art-lock-note state-${uiSt.state}" id="artLockNote" role="status">
+          <div class="art-lock-note-body">
+            <b>🔒 ${uiSt.noticeTitle} — ${uiSt.stateLabel}</b>
+            <small>${uiSt.noticeDesc}</small>
+            <small class="art-lock-cond">الشرط: ${uiSt.noticeCondition}</small>
             ${
-              got
-                ? `<button data-nineq="${def.id}" ${isEq ? 'disabled' : ''}>${isEq ? 'مفعّلة الآن' : 'تفعيل'}</button>`
-                : `<button data-ninup="${def.id}" ${canBuy ? '' : 'disabled'}>فتح (${def.unlockSp} نقطة)</button>`
+              uiSt.progress.hasProgress
+                ? `<small class="art-lock-prog-txt">${uiSt.noticeProgress}</small>
+                   <div class="art-prog"><span style="width:${uiSt.progress.pct}%"></span></div>`
+                : ''
             }
           </div>
+          <button type="button" data-artclosenote="1" aria-label="إغلاق">×</button>
+        </div>`;
+      }
+
+      const unlockedTotal = getUnlockedCombatArts(sv).length;
+      const summaryLine = `<div class="art-summary-bar"><span>التقنيات المكتسبة: <b>${unlockedTotal}/${COMBAT_ARTS.length}</b></span><small>اضغط على أي تقنية مقفلة لمعرفة شرط فتحها وحالة التقدم</small></div>`;
+
+      const listHtml = visibleArts
+        .map((def) => {
+          const unlocked = isCombatArtUnlocked(sv, def.id);
+          const lv = unlocked ? Math.max(1, artLevel(sv, def.id)) : 0;
+          const uiSt = getCombatArtUIStatus(sv, def.id, has, sp);
+          const costLabel = def.stageCost
+            ? `${def.stageCost} روح/مرحلة (حتى 3)`
+            : def.cost
+              ? `${def.cost} أرواح`
+              : 'مجانية (0 أرواح)';
+          const airLabel = def.air === 'air' ? 'هوائية/قفز' : def.air === 'both' ? 'أرض + جو' : 'أرضية';
+          const catLabel = def.category === 'sword' ? 'سيف كوسابيمارو' : def.category === 'shinobi' ? 'فنون الشينوبي' : 'قتال جوي';
+
+          let actsHtml = '';
+          if (unlocked) {
+            const need = artUpgradeNeed(def.id, lv);
+            const canUpArt = lv < def.maxLv && sp >= need.sp && sv.coin >= need.sen && sv.iron >= need.iron;
+            const upLabel =
+              lv >= def.maxLv
+                ? 'أقصى مستوى'
+                : `تطوير م${lv + 1} (${need.sp} ن، ${need.sen} Sen، ${need.iron} حديد)`;
+            const equipBtns = Array.from({ length: maxSl }, (_, si) => {
+              const isHere = slots[si] === def.id;
+              return `<button data-equip="${def.id}:${si}" ${isHere ? 'disabled' : ''}>${isHere ? `بخانة ${si + 1}` : `تجهيز #${si + 1}`}</button>`;
+            }).join('');
+            actsHtml = `<button data-artup="${def.id}" ${lv >= def.maxLv || !canUpArt ? 'disabled' : ''}>${upLabel}</button>${equipBtns}`;
+          } else if (uiSt.canUnlockHere) {
+            const spec = CombatArtsUnlockManager.SPECS[def.id];
+            actsHtml = `<button data-artup="${def.id}" class="art-unlock-btn">فتح (${spec.unlockSp} نقطة)</button>
+              <button type="button" data-artinfo="${def.id}" class="art-info-btn">تفاصيل</button>`;
+          } else {
+            actsHtml = `<button type="button" data-artinfo="${def.id}" class="art-info-btn">🔒 ${uiSt.state === 'available' ? 'جاهزة للاستلام' : 'شرط الفتح'}</button>`;
+          }
+
+          const cardStateCls = unlocked
+            ? 'got art-card-unlocked'
+            : `art-card-locked state-${uiSt.state}`;
+
+          return `<article class="art-card ${cardStateCls}" ${unlocked ? '' : `data-artlockcard="${def.id}"`}>
+            <div>
+              <b>${unlocked ? def.name : `🔒 ${def.name}`} <span class="art-state-badge state-${uiSt.state}">${uiSt.badgeText}</span></b>
+              <small>${catLabel} · ${def.tag} · ${costLabel} · ${airLabel}</small>
+              <small>${def.desc}</small>
+              ${
+                unlocked
+                  ? `<small style="color:#e0b868">${def.tactic}</small>`
+                  : `<small class="art-cond-hint">${uiSt.noticeCondition}</small>
+                     ${
+                       uiSt.progress.hasProgress && (uiSt.state === 'in_progress' || uiSt.state === 'available')
+                         ? `<div class="art-prog-wrap"><small>${uiSt.noticeProgress}</small><div class="art-prog"><span style="width:${uiSt.progress.pct}%"></span></div></div>`
+                         : ''
+                     }`
+              }
+            </div>
+            <div class="art-acts">
+              ${actsHtml}
+            </div>
+          </article>`;
+        })
+        .join('');
+
+      const activeNin = sanitizeEquippedNinjutsu(sv);
+      const unlockedNinCount = getUnlockedNinjutsu(sv).length;
+
+      let ninLockBannerHtml = '';
+      if (lockNoteNinId && !isNinjutsuUnlocked(sv, lockNoteNinId)) {
+        const nSt = getNinjutsuUIStatus(sv, lockNoteNinId);
+        ninLockBannerHtml = `<div class="art-lock-note nin-lock-note state-${nSt.state}" id="ninLockNote" role="status">
+          <div class="art-lock-note-body">
+            <b>🔒 ${nSt.noticeTitle} — ${nSt.stateLabel}</b>
+            <small>${nSt.noticeShortDesc}</small>
+            <small>التأثير: ${nSt.noticeEffect}</small>
+            <small class="art-lock-cond">شرط الحصول: ${nSt.noticeCondition}</small>
+            <small class="art-lock-prog-txt">الحالة: ${nSt.noticeStatus}</small>
+            <div class="art-prog"><span style="width:${nSt.progress.pct}%"></span></div>
+          </div>
+          <button type="button" data-ninclosenote="1" aria-label="إغلاق">×</button>
+        </div>`;
+      }
+
+      const ninHtml = NINJUTSU_ARTS.map((def) => {
+        const st = getNinjutsuUIStatus(sv, def.id);
+        const got = st.state === 'unlocked';
+        const isEq = got && activeNin === def.id;
+        const meta = sv.ninjutsuUnlockMeta?.[def.id];
+        const actHtml = got
+          ? `<button data-nineq="${def.id}" ${isEq ? 'disabled' : ''}>${isEq ? 'مفعّلة الآن' : 'تفعيل'}</button>`
+          : st.canUnlock
+            ? `<button data-ninclaim="${def.id}" class="art-unlock-btn">فتح التقنية</button>
+               <button type="button" data-nininfo="${def.id}" class="art-info-btn">تفاصيل</button>`
+            : `<button type="button" data-nininfo="${def.id}" class="art-info-btn">🔒 ${st.state === 'in_progress' ? 'تقدّم الشرط' : 'شرط الفتح'}</button>`;
+        const cardCls = got ? 'got nin-card-unlocked' : `nin-card-locked state-${st.state}`;
+        return `<article class="nin-card ${cardCls}" ${got ? '' : `data-ninlockcard="${def.id}"`}>
+          <div>
+            <b>${got ? `${def.kanji} ${def.name}` : `🔒 ${def.kanji} ${def.name}`} <span class="art-state-badge nin-state-badge state-${st.state}">${st.badgeText}</span></b>
+            <small>نينجوتسو · ${def.tag} · ${def.cost} أرواح</small>
+            <small>${def.desc}</small>
+            ${
+              got
+                ? `<small style="color:#e0b868">${meta ? `المصدر: ${meta.sourceName} · ` : ''}${def.tactic}</small>`
+                : `<small class="art-cond-hint">${st.noticeCondition}</small>
+                   <div class="art-prog-wrap"><small>${st.noticeStatus}</small><div class="art-prog"><span style="width:${st.progress.pct}%"></span></div></div>`
+            }
+          </div>
+          <div class="art-acts">${actHtml}</div>
         </article>`;
       }).join('');
 
-      const ninHead = `<div class="art-slots" style="margin-top:12px"><div class="art-slot active" style="grid-column:1/-1"><b>فنون النينجوتسو (بعد الضربة القاضية · منفصلة عن فنون السيف والأدوات)</b><small>${activeNin ? `المجهّزة: ${NINJUTSU_MAP[activeNin].kanji} ${NINJUTSU_MAP[activeNin].name} (⚡${NINJUTSU_MAP[activeNin].cost})` : 'لا توجد تقنية نينجوتسو مفعّلة بعد'}</small></div></div>`;
-      html = `<div class="art-slots">${slotHtml}</div><div class="art-cats">${catBtns}</div>` + listHtml + ninHead + ninHtml;
+      const ninHead = `<div class="art-slots" style="margin-top:12px"><div class="art-slot active" style="grid-column:1/-1"><b>فنون النينجوتسو (${unlockedNinCount}/${NINJUTSU_ARTS.length} · بعد الضربة القاضية)</b><small>${activeNin ? `المجهّزة: ${NINJUTSU_MAP[activeNin].kanji} ${NINJUTSU_MAP[activeNin].name} (⚡${NINJUTSU_MAP[activeNin].cost})` : 'لا توجد تقنية نينجوتسو مفعّلة بعد · اضغط على أي تقنية مقفلة لمعرفة شرط فتحها'}</small></div></div>`;
+      html =
+        `<div class="art-slots">${slotHtml}</div><div class="art-cats">${catBtns}</div>` +
+        summaryLine +
+        artLockBannerHtml +
+        listHtml +
+        ninHead +
+        ninLockBannerHtml +
+        ninHtml;
     } else {
-      html = (TREE[tab] || TREE.الساموراي)
+      const skillsList = TREE[tab] || TREE.الساموراي;
+      const ownedInTab = skillsList.filter(([id]) => has(id)).length;
+      const branchSummary = `<div class="art-summary-bar"><span>مهارات ${tab} المكتسبة: <b>${ownedInTab}/${skillsList.length}</b></span><small>الفصل الحالي ${getStoryChapter(sv)} · اضغط على أي مهارة مقفلة لمعرفة شروطها</small></div>`;
+
+      let skillLockBannerHtml = '';
+      if (lockNoteSkillId && PassiveSkillsUnlockManager.isSkillId(lockNoteSkillId) && !has(lockNoteSkillId)) {
+        const st = getPassiveSkillUIStatus(sv, lockNoteSkillId, sp);
+        skillLockBannerHtml = `<div class="art-lock-note sk-lock-note state-${st.state}" id="skillLockNote" role="status">
+          <div class="art-lock-note-body">
+            <b>🔒 ${st.noticeTitle} — ${st.stateLabel}</b>
+            <small>التأثير: ${st.noticeEffect}</small>
+            <small class="art-lock-cond">شرط الفتح: ${st.noticeCondition}</small>
+            <small>المهارات السابقة: ${st.noticePrereq} · المطلوب: ${st.noticeSp}</small>
+            ${
+              st.progress.hasProgress
+                ? `<small class="art-lock-prog-txt">التقدم: ${st.noticeProgress}</small>
+                   <div class="art-prog"><span style="width:${st.progress.pct}%"></span></div>`
+                : ''
+            }
+          </div>
+          <button type="button" data-skclosenote="1" aria-label="إغلاق">×</button>
+        </div>`;
+      }
+
+      const cardsHtml = skillsList
         .map(([id, n, d, c, req]) => {
-          const got = has(id);
-          const locked = !!(req && !has(req));
+          const st = getPassiveSkillUIStatus(sv, id, sp);
+          const got = st.state === 'purchased';
           const reqName = req ? Object.values(TREE).flat().find((x) => x[0] === req)?.[1] || req : '';
-          return row(n, d + (locked ? '. يتطلب: ' + reqName : ''), got ? 'مكتسبة' : c + ' نقطة', got || locked || sp < c, got, id);
+          const actBtn = got
+            ? `<button type="button" class="sk-done-btn" disabled>✓ مكتسبة</button>`
+            : st.canPurchase
+              ? `<button data-k="${id}" class="sk-buy-btn">شراء (${c} نقطة)</button>`
+              : `<button type="button" data-skinfo="${id}" class="sk-lock-btn state-${st.state}">${st.buttonText}</button>`;
+          return `<article class="skill-card ${got ? 'got' : ''} state-${st.state}" ${got ? '' : `data-sklockcard="${id}"`}>
+            <div>
+              <b>${got ? n : `🔒 ${n}`} <span class="skill-badge state-${st.state}">${st.badgeText}</span></b>
+              <small>${d}${reqName ? ` · تتطلب: ${reqName}` : ''} · (${c} نقطة)</small>
+              ${
+                !got
+                  ? `<small class="art-cond-hint">${st.noticeCondition}</small>
+                     ${
+                       st.progress.hasProgress && (st.state === 'in_progress' || st.state === 'locked')
+                         ? `<div class="art-prog-wrap"><small>${st.noticeProgress}</small><div class="art-prog"><span style="width:${st.progress.pct}%"></span></div></div>`
+                         : ''
+                     }`
+                  : ''
+              }
+            </div>
+            <div class="art-acts">${actBtn}</div>
+          </article>`;
         })
         .join('');
+      html = branchSummary + skillLockBannerHtml + cardsHtml;
     }
     el.querySelector('main')!.innerHTML = html;
   }
@@ -269,11 +404,17 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
     if (v) {
       if (forceTab) tab = forceTab;
       if (!['الإحصائيات', 'الساموراي', 'الشينوبي', 'التقنيات'].includes(tab)) tab = 'الإحصائيات';
+      lockNoteSkillId = null;
+      lockNoteArtId = null;
+      lockNoteNinId = null;
       closeAllPanels();
       setPaused(true);
       $('tree').hidden = false;
       drawTree();
     } else {
+      lockNoteSkillId = null;
+      lockNoteArtId = null;
+      lockNoteNinId = null;
       $('tree').hidden = true;
       setPaused(false);
       hud();
@@ -301,16 +442,54 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
 
     const navLabels = ['مهارات الذراع', ...NAMES];
     $('prosthNav').innerHTML = navLabels
-      .map((lbl, idx) => `<button data-ptab="${idx}" class="${prosthTab === idx ? 'on' : ''}">${lbl}</button>`)
+      .map((lbl, idx) => {
+        const isLockedTab = idx > 0 && !isToolUnlocked(sv, idx - 1);
+        const cls = `${prosthTab === idx ? 'on' : ''} ${isLockedTab ? 'p-tab-lock' : ''}`.trim();
+        return `<button data-ptab="${idx}" class="${cls}">${isLockedTab ? '🔒 ' : ''}${lbl}</button>`;
+      })
       .join('');
+
+    const renderLockBanner = (toolIdx: number | null) => {
+      if (toolIdx === null || isToolUnlocked(sv, toolIdx)) return '';
+      const note = getToolLockNote(sv, toolIdx);
+      return `<div class="p-lock-note" id="prosthLockNote" role="status">
+        <div>
+          <b>🔒 ${note.name} — ${note.statusAr} (${note.status})</b>
+          <small>${note.reason}</small>
+        </div>
+        <button type="button" data-pclosenote="1" aria-label="إغلاق الملاحظة">×</button>
+      </div>`;
+    };
 
     const renderToolCard = (toolIdx: number) => {
       const def = PROSTHETIC_TOOLS[toolIdx];
+      const unlockedTool = isToolUnlocked(sv, toolIdx);
+      const lockSpec = getToolUnlockSpec(toolIdx);
       const lv = sv.lv[toolIdx];
       const activeForm = getActiveToolForm(sv, toolIdx);
       const useCost = toolFormCost(sv, activeForm);
       const upCostLabel = lv < 4 ? needText(toolIdx) : 'مكتمل (مستوى 4 الأسطوري)';
-      const canUpgradeBase = canUp(toolIdx);
+      const canUpgradeBase = unlockedTool && canUp(toolIdx);
+
+      if (!unlockedTool) {
+        const lockNote = getToolLockNote(sv, toolIdx);
+        return `<div class="p-tree-card p-locked" data-plockcard="${toolIdx}">
+          <div class="p-tree-head">
+            <div>
+              <b>🔒 ${def.name} <span class="p-lock-badge">مقفلة · Locked</span></b>
+              <span class="p-tree-meta">${def.role}</span>
+              <div class="p-costs">
+                <span class="p-cost">${lockSpec.shortTag}</span>
+                <span class="p-cost break">شرط الفتح: ${lockNote.reason}</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;min-width:130px">
+              <button type="button" data-plockinfo="${toolIdx}">عرض شرط الفتح</button>
+              <button type="button" disabled>🔒 غير متاحة</button>
+            </div>
+          </div>
+        </div>`;
+      }
 
       const branches = def.forms
         .map((fm) => {
@@ -370,7 +549,7 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
       </div>`;
     };
 
-    let bodyHtml = '';
+    let bodyHtml = renderLockBanner(lockNoteToolIdx);
     if (prosthTab === 0) {
       const skillsHtml = PROSTHETIC_SKILLS.map(([id, n, d, c, req]) => {
         const got = has(id);
@@ -382,9 +561,9 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         </div>`;
       }).join('');
       const overview = PROSTHETIC_TOOLS.map((t) => renderToolCard(t.idx)).join('');
-      bodyHtml = `<div class="p-tree-card"><b>قدرات الذراع الاصطناعية المشتركة</b>${skillsHtml}</div>${overview}`;
+      bodyHtml += `<div class="p-tree-card"><b>قدرات الذراع الاصطناعية المشتركة</b>${skillsHtml}</div>${overview}`;
     } else {
-      bodyHtml = renderToolCard(prosthTab - 1);
+      bodyHtml += renderToolCard(prosthTab - 1);
     }
     $('prosthBody').innerHTML = bodyHtml;
   }
@@ -392,11 +571,13 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
   function openProsth(v: boolean, focusTab?: number) {
     if (v) {
       if (focusTab !== undefined) prosthTab = clamp(focusTab, 0, PROSTHETIC_TOOLS.length);
+      lockNoteToolIdx = prosthTab > 0 && !isToolUnlocked(sv, prosthTab - 1) ? prosthTab - 1 : null;
       closeAllPanels();
       setPaused(true);
       $('prosth').hidden = false;
       drawProsth();
     } else {
+      lockNoteToolIdx = null;
       $('prosth').hidden = true;
       setPaused(false);
       hud();
@@ -405,12 +586,45 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
 
   function bindUpgradeHandlers() {
     $('prosth').onclick = (e) => {
-      const b = (e.target as HTMLElement).closest('button');
-      if (!b || b.disabled) return;
+      const target = e.target as HTMLElement;
+      const b = target.closest('button');
+      if (!b) {
+        const lockedCard = target.closest('[data-plockcard]') as HTMLElement | null;
+        if (lockedCard) {
+          const idx = Number(lockedCard.dataset.plockcard);
+          lockNoteToolIdx = Number.isInteger(idx) ? idx : null;
+          sound(320, 0.08);
+          drawProsth();
+          return;
+        }
+        // Dismiss lock notice when tapping outside the notice box
+        if (lockNoteToolIdx !== null && !target.closest('#prosthLockNote')) {
+          lockNoteToolIdx = null;
+          drawProsth();
+        }
+        return;
+      }
+      if (b.disabled) return;
       if (b.id === 'prosthClose') return openProsth(false);
-      const { ptab, buyemb, pskill, pbaseup, pequip, punlock, puse } = b.dataset;
-      if (ptab !== undefined) prosthTab = Number(ptab) || 0;
-      else if (buyemb) {
+      const { ptab, pclosenote, plockinfo, buyemb, pskill, pbaseup, pequip, punlock, puse } = b.dataset;
+      if (pclosenote) {
+        lockNoteToolIdx = null;
+      } else if (plockinfo !== undefined) {
+        const idx = Number(plockinfo);
+        lockNoteToolIdx = Number.isInteger(idx) && !isToolUnlocked(sv, idx) ? idx : null;
+        sound(320, 0.08);
+      } else if (ptab !== undefined) {
+        const nextTab = Number(ptab) || 0;
+        if (nextTab > 0 && !isToolUnlocked(sv, nextTab - 1)) {
+          // Keep overview visible if locked? Show dedicated locked tab card + compact notice without equipping!
+          prosthTab = nextTab;
+          lockNoteToolIdx = nextTab - 1;
+          sound(320, 0.08);
+        } else {
+          prosthTab = nextTab;
+          lockNoteToolIdx = null;
+        }
+      } else if (buyemb) {
         const spirit = getSpirit();
         if (buyemb === 'fill') {
           const fill = fillCarriedPlan(spirit, maxSp(), sv.coin);
@@ -437,18 +651,31 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         sound(950, 0.3);
       } else if (pbaseup !== undefined) {
         const i = Number(pbaseup);
-        if (canUp(i)) {
+        if (!isToolUnlocked(sv, i)) {
+          lockNoteToolIdx = i;
+          say(getToolLockNote(sv, i).reason, 1.8);
+        } else if (canUp(i)) {
           payUp(i);
           persist();
           sound(1050, 0.35);
         }
       } else if (pequip !== undefined) {
-        setCurTool(Number(pequip) || 0);
-        sound(650, 0.1);
+        const i = Number(pequip) || 0;
+        if (!isToolUnlocked(sv, i)) {
+          lockNoteToolIdx = i;
+          say(getToolLockNote(sv, i).reason, 1.8);
+        } else {
+          setCurTool(i);
+          lockNoteToolIdx = null;
+          sound(650, 0.1);
+        }
       } else if (punlock) {
         const fm = PROSTHETIC_FORM_MAP[punlock];
         const req = fm?.unlockNeed;
-        if (fm && req && !(sv.toolForms || []).includes(fm.id)) {
+        if (fm && !isToolUnlocked(sv, fm.toolIdx)) {
+          lockNoteToolIdx = fm.toolIdx;
+          say(getToolLockNote(sv, fm.toolIdx).reason, 1.8);
+        } else if (fm && req && !(sv.toolForms || []).includes(fm.id)) {
           sv.coin -= req.sen;
           if (req.matId) gain(req.matId, -(req.matQty || 1));
           sv.toolForms = [...(sv.toolForms || []), fm.id];
@@ -462,41 +689,133 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
       } else if (puse) {
         const [idxStr, fid] = puse.split(':');
         const idx = Number(idxStr) || 0;
-        const actArr = [...(sv.toolActiveForm && sv.toolActiveForm.length >= BASE_TOOL_FORMS.length ? sv.toolActiveForm : BASE_TOOL_FORMS)];
-        actArr[idx] = fid;
-        sv.toolActiveForm = actArr;
-        setCurTool(idx);
-        persist();
-        sound(760, 0.14);
+        if (!isToolUnlocked(sv, idx)) {
+          lockNoteToolIdx = idx;
+          say(getToolLockNote(sv, idx).reason, 1.8);
+        } else {
+          const actArr = [...(sv.toolActiveForm && sv.toolActiveForm.length >= BASE_TOOL_FORMS.length ? sv.toolActiveForm : BASE_TOOL_FORMS)];
+          actArr[idx] = fid;
+          sv.toolActiveForm = actArr;
+          setCurTool(idx);
+          persist();
+          sound(760, 0.14);
+        }
       }
       hud();
       drawProsth();
     };
 
     $('tree').onclick = (e) => {
-      const b = (e.target as HTMLElement).closest('button');
-      if (!b || b.disabled) return;
-      const { t, k, artup, equip, slotup, slotsel, artcat, ninup, nineq } = b.dataset;
-      if (b.id === 'close') return openTree(false);
-      if (t) tab = t;
-      else if (artcat) artCat = artcat as 'all' | CombatArtCategory;
-      else if (ninup) {
-        const def = NINJUTSU_MAP[ninup as NinjutsuId];
-        if (def && !hasNinjutsu(sv, def.id) && points() >= def.unlockSp) {
-          sv.ninjutsu = [...(sv.ninjutsu || []), def.id];
-          sv.ninjutsuCur = def.id;
-          persist();
-          sound(1120, 0.35);
+      const target = e.target as HTMLElement;
+      const b = target.closest('button');
+      if (!b) {
+        const lockCard = target.closest('[data-artlockcard]') as HTMLElement | null;
+        if (lockCard && lockCard.dataset.artlockcard) {
+          lockNoteArtId = lockCard.dataset.artlockcard as CombatArtId;
+          sound(420, 0.08);
+          drawTree();
+          return;
         }
+        const skillLockCard = target.closest('[data-sklockcard]') as HTMLElement | null;
+        if (skillLockCard && skillLockCard.dataset.sklockcard) {
+          lockNoteSkillId = skillLockCard.dataset.sklockcard;
+          sound(420, 0.08);
+          drawTree();
+          return;
+        }
+        const ninLockCard = target.closest('[data-ninlockcard]') as HTMLElement | null;
+        if (ninLockCard && ninLockCard.dataset.ninlockcard) {
+          lockNoteNinId = ninLockCard.dataset.ninlockcard as NinjutsuId;
+          sound(420, 0.08);
+          drawTree();
+          return;
+        }
+        if (
+          (lockNoteArtId && !target.closest('#artLockNote')) ||
+          (lockNoteSkillId && !target.closest('#skillLockNote')) ||
+          (lockNoteNinId && !target.closest('#ninLockNote'))
+        ) {
+          lockNoteArtId = null;
+          lockNoteSkillId = null;
+          lockNoteNinId = null;
+          drawTree();
+        }
+        return;
+      }
+      if (b.disabled) return;
+      const { t, k, artup, equip, slotup, slotsel, artcat, artinfo, artclosenote, skinfo, skclosenote, nininfo, ninclosenote, ninclaim, nineq } = b.dataset;
+      if (b.id === 'close') return openTree(false);
+      if (artclosenote) {
+        lockNoteArtId = null;
+        drawTree();
+        return;
+      }
+      if (skclosenote) {
+        lockNoteSkillId = null;
+        drawTree();
+        return;
+      }
+      if (ninclosenote) {
+        lockNoteNinId = null;
+        drawTree();
+        return;
+      }
+      if (artinfo) {
+        lockNoteArtId = artinfo as CombatArtId;
+        sound(440, 0.09);
+        drawTree();
+        return;
+      }
+      if (skinfo) {
+        lockNoteSkillId = skinfo;
+        sound(440, 0.09);
+        drawTree();
+        return;
+      }
+      if (nininfo) {
+        lockNoteNinId = nininfo as NinjutsuId;
+        sound(440, 0.09);
+        drawTree();
+        return;
+      }
+      if (t) {
+        tab = t;
+        lockNoteArtId = null;
+        lockNoteSkillId = null;
+        lockNoteNinId = null;
+      } else if (artcat) artCat = artcat as 'all' | CombatArtCategory;
+      else if (ninclaim) {
+        const nid = ninclaim as NinjutsuId;
+        const res = unlockNinjutsu(sv, nid, { autoEquip: !sanitizeEquippedNinjutsu(sv) });
+        if (!res.ok) {
+          lockNoteNinId = nid;
+          say(res.message, 1.8);
+          sound(280, 0.12);
+          drawTree();
+          return;
+        }
+        lockNoteNinId = null;
+        say(res.message, 2.2);
+        persist();
+        sound(1120, 0.35);
       } else if (nineq) {
-        const def = NINJUTSU_MAP[nineq as NinjutsuId];
-        if (def && hasNinjutsu(sv, def.id)) {
-          if (me.ninjutsuReady) {
-            say('لا يمكن تبديل النينجوتسو أثناء نافذة التفعيل!', 0.9);
-          } else {
-            sv.ninjutsuCur = def.id;
+        const nid = nineq as NinjutsuId;
+        if (!isNinjutsuUnlocked(sv, nid)) {
+          lockNoteNinId = nid;
+          say('لا يمكن تجهيز تقنية نينجوتسو مقفلة قبل اكتسابها!', 1.5);
+          sound(280, 0.12);
+          drawTree();
+          return;
+        }
+        if (me.ninjutsuReady) {
+          say('لا يمكن تبديل النينجوتسو أثناء نافذة التفعيل!', 0.9);
+        } else {
+          const eqRes = equipNinjutsu(sv, nid);
+          if (eqRes.ok) {
             persist();
             sound(760, 0.14);
+          } else {
+            say(eqRes.message, 1.5);
           }
         }
       } else if (slotup) {
@@ -505,8 +824,8 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
           const need = slotUpgradeNeed(tier);
           sv.coin -= need.sen;
           sv.artSlotTier = tier + 1;
-          const unlockedIds = COMBAT_ARTS.filter((a) => artLevel(sv, a.id) > 0).map((a) => a.id);
-          const curSlots = Array.from(new Set((sv.artSlots || ['whirlwind']).filter(Boolean)));
+          const unlockedIds = getUnlockedCombatArts(sv);
+          const curSlots = sanitizeCombatArtSlots(sv);
           const nextPick = unlockedIds.find((id) => !curSlots.includes(id));
           if (nextPick) {
             sv.artSlots = [...curSlots, nextPick];
@@ -525,22 +844,44 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         sound(740, 0.12);
       } else if (artup) {
         const id = artup as CombatArtId;
-        const curLv = artLevel(sv, id);
-        const need = artUpgradeNeed(id, curLv);
-        sv.coin -= need.sen;
-        sv.iron -= need.iron;
-        sv.artsLv = { ...sv.artsLv, [id]: curLv + 1 };
-        if (curLv === 0 && !sv.artSlots.includes(id) && sv.artSlots.length < artMaxSlots(sv)) {
-          sv.artSlots = [...sv.artSlots, id];
-          sv.artCur = sv.artSlots.length - 1;
+        if (!isCombatArtUnlocked(sv, id)) {
+          const res = unlockCombatArtViaSkillTree(sv, id, points(), has);
+          if (!res.ok) {
+            lockNoteArtId = id;
+            say(res.message, 1.8);
+            sound(280, 0.12);
+            drawTree();
+            return;
+          }
+          lockNoteArtId = null;
+          say(res.message, 2.0);
+          persist();
+          sound(1080, 0.38);
+        } else {
+          const curLv = artLevel(sv, id);
+          const def = COMBAT_ART_MAP[id];
+          if (!def || curLv >= def.maxLv) return;
+          const need = artUpgradeNeed(id, curLv);
+          if (points() < need.sp || sv.coin < need.sen || sv.iron < need.iron) return;
+          sv.coin -= need.sen;
+          sv.iron -= need.iron;
+          sv.artsLv = { ...sv.artsLv, [id]: curLv + 1 };
+          sanitizeCombatArtSlots(sv);
+          persist();
+          sound(1050, 0.35);
         }
-        persist();
-        sound(1050, 0.35);
       } else if (equip) {
         const [id, sIdxStr] = equip.split(':');
+        if (!isCombatArtUnlocked(sv, id) || artLevel(sv, id) <= 0) {
+          lockNoteArtId = id as CombatArtId;
+          say('لا يمكن تجهيز تقنية مقفلة قبل اكتسابها!', 1.5);
+          sound(280, 0.12);
+          drawTree();
+          return;
+        }
         const maxSl = artMaxSlots(sv);
         const sIdx = clamp(Number(sIdxStr) || 0, 0, Math.max(0, maxSl - 1));
-        const next = Array.from(new Set((sv.artSlots || ['whirlwind']).filter(Boolean)));
+        const next = [...sanitizeCombatArtSlots(sv)];
         const prevIdx = next.indexOf(id);
         if (prevIdx !== -1 && prevIdx !== sIdx) {
           if (sIdx < next.length) {
@@ -576,7 +917,20 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
           apply();
           setGourds(getGourds() + 1);
         } else if (/^t\d$/.test(k)) payUp(+k[1]);
-        else sv.sk = [...sv.sk, k];
+        else if (PassiveSkillsUnlockManager.isSkillId(k)) {
+          const res = purchasePassiveSkill(sv, k, points());
+          if (!res.ok) {
+            lockNoteSkillId = k;
+            say(res.message, 1.8);
+            sound(280, 0.12);
+            drawTree();
+            return;
+          }
+          lockNoteSkillId = null;
+          say(res.message, 1.8);
+        } else {
+          sv.sk = [...sv.sk, k];
+        }
         apply();
         if (k === 'vit' || k === 'neck') me.hp = me.max;
         persist();

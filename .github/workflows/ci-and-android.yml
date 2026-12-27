@@ -58,8 +58,46 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK 35 (accept licenses)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "${SDK_ROOT}" ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo mkdir -p "${SDK_ROOT}"
+              sudo chown -R "$(id -u):$(id -g)" "${SDK_ROOT}"
+            else
+              mkdir -p "${SDK_ROOT}"
+            fi
+          elif [ ! -w "${SDK_ROOT}" ] && command -v sudo >/dev/null 2>&1; then
+            sudo chown -R "$(id -u):$(id -g)" "${SDK_ROOT}"
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: ${SDK_ROOT}"
+          java -version
+          CMDLINE_BIN="${SDK_ROOT}/cmdline-tools/latest/bin"
+          if [ ! -x "${CMDLINE_BIN}/sdkmanager" ]; then
+            echo "Installing Android command-line tools..."
+            mkdir -p "${SDK_ROOT}/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            rm -rf /tmp/cmdline-tools-unpacked
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpacked
+            rm -rf "${SDK_ROOT}/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-unpacked/cmdline-tools "${SDK_ROOT}/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpacked
+          fi
+          echo "${CMDLINE_BIN}" >> "$GITHUB_PATH"
+          echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "${CMDLINE_BIN}/sdkmanager" --sdk_root="${SDK_ROOT}" --licenses > /dev/null
+          set -o pipefail
+          "${CMDLINE_BIN}/sdkmanager" --sdk_root="${SDK_ROOT}" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "build-tools;34.0.0"
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -70,17 +108,43 @@ jobs:
           name: web-dist
           path: dist/
 
-      - name: Install Capacitor & generate Android project
+      - name: Install Capacitor 7 & generate Android project
+        shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+          set -euo pipefail
+          npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          rm -rf android
           npx cap add android
           npx cap sync android
+          printf 'sdk.dir=%s\n' "${ANDROID_HOME}" > android/local.properties
+          node -e '
+            const fs = require("fs");
+            const gp = "android/gradle.properties";
+            let text = fs.readFileSync(gp, "utf8");
+            if (!text.includes("-Dfile.encoding=UTF-8")) {
+              if (/^org\.gradle\.jvmargs=/m.test(text)) {
+                text = text.replace(/^(org\.gradle\.jvmargs=.*)$/m, "$1 -Dfile.encoding=UTF-8");
+              } else {
+                text += "\norg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8\n";
+              }
+              fs.writeFileSync(gp, text, "utf8");
+            }
+            const sx = "android/app/src/main/res/values/strings.xml";
+            const ar = Array.from("\u0637\u0631\u064a\u0642 \u0627\u0644\u0638\u0644\u0627\u0645")
+              .map(ch => ch.charCodeAt(0) > 127 ? "&#x" + ch.charCodeAt(0).toString(16) + ";" : ch)
+              .join("");
+            let xml = fs.readFileSync(sx, "utf8");
+            xml = xml
+              .replace(/(<string name="app_name">)[^<]*(<\/string>)/, "$1" + ar + "$2")
+              .replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, "$1" + ar + "$2");
+            fs.writeFileSync(sx, xml, "utf8");
+          '
 
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4

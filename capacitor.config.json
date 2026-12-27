@@ -1,8 +1,7 @@
 {
   "appId": "com.kagetsuro.pathofshadows",
-  "appName": "طريق الظلام",
+  "appName": "Kagetsuro",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https"
   },

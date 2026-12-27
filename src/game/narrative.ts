@@ -1,6 +1,10 @@
 import { TrainingRecords, defaultTrainingRecords } from './training';
 import { MINI_BOSSES } from './miniBosses';
 import { MAIN_BOSSES, MAIN_BOSS_REQUIRED_SEALS, countRegionalSeals } from './mainBosses';
+import { ensureProstheticUnlocks, type ToolUnlockMeta } from './prostheticUnlocks';
+import { ensureCombatArtsUnlocks, type CombatArtUnlockMeta } from './combatArtsUnlocks';
+import { ensurePassiveSkillsUnlocks, type PassiveUnlockMeta } from './passiveSkillsUnlocks';
+import { ensureNinjutsuUnlocks, type NinjutsuUnlockMeta } from './ninjutsuUnlocks';
 
 export interface WorldEventRecord {
   id: string;
@@ -83,6 +87,18 @@ export interface SaveState {
   lastRegion?: string;
   seenCutscenes?: string[];
   endingReached?: string | null;
+  unlockedTools?: number[];
+  toolUnlockMeta?: Record<number, ToolUnlockMeta>;
+  umbrellaPurchased?: boolean;
+  unlockedArts?: string[];
+  artUnlockMeta?: Record<string, CombatArtUnlockMeta>;
+  artPurchased?: string[];
+  passiveUnlockMeta?: Record<string, PassiveUnlockMeta>;
+  unlockedSkillBranches?: string[];
+  passiveGateReady?: string[];
+  unlockedNinjutsu?: string[];
+  ninjutsuUnlockMeta?: Record<string, NinjutsuUnlockMeta>;
+  ninjutsuDeathblows?: number;
 }
 
 export const defaultSave = (): SaveState => ({
@@ -108,6 +124,18 @@ export const defaultSave = (): SaveState => ({
   ninjutsuCur: null,
   emblems: 15,
   emblemBank: 25,
+  unlockedTools: [0, 1, 3, 4],
+  toolUnlockMeta: {},
+  umbrellaPurchased: false,
+  unlockedArts: ['whirlwind'],
+  artUnlockMeta: {},
+  artPurchased: [],
+  passiveUnlockMeta: {},
+  unlockedSkillBranches: ['الساموراي', 'الشينوبي'],
+  passiveGateReady: ['atk1', 'par1', 'def1', 'quiet', 'heal1'],
+  unlockedNinjutsu: [],
+  ninjutsuUnlockMeta: {},
+  ninjutsuDeathblows: 0,
   toolForms: [
     'hook_base',
     'shuriken_base',
@@ -1462,6 +1490,123 @@ export const QUESTS: Record<string, QuestDef> = {
       return [`أسقط قادة الحامية الإقليميين (${count}/3)`, 86, 68];
     },
   },
+  tool_axe: {
+    id: 'tool_axe',
+    name: 'إرث الفأس الحديدي (أداة)',
+    giver: 'الصياد كينجي',
+    region: 'وادي تاكيهارا ← براري ميزوناري',
+    summary: 'استكشف براري ميزوناري واعثر على نقش العملاق غورو أو أسقط دب السرو/غورو لتنال الفأس المحمّل من كينجي.',
+    stages: [
+      { title: 'آثار براري ميزوناري', desc: 'ادخل براري ميزوناري (-28، 22) وابحث عن نقش الحطّاب غورو (-14، 26).' },
+      { title: 'اختبار القوة', desc: 'اهزم العملاق غورو أو دب السرو أو 3 أعداء لإثبات قدرتك على حمل الفأس الثقيل.' },
+      { title: 'استلام الفأس المحمّل', desc: 'عُد إلى الصياد كينجي في وادي تاكيهارا (-62، 96) لاستلام الفأس المحمّل.' },
+    ],
+    goal: (sv) => {
+      const hasMark = sv.storyItems?.includes('goro_carving') || sv.oni || sv.claimed.includes('mb_mizunari_boar');
+      const totalKills = Object.values(sv.kills || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+      const proved = sv.oni || sv.claimed.includes('mb_mizunari_boar') || totalKills >= 3;
+      if (sv.seen.includes('mizunari_wilds') && hasMark && proved) {
+        return ['عُد إلى الصياد كينجي في وادي تاكيهارا لاستلام الفأس المحمّل', -62, 96, true];
+      }
+      if (!sv.seen.includes('mizunari_wilds')) return ['استكشف براري ميزوناري', -14, 26];
+      if (!hasMark) return ['اعثر على نقش غورو في براري ميزوناري', -14, 26];
+      return ['أثبت قوتك في ميزوناري (غورو أو دب السرو أو 3 أعداء)', -28, 22];
+    },
+  },
+  tool_raven: {
+    id: 'tool_raven',
+    name: 'ريش غراب الضباب (أداة)',
+    giver: 'الكشّاف رين',
+    region: 'براري ميزوناري ← وادي تاكيهارا',
+    summary: 'ادخل وادي تاكيهارا وتفوّق على مبارزي الظل هناك ليكشف لك الكشّاف رين سرّ ريشة غراب الضباب.',
+    stages: [
+      { title: 'مراقبة الوادي', desc: 'استكشف وادي تاكيهارا غرب براري ميزوناري (-82، 62).' },
+      { title: 'صمت الريش', desc: 'اهزم هوتارو أو حارس الخيزران أو مبارزاً بسيفين لإثبات رشاقتك.' },
+      { title: 'استلام غراب الضباب', desc: 'عُد إلى الكشّاف رين في براري ميزوناري (22، 74) لاستلام غراب الضباب.' },
+    ],
+    goal: (sv) => {
+      const done =
+        sv.claimed.includes('mb_takehara_phantom') ||
+        sv.claimed.includes('mb_bamboo') ||
+        (sv.kills?.dual || 0) >= 1;
+      if (sv.seen.includes('takehara_basin') && done) {
+        return ['عُد إلى الكشّاف رين لاستلام غراب الضباب', 22, 74, true];
+      }
+      if (!sv.seen.includes('takehara_basin')) return ['استكشف وادي تاكيهارا', -82, 62];
+      return ['اهزم هوتارو أو مبارزاً بسيفين في تاكيهارا', -82, 62];
+    },
+  },
+  tool_sabimaru: {
+    id: 'tool_sabimaru',
+    name: 'نصل سابيمارو المسموم (أداة)',
+    giver: 'المنبوذ ساداو',
+    region: 'حي كاغاريبي المحترق',
+    summary: 'تسلّل إلى حي كاغاريبي لاستعادة سجل الحرس السري وإسقاط رايدن أو كايين مقابل نصل سابيمارو المسموم.',
+    stages: [
+      { title: 'أطلال كاغاريبي', desc: 'تسلّل إلى حي كاغاريبي واستعد سجل الحرس السري (-82، -70).' },
+      { title: 'تصفية الرقيب', desc: 'أسقط قائد الحرس رايدن أو كايين مشعل الرماد أو أفعى سامّة.' },
+      { title: 'استلام سابيمارو', desc: 'عُد إلى المنبوذ ساداو شرق حي كاغاريبي (-18، -56) لاستلام سابيمارو.' },
+    ],
+    goal: (sv) => {
+      const hasLedger = Boolean(sv.storyItems?.includes('guard_ledger'));
+      const foeDown =
+        sv.claimed.includes('cap') ||
+        sv.claimed.includes('mb_kagaribi_pyro') ||
+        (sv.kills?.venom_viper || 0) >= 1;
+      if (sv.seen.includes('kagaribi_district') && hasLedger && foeDown) {
+        return ['عُد إلى المنبوذ ساداو لاستلام سابيمارو', -18, -56, true];
+      }
+      if (!hasLedger) return ['استعد سجل الحرس السري شمال حي كاغاريبي', -82, -70];
+      return ['أسقط رايدن أو كايين في حي كاغاريبي', -88, -28];
+    },
+  },
+  tool_spear: {
+    id: 'tool_spear',
+    name: 'رمح حامية تيتسوموري (أداة)',
+    giver: 'تاكيدا الجريح',
+    region: 'حصن تيتسوموري',
+    summary: 'افتح البوابة الداخلية لحصن تيتسوموري وأسقط أحد قادته أو رمّاحيه لاستعادة الرمح المحمّل.',
+    stages: [
+      { title: 'اختراق المتراس', desc: 'افتح البوابة الداخلية لحصن تيتسوموري من الداخل (112، 38).' },
+      { title: 'استعادة الرمح', desc: 'اهزم أحد قادة الحصن أو اثنين من حاملي الرماح.' },
+      { title: 'استلام الرمح المحمّل', desc: 'عُد إلى تاكيدا الجريح (72، 42) لاستلام الرمح المحمّل.' },
+    ],
+    goal: (sv) => {
+      const foeDown =
+        sv.claimed.includes('mb_gate') ||
+        sv.claimed.includes('mb_tetsumori_general') ||
+        sv.claimed.includes('mb_tetsumori_cannon') ||
+        (sv.kills?.spear || 0) >= 2;
+      if (sv.door && foeDown) {
+        return ['عُد إلى تاكيدا الجريح لاستلام الرمح المحمّل', 72, 42, true];
+      }
+      if (!sv.door) return ['افتح البوابة الداخلية لحصن تيتسوموري', 114, 38];
+      return ['اهزم قائد الحصن أو اثنين من الرمّاحين', 92, 48];
+    },
+  },
+  tool_abduction: {
+    id: 'tool_abduction',
+    name: 'مروحة الريح الإلهية (أداة)',
+    giver: 'الناسك هاروكي',
+    region: 'قمم يوكيتسومي الجليدية',
+    summary: 'اصعد إلى قمم يوكيتسومي وأثبت صفاء روحك بهزيمة أحد حراس القمم أو الراهب جينكاي لتنال أداة الاختطاف الإلهي.',
+    stages: [
+      { title: 'رحلة القمم البيضاء', desc: 'اعبر الجسور الجليدية نحو قمم يوكيتسومي (126، -148).' },
+      { title: 'إسكات حارس العاصفة', desc: 'اهزم تينغو القمم البيضاء أو فارس الصقيع أو الراهب جينكاي.' },
+      { title: 'استلام الاختطاف الإلهي', desc: 'عُد إلى الناسك هاروكي في يوكيتسومي لاستلام مروحة الاختطاف الإلهي.' },
+    ],
+    goal: (sv) => {
+      const foeDown =
+        sv.claimed.includes('mb_yukitsume_tengu') ||
+        sv.claimed.includes('mb_yukitsume_frost') ||
+        sv.claimed.includes('mnk');
+      if (sv.seen.includes('yukitsume_peaks') && foeDown) {
+        return ['عُد إلى الناسك هاروكي لاستلام الاختطاف الإلهي', 126, -148, true];
+      }
+      if (!sv.seen.includes('yukitsume_peaks')) return ['اصعد إلى قمم يوكيتسومي الجليدية', 126, -148];
+      return ['اهزم حارس القمم الجليدية أو الراهب جينكاي', 128, -162];
+    },
+  },
 };
 
 export interface NpcDef {
@@ -1878,6 +2023,21 @@ export function addWorldEvent(sv: SaveState, id: string, title: string, detail: 
 export function syncNarrativeMigration(sv: SaveState): void {
   const base = defaultSave();
   (Object.keys(base) as (keyof SaveState)[]).forEach((k) => {
+    if (
+      k === 'unlockedTools' ||
+      k === 'toolUnlockMeta' ||
+      k === 'unlockedArts' ||
+      k === 'artUnlockMeta' ||
+      k === 'artPurchased' ||
+      k === 'passiveUnlockMeta' ||
+      k === 'unlockedSkillBranches' ||
+      k === 'passiveGateReady' ||
+      k === 'unlockedNinjutsu' ||
+      k === 'ninjutsuUnlockMeta' ||
+      k === 'ninjutsuDeathblows'
+    ) {
+      return;
+    }
     if (sv[k] === undefined) {
       // @ts-expect-error dynamic default hydration for older saves
       sv[k] = base[k];
@@ -1914,9 +2074,8 @@ export function syncNarrativeMigration(sv: SaveState): void {
     const npc = NPCS[idx];
     if (npc?.loreId) unlockLore(sv, npc.loreId);
   });
-  if (!sv.artsLv || !Object.keys(sv.artsLv).length) sv.artsLv = { whirlwind: 1 };
-  if (!sv.artsLv.whirlwind) sv.artsLv = { ...sv.artsLv, whirlwind: 1 };
-  if (!Array.isArray(sv.artSlots) || !sv.artSlots.length) sv.artSlots = ['whirlwind'];
+  ensureCombatArtsUnlocks(sv);
+  ensurePassiveSkillsUnlocks(sv);
   const baseForms = [
     'hook_base',
     'shuriken_base',
@@ -1967,19 +2126,7 @@ export function syncNarrativeMigration(sv: SaveState): void {
   if (sv.claimed.includes('mb_east') && !sv.keys.includes('key_mibu_breath')) {
     sv.keys = [...sv.keys, 'key_mibu_breath'];
   }
-  if (!Array.isArray(sv.ninjutsu)) sv.ninjutsu = [];
-  const bossNinjutsuPairs: [string, string][] = [
-    ['mb_bamboo', 'bloodsmoke'],
-    ['mnk', 'puppeteer'],
-    ['mb_north', 'bestowal'],
-  ];
-  for (const [bossKey, nId] of bossNinjutsuPairs) {
-    if (sv.claimed.includes(bossKey) && !sv.ninjutsu.includes(nId)) {
-      sv.ninjutsu = [...sv.ninjutsu, nId];
-      if (!sv.free.includes(`ninjutsu:${nId}`)) sv.free = [...sv.free, `ninjutsu:${nId}`];
-    }
-  }
-  if (!sv.ninjutsuCur && sv.ninjutsu.length > 0) sv.ninjutsuCur = sv.ninjutsu[0];
+  ensureNinjutsuUnlocks(sv);
   if (!Array.isArray(sv.exploredCells)) sv.exploredCells = [];
   const legacyRegionMap: Record<string, string> = {
     gate: 'aokiba_hamlet',
@@ -2039,5 +2186,6 @@ export function syncNarrativeMigration(sv: SaveState): void {
   if (!Array.isArray(sv.shr) || !sv.shr.length) sv.shr = [0];
   else sv.shr = Array.from(new Set(sv.shr.filter((i) => Number.isInteger(i) && i >= 0 && i <= 13)));
   if (!sv.shr.includes(0)) sv.shr = [0, ...sv.shr];
+  ensureProstheticUnlocks(sv);
   sv.v = 9;
 }

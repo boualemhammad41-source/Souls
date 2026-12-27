@@ -14,6 +14,28 @@ import {
 import { createWorld, V, ease, clamp, turn, SHR, BUSH, REG, DOJO_ARENA, regionAt, waterAt, groundY, ClimbZone } from './world';
 import { IDOL_DEFS } from './exploration';
 import {
+  ALERT_STATE_LABELS,
+  CoverWorldView,
+  AllyCandidate,
+  ObservedPlayerAction,
+  createEnemyVisionState,
+  createPatternMemory,
+  getArchetypeProfile,
+  evaluateEnemyVision,
+  stepAlertState,
+  interruptCallout,
+  dispatchReinforcements,
+  observePlayerAction,
+  decayPatternMemory,
+  computeAdaptation,
+  computeStaggerResponse,
+  shouldTacticalRetreat,
+  isPlayerInTallGrass,
+  WallHugTarget,
+  findWallHugTarget,
+  stepWallHugMovement,
+} from './stealthAndAI';
+import {
   EMBLEM_BANK_CAP,
   EMBLEM_PACK_PRICE,
   EMBLEM_PACK_SIZE,
@@ -93,6 +115,13 @@ import {
   artMaxSlots,
 } from './combatArts';
 import {
+  CombatArtsUnlockManager,
+  isCombatArtUnlocked,
+  claimBossCombatArtReward,
+  claimScrollCombatArtReward,
+  sanitizeCombatArtSlots,
+} from './combatArtsUnlocks';
+import {
   NINJUTSU_MAP,
   NinjutsuId,
   hasNinjutsu,
@@ -110,6 +139,14 @@ import {
   lineCrossesSmokeZone,
   buildNinjutsuBuffsHtml,
 } from './ninjutsu';
+import {
+  isNinjutsuUnlocked,
+  equipNinjutsu,
+  recordNinjutsuDeathblow,
+  claimBossNinjutsuReward,
+  checkSecretNinjutsuProgress,
+  getNinjutsuUIStatus,
+} from './ninjutsuUnlocks';
 import { createDomHelpers, disposeOwned } from './engineHelpers';
 import { createSpecialHazardsController, SmokeZone } from './specialHazards';
 import { createUpgradePanelsController } from './upgradePanels';
@@ -120,6 +157,12 @@ import {
   getActiveToolForm,
   toolFormCost,
 } from './prosthetics';
+import {
+  isToolUnlocked,
+  getUnlockedToolIndices,
+  getToolLockNote,
+  claimBossToolReward,
+} from './prostheticUnlocks';
 import { createNpcInstances, createMapController } from './mapAndNpcs';
 import { createNarrativeUI } from './uiModals';
 import {
@@ -236,9 +279,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   const sv: SaveState = readSlotSave(activeSlot) ?? defaultSave();
   syncNarrativeMigration(sv);
   ensureTraining(sv);
-  sv.artSlots = Array.from(new Set((sv.artSlots || ['whirlwind']).filter(Boolean))).slice(0, artMaxSlots(sv));
-  if (!sv.artSlots.length) sv.artSlots = ['whirlwind'];
-  sv.artCur = clamp(sv.artCur || 0, 0, Math.max(0, sv.artSlots.length - 1));
+  sanitizeCombatArtSlots(sv);
   if (!sv.lastRegion) sv.lastRegion = 'قرية أوكيبا';
 
   let titleMode = Boolean(options.startInTitle);
@@ -1059,6 +1100,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       lastMoveIdx: -1,
       phase2Trig: false,
       phase3Trig: false,
+      aiVision: createEnemyVisionState(x, z),
+      aiMem: createPatternMemory(),
+      aiProfile: getArchetypeProfile(type, y),
     };
     const mainBuilt = g as unknown as { _mainKat?: T.Group; _mainYari?: T.Group | null };
     if (mainBuilt._mainKat) {
@@ -1160,6 +1204,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       phase2Trig: false,
       phase3Trig: false,
     });
+    u.aiVision = createEnemyVisionState(u.home[0], u.home[1]);
+    u.aiMem = createPatternMemory();
+    u.aiProfile = getArchetypeProfile(u.type, u.y);
     resetStatusState(u.statuses);
     g.position.set(u.home[0], u.homeY, u.home[1]);
     g.rotation.y = 0;
@@ -1278,6 +1325,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let heavyLand = false;
   let wallJumpCd = 0;
   let nearWall: { nx: number; nz: number; topY: number; dist: number } | null = null;
+  let nearHugWall: WallHugTarget | null = null;
+  let wallHug: WallHugTarget | null = null;
+  let wallHugPull = 0;
+  let wallHugPeek = 0;
+  let wallHugCd = 0;
+  let wallCamShift = 0;
   let ledge: ReturnType<typeof findLedge> = null;
   let ledgeCd = 0;
   let climb: { def: ClimbZone; y: number } | null = null;
@@ -1684,6 +1737,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     sneak = v;
     $('sneak').classList.toggle('on', v);
   };
+  const detachWallHug = (cd = 0.24) => {
+    wallHug = null;
+    wallHugPull = 0;
+    wallHugPeek = 0;
+    wallHugCd = cd;
+  };
 
   const apply = () => {
     me.max =
@@ -1762,6 +1821,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     ledge = null;
     climb = null;
     nearWall = null;
+    nearHugWall = null;
+    detachWallHug(0);
     wallJumpCd = ledgeCd = climbCd = uwHazardCd = 0;
     move = null;
     heal = 0;
@@ -2209,6 +2270,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     swim = dive = false;
     ledge = climb = null;
     nearWall = null;
+    nearHugWall = null;
+    detachWallHug(0);
     wallJumpCd = ledgeCd = climbCd = uwHazardCd = 0;
     land = 0;
     heavyLand = false;
@@ -2634,9 +2697,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   };
 
   function activeArtId(): CombatArtId {
-    const slots = sv.artSlots && sv.artSlots.length ? sv.artSlots : ['whirlwind'];
+    const slots = sanitizeCombatArtSlots(sv);
     const idx = Math.min(sv.artCur || 0, slots.length - 1);
-    return (slots[idx] || 'whirlwind') as CombatArtId;
+    const id = (slots[idx] || 'whirlwind') as CombatArtId;
+    return isCombatArtUnlocked(sv, id) ? id : 'whirlwind';
   }
 
   function hud() {
@@ -2689,7 +2753,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.broken = 3;
     u.a = null;
     u.queue = [];
-    if (!silent) say('اضغط هجوم: ضربة قاضية', 1.5);
+    if (u.aiVision && interruptCallout(u.aiVision) && !silent) {
+      say('قطعت نداء الاستنفار!', 1.2);
+    } else if (!silent) {
+      say('اضغط هجوم: ضربة قاضية', 1.5);
+    }
   }
 
   function triggerMiniBossPhase2(f: FoeMesh) {
@@ -2777,6 +2845,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.queue = [];
       u.hurt = Math.max(u.hurt, 0.6);
+      if (u.aiVision && interruptCallout(u.aiVision)) {
+        say('قطعت نداء الاستنفار!', 1.1);
+      }
     }
     if (!fromAlly && u.st !== 'chase' && !u.y.boss) {
       u.st = 'search';
@@ -2784,6 +2855,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.alert = 0.8;
       u.lx = P.position.x;
       u.lz = P.position.z;
+      if (u.aiVision) {
+        u.aiVision.alertState = 'searching';
+        u.aiVision.suspicion = Math.max(u.aiVision.suspicion, 0.8);
+        u.aiVision.investigateTimer = 7;
+        u.aiVision.srcX = P.position.x;
+        u.aiVision.srcZ = P.position.z;
+      }
     }
     if (fromAlly && u.hp <= 0) {
       deathblow(f, false, true);
@@ -2932,25 +3010,49 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         if (!sv.uni.includes(u.type)) sv.uni.push(u.type);
         cards.push(['宝', r.uni[0], r.uni[1]]);
       }
-      if (r.artUnlock) {
-        const artDef = COMBAT_ART_MAP[r.artUnlock as CombatArtId];
-        if (artDef && artLevel(sv, r.artUnlock) <= 0) {
-          sv.artsLv = { ...(sv.artsLv || {}), [r.artUnlock]: 1 };
-          if (!sv.free.includes(`art:${r.artUnlock}`)) sv.free = [...sv.free, `art:${r.artUnlock}`];
-          const maxSl = artMaxSlots(sv);
-          if ((sv.artSlots || []).length < maxSl && !(sv.artSlots || []).includes(r.artUnlock)) {
-            sv.artSlots = [...(sv.artSlots || []), r.artUnlock];
-          }
+      const bossArtRes = claimBossCombatArtReward(sv, u.type);
+      if (bossArtRes.unlocked && bossArtRes.artId) {
+        const artDef = COMBAT_ART_MAP[bossArtRes.artId];
+        if (artDef) {
+          addWorldEvent(sv, `unlock_art_${artDef.id}`, `تقنية قتال جديدة: ${artDef.name}`, `اكتسبتها بانتصارك على ${u.y.n}.`);
           cards.push(['技', `تقنية مكتسبة: ${artDef.name}`, `${artDef.tag} · فُتحت مجانًا من انتصارك على ${u.y.n}`]);
         }
+      } else if (r.artUnlock && !isCombatArtUnlocked(sv, r.artUnlock)) {
+        const artDef = COMBAT_ART_MAP[r.artUnlock as CombatArtId];
+        if (artDef) {
+          const gr = CombatArtsUnlockManager.grant(sv, artDef.id, {
+            source: 'boss',
+            sourceId: u.type,
+            sourceName: u.y.n,
+            freeGrant: true,
+            autoEquipIfRoom: true,
+          });
+          if (gr.granted) {
+            addWorldEvent(sv, `unlock_art_${artDef.id}`, `تقنية قتال جديدة: ${artDef.name}`, `اكتسبتها بانتصارك على ${u.y.n}.`);
+            cards.push(['技', `تقنية مكتسبة: ${artDef.name}`, `${artDef.tag} · فُتحت مجانًا من انتصارك على ${u.y.n}`]);
+          }
+        }
       }
-      if (r.ninjutsuUnlock) {
-        const nDef = NINJUTSU_MAP[r.ninjutsuUnlock];
-        if (nDef && !hasNinjutsu(sv, nDef.id)) {
-          sv.ninjutsu = [...(sv.ninjutsu || []), nDef.id];
-          if (!sv.free.includes(`ninjutsu:${nDef.id}`)) sv.free = [...sv.free, `ninjutsu:${nDef.id}`];
-          if (!sv.ninjutsuCur) sv.ninjutsuCur = nDef.id;
+      const bossNinRes = claimBossNinjutsuReward(sv, u.type);
+      if (bossNinRes.unlocked && bossNinRes.ninjutsuId) {
+        const nDef = NINJUTSU_MAP[bossNinRes.ninjutsuId];
+        if (nDef) {
+          addWorldEvent(sv, `unlock_ninjutsu_${nDef.id}`, `تقنية نينجوتسو جديدة: ${nDef.name}`, `اكتسبتها بانتصارك على ${u.y.n}.`);
           cards.push([nDef.kanji, `نينجوتسو مكتسب: ${nDef.name}`, `${nDef.tag} · فُتحت مجانًا من انتصارك على ${u.y.n}`]);
+        }
+      } else if (bossNinRes.inProgress && bossNinRes.ninjutsuId) {
+        const nDef = NINJUTSU_MAP[bossNinRes.ninjutsuId];
+        if (nDef) {
+          const st = getNinjutsuUIStatus(sv, nDef.id);
+          cards.push([nDef.kanji, `تقدّم نينجوتسو: ${nDef.name}`, `${st.noticeStatus} · افتحها من قائمة التقنيات عند استكمال الضربات القاضية`]);
+        }
+      }
+      if (r.toolUnlock !== undefined) {
+        const tr = claimBossToolReward(sv, u.type);
+        if (tr.unlocked && tr.toolName) {
+          addWorldEvent(sv, `unlock_tool_${tr.toolIdx}`, `أداة ذراع جديدة: ${tr.toolName}`, `فُتحت مكافأةً لهزيمة ${u.y.n}.`);
+          cards.push(['笛', `أداة ذراع مكتسبة: ${tr.toolName}`, `مكافأة هزيمة ${u.y.n} · متاحة الآن للتجهيز والتطوير!`]);
+          say(`تم فتح أداة جديدة: «${tr.toolName}»!`, 2.8);
         }
       }
       if (r.mat > 0) {
@@ -3106,6 +3208,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.dead = Infinity;
     ledge = null;
     climb = null;
+    nearHugWall = null;
+    detachWallHug(0);
     swim = dive = false;
     tool = null;
     heal = 0;
@@ -3230,10 +3334,44 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     );
   }
 
-  // Stealth & Counter
-  const hidden = () =>
-    (sneak && P.position.y < 0.5 && BUSH.some(([x, z, r]) => Math.hypot(P.position.x - x, P.position.z - z) < r)) ||
-    isPointInSmokeZone(P.position.x, P.position.y, P.position.z, smokeZones);
+  // Stealth & Counter (height-aware across all 10 Kagetsuro regions + real cover + tall grass)
+  const hidden = () => {
+    const pGround = groundY(P.position.x, P.position.z);
+    const pSpeedNow = Math.hypot(vx, vz);
+    const inGrass =
+      sneak &&
+      pSpeedNow <= 3.2 &&
+      isPlayerInTallGrass(P.position.x, P.position.y, P.position.z, BUSH, pGround);
+    if (inGrass || isPointInSmokeZone(P.position.x, P.position.y, P.position.z, smokeZones)) {
+      return true;
+    }
+    // Check solid environmental cover against nearest watching non-boss enemy
+    let bestD = Infinity;
+    let shielded = false;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      const u = f.u;
+      if (u.dead || u.y.boss || (u.ally && u.ally > 0) || !u.aiVision) continue;
+      const dSq = f.position.distanceToSquared(P.position);
+      if (dSq < 484 && dSq < bestD) {
+        bestD = dSq;
+        shielded = wallHug
+          ? u.aiVision.lastConceal.behindSolidCover && u.aiVision.lastConceal.occlusion >= 0.65
+          : u.aiVision.lastConceal.behindSolidCover && u.aiVision.lastConceal.occlusion >= 0.99;
+      }
+    }
+    return (sneak || !!wallHug) && shielded;
+  };
+  const observeCombatPattern = (action: ObservedPlayerAction, focus?: FoeMesh | null, meta?: { toolId?: string; moveKey?: string }) => {
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      const u = f.u;
+      if (u.dead || u.y.boss || u.y.miniBoss || u.y.mainBoss || (u.ally && u.ally > 0) || !u.aiMem) continue;
+      if (focus && f !== focus) continue;
+      if (!focus && (u.st !== 'chase' || f.position.distanceToSquared(P.position) > 256)) continue;
+      observePlayerAction(u.aiMem, action, meta);
+    }
+  };
   const lineCrossesSmoke = (a: T.Vector3, b: T.Vector3): boolean => lineCrossesSmokeZone(a, b, smokeZones);
   const isPuppeteerEligible = (f: FoeMesh): boolean => {
     const u = f.u;
@@ -3242,7 +3380,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     return true;
   };
   const isNinjutsuEligible = (f: FoeMesh, nid: NinjutsuId, isKillBlow: boolean): boolean => {
-    if (!hasNinjutsu(sv, nid) || f.u.y.boss) return false;
+    if ((!hasNinjutsu(sv, nid) && !isNinjutsuUnlocked(sv, nid)) || f.u.y.boss) return false;
     if (arenaSession?.mode === 'training' && nid === 'puppeteer') return false;
     if (nid === 'puppeteer') return isKillBlow && isPuppeteerEligible(f);
     return true;
@@ -3537,8 +3675,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return;
     }
     const next = nextUnlockedNinjutsu(sv);
-    if (!next) return;
-    sv.ninjutsuCur = next;
+    if (!next || !equipNinjutsu(sv, next).ok) return;
     persist();
     hud();
     const def = NINJUTSU_MAP[next];
@@ -3550,7 +3687,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const ready = me.ninjutsuReady;
     if (!ready || me.dead || me.stun > 0 || move || heal > 0 || roll >= 0) return false;
     const nid = ready.nid;
-    if (!hasNinjutsu(sv, nid) || !ready.eligible.includes(nid)) {
+    if ((!hasNinjutsu(sv, nid) && !isNinjutsuUnlocked(sv, nid)) || !ready.eligible.includes(nid)) {
       me.ninjutsuReady = null;
       return false;
     }
@@ -3578,6 +3715,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     // Lock single consumption before charging resources
     me.ninjutsuReady = null;
     if (me.a && me.a.k.kill) me.a.ninjutsuConsumed = true;
+    observeCombatPattern('ninjutsu', null, { moveKey: nid });
     spendEmblems(def.cost);
     guardUp();
     me.a = null;
@@ -3668,7 +3806,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   function swapCombatArt() {
     if (paused) return;
-    const slots = sv.artSlots && sv.artSlots.length ? sv.artSlots : ['whirlwind'];
+    const slots = sanitizeCombatArtSlots(sv);
     if (slots.length < 2) return;
     sv.artCur = ((sv.artCur || 0) + 1) % slots.length;
     persist();
@@ -3681,7 +3819,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   function useCombatArt(opts?: { charged?: boolean; fromCharge?: boolean }): boolean {
     if (me.dead || move || ledge || climb || me.mistStance || me.lightning || me.umbrella) return false;
     // Allow chaining directly into Shadowfall after Shadowrush vault even mid-air
-    if (me.shadowFallReady && h > 0.1 && (!me.a || !me.a.k.kill) && me.stun <= 0 && roll < 0 && !tool) {
+    if (me.shadowFallReady && h > 0.1 && (!me.a || !me.a.k.kill) && me.stun <= 0 && roll < 0 && !tool && isCombatArtUnlocked(sv, 'shadowrush')) {
       return triggerShadowfall(me.shadowFallReady.lv);
     }
     const canAirArtCancel = !!(h > 0.1 && me.a && !me.a.k.kill && !me.a.artId && me.a.t >= me.a.k.w + me.a.k.a * 0.45);
@@ -3693,6 +3831,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     artQ = 0;
     const id = activeArtId();
+    if (!isCombatArtUnlocked(sv, id) || artLevel(sv, id) <= 0) {
+      say('هذه التقنية القتالية مقفلة ولم تُكتسب بعد', 1.1);
+      return false;
+    }
     const def = COMBAT_ART_MAP[id];
     const lv = Math.max(1, artLevel(sv, id));
     if (!def) return false;
@@ -4202,6 +4344,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
     }
     const id = activeArtId();
+    if (!isCombatArtUnlocked(sv, id) || artLevel(sv, id) <= 0) {
+      say('هذه التقنية القتالية مقفلة ولم تُكتسب بعد', 1.1);
+      return;
+    }
     const def = COMBAT_ART_MAP[id];
     const lv = Math.max(1, artLevel(sv, id));
     if (id === 'dragon_flash' && def && !me.a && !tool && me.stun <= 0 && heal <= 0 && roll < 0) {
@@ -4229,6 +4375,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   function releaseCombatArt() {
     if (!me.artCharge) return;
     const ch = me.artCharge;
+    if (!isCombatArtUnlocked(sv, ch.id) || artLevel(sv, ch.id) <= 0) {
+      me.artCharge = null;
+      return;
+    }
     me.artCharge = null;
     const artEl = $('art');
     artEl?.classList.remove('charging');
@@ -4389,14 +4539,26 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   function deathblow(f: FoeMesh, isStealthChunk?: boolean, fromAlly?: boolean) {
     const u = f.u;
+    if (u.aiVision) interruptCallout(u.aiVision);
     const boss = u.y.boss;
+    if (!fromAlly && !(arenaSession && f === arenaSession.foe)) {
+      const dbRes = recordNinjutsuDeathblow(sv);
+      if (dbRes.newlyAvailable.includes('bloodsmoke')) {
+        say('✦ تقنية نينجوتسو متاحة للفتح: سحابة الدخان الدموي (من قائمة التقنيات)!', 2.8);
+      }
+    }
     burst(f.position.clone().setY(f.position.y + 1.3), 90, 0.18);
     if (isStealthChunk && !boss) {
+      observeCombatPattern('backstab', f);
       u.hp = Math.max(1, Math.round(u.hp - u.y.hp * 0.48));
       addPo(u, 55 * u.y.pm);
       u.broken = 0;
       u.hurt = 1.4;
       u.st = 'chase';
+      if (u.aiVision) {
+        u.aiVision.alertState = 'combat';
+        u.aiVision.suspicion = 1;
+      }
       u.cd = 1.0;
       say(`اغتيال تسللي أضعف ${u.y.n} (-48٪ صحة)!`, 2.0);
       const nidChunk = activeNinjutsu(sv);
@@ -4902,6 +5064,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           'parry'
         );
         recordDrillEvent('parry');
+        observeCombatPattern('deflect', f);
         me.last = -9;
         if (u.po >= 100) broke(u);
         return;
@@ -5096,7 +5259,31 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       else if (k.counterKind === 'mikiri') say('طعنة ميكيري مضادة!', 0.7);
       else if (k.counterKind === 'sweep') say('شق كاسح مضاد!', 0.7);
       u.guards = 0;
-      if (k.heavy && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
+      if (u.aiVision && (k.heavy || k.counter || a.artId) && !u.y.boss && interruptCallout(u.aiVision)) {
+        say('قطعت نداء الاستنفار!', 1.1);
+      }
+      if (!u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem) {
+        if (!isFrontHit) observeCombatPattern('backstab', f);
+        else if (a.artId) observeCombatPattern('combat_art', f, { moveKey: a.artId });
+        else if (k.heavy) observeCombatPattern('heavy', f, { moveKey: 'heavy' });
+        else observeCombatPattern('attack', f, { moveKey: k.peril ? `p${k.peril}` : 'slash' });
+      }
+      if (!u.y.boss && !(u.y.miniBoss && u.a?.k.peril) && u.aiProfile) {
+        const stResp = computeStaggerResponse(
+          u.aiProfile,
+          k.counterKind === 'mikiri' ? 'mikiri' : k.counter ? 'counter' : k.heavy ? 'heavy' : 'light'
+        );
+        if (stResp.interruptAttack) {
+          u.a = null;
+          u.queue = [];
+        }
+        if (stResp.duration > 0) {
+          u.hurt = Math.max(u.hurt, stResp.duration);
+        }
+        if (stResp.knockback > 0) {
+          stepFoe(f, angToPlayer + Math.PI, stResp.knockback);
+        }
+      } else if (k.heavy && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
         u.a = null;
         u.queue = [];
         u.hurt = Math.max(u.hurt, 0.4);
@@ -5163,6 +5350,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
   };
 
+  const coverWorldView: CoverWorldView = {
+    rects: w.rects,
+    circles: w.circles,
+    plats: w.plats,
+    bushes: BUSH,
+    groundY,
+  };
+  const allyPool: AllyCandidate[] = [];
+
   function sense(f: FoeMesh, dt: number, d: number, to: number) {
     const u = f.u;
     if (u.ally && u.ally > 0) return;
@@ -5170,8 +5366,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (arenaSession && f === arenaSession.foe) {
       u.st = 'chase';
       u.alert = 1;
+      if (u.aiVision) {
+        u.aiVision.alertState = 'combat';
+        u.aiVision.suspicion = 1;
+      }
       return;
     }
+    // Preserve designed Main Boss arena encounters intact
     if (u.y.boss) {
       const ar = u.y.arena!;
       if (!me.dead && p.x > ar[0] && p.x < ar[1] && p.z > ar[2] && p.z < ar[3] && p.y < 2.5) {
@@ -5183,69 +5384,197 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (me.dead) {
       u.st = 'patrol';
       u.alert = 0;
-      return;
-    }
-    const see =
-      d < 15 &&
-      Math.abs(p.y - f.position.y) < (u.y.aquatic ? 4.2 : 2.5) &&
-      (u.y.aquatic ? !!waterAt(p.x, p.z) && p.y < -0.5 : true) &&
-      (u.st === 'chase' ? d < 3 || Math.cos(to - f.rotation.y) > -0.2 : Math.cos(to - f.rotation.y) > 0.45) &&
-      !(hidden() && d > 1.6) &&
-      !lineCrossesSmoke(f.position, p) &&
-      los(f.position, p);
-    const heard = d < noise();
-    if (see || heard) {
-      u.lx = p.x;
-      u.lz = p.z;
-    }
-    if (see) {
-      u.alert = Math.min(1, u.alert + dt * Math.max(0.25, 1.8 - d / 9) * (sneak ? 0.45 : 1) * (has('veil') ? 0.7 : 1) * (u.st === 'search' ? 2 : 1));
-    } else if (heard) {
-      u.alert = Math.max(u.alert, Math.min(0.75, u.alert + dt * 1.5));
-    } else if (u.st !== 'chase' && (u.whistleLured || 0) <= 0) {
-      u.alert = Math.max(0, u.alert - dt * 0.18);
-    }
-    if (u.st === 'chase') {
-      u.lost = see || d < 2.5 ? 0 : u.lost + dt;
-      if (u.y.miniBoss && d > 24 && (!see || d > 27)) u.lost += dt * 1.4;
-      if (u.lost > 3.5) {
-        u.st = 'search';
-        u.seek = 8;
-        u.alert = 0.7;
-        u.a = null;
-        u.queue = [];
+      if (u.aiVision) {
+        u.aiVision.alertState = 'unaware';
+        u.aiVision.suspicion = 0;
+        u.aiVision.calloutTimer = 0;
+        u.aiVision.calloutDone = false;
+        u.aiVision.retreatTimer = 0;
       }
       return;
     }
-    if (u.alert >= 1) {
-      u.st = 'chase';
+
+    const vs = u.aiVision || (u.aiVision = createEnemyVisionState(u.home[0], u.home[1]));
+    const prof = u.aiProfile || (u.aiProfile = getArchetypeProfile(u.type, u.y));
+    const isMiniboss = !!u.y.miniBoss || !!u.y.mainBoss;
+
+    // Performance throttling for non-active/distant enemies (keeps FPS high on Android)
+    const senseStep = vs.alertState === 'combat' || vs.alertState === 'alerted' || d < 16 ? 0.08 : d < 32 ? 0.18 : 0.32;
+    vs.senseAcc += dt;
+    if (vs.senseAcc < senseStep && vs.calloutTimer <= 0) return;
+    const effDt = vs.senseAcc;
+    vs.senseAcc = 0;
+
+    // Decay observed player-pattern memory gently
+    if (u.aiMem && !isMiniboss) decayPatternMemory(u.aiMem, effDt);
+
+    coverWorldView.smokeZones = smokeZones;
+    const eRegion = regionAt(f.position.x, f.position.z).id;
+    const pSpeedNow = Math.hypot(vx, vz);
+    const inCombatAct = !!(me.a && !me.a.k.kill);
+
+    // Real directional FOV + multi-height cover + tall grass + ambient lighting
+    const vision = evaluateEnemyVision({
+      ex: f.position.x,
+      ey: f.position.y,
+      ez: f.position.z,
+      eYaw: f.rotation.y,
+      eScale: u.y.sc,
+      px: p.x,
+      py: p.y,
+      pz: p.z,
+      pSpeed: pSpeedNow,
+      sneak,
+      inCombatAction: inCombatAct,
+      regionId: eRegion,
+      alertState: vs.alertState,
+      profile: prof,
+      world: coverWorldView,
+      veilBonus: has('veil'),
+      playerGroundY: groundY(p.x, p.z),
+    });
+    // Aquatic foes only spot submerged swimmers inside water
+    if (u.y.aquatic && (!waterAt(p.x, p.z) || p.y >= -0.5)) {
+      vision.canSee = false;
+      vision.sightStrength = 0;
+    }
+
+    const noiseR = noise() * prof.hearingMul;
+    const heardNoise = d < noiseR;
+
+    // Check nearby dead ally corpses or allies under attack within same region (only when not already in combat)
+    let sawDeadAlly = false;
+    let deadAllyPos: { x: number; z: number } | undefined;
+    let sawAllyAttacked = false;
+    let allyAttackPos: { x: number; z: number } | undefined;
+    if (vs.alertState !== 'combat' && vs.alertState !== 'alerted' && !isMiniboss && d < 28) {
+      for (let oi = 0; oi < foes.length; oi++) {
+        const o = foes[oi];
+        if (o === f || o.u.y.boss || (o.u.ally && o.u.ally > 0)) continue;
+        const odSq = o.position.distanceToSquared(f.position);
+        if (odSq > 196) continue; // within 14m
+        if (regionAt(o.position.x, o.position.z).id !== eRegion) continue;
+        const angToAlly = Math.atan2(o.position.x - f.position.x, o.position.z - f.position.z);
+        if (Math.cos(angToAlly - f.rotation.y) < prof.periphCos) continue;
+        if (o.u.dead) {
+          sawDeadAlly = true;
+          deadAllyPos = { x: o.position.x, z: o.position.z };
+          break;
+        } else if (o.u.st === 'chase' && o.u.hurt > 0) {
+          sawAllyAttacked = true;
+          allyAttackPos = { x: o.position.x, z: o.position.z };
+          break;
+        }
+      }
+    }
+
+    const tr = stepAlertState(vs, {
+      dt: effDt,
+      dist: d,
+      vision,
+      heardNoise,
+      noiseRange: noiseR,
+      sawDeadAlly,
+      deadAllyPos,
+      sawAllyAttacked,
+      allyAttackPos,
+      lured: (u.whistleLured || 0) > 0,
+      lurePos: (u.whistleLured || 0) > 0 ? { x: u.lx, z: u.lz } : undefined,
+      px: p.x,
+      pz: p.z,
+      homeX: u.home[0],
+      homeZ: u.home[1],
+      sneakRateMul: (sneak ? 0.65 : 1) * (has('veil') ? 0.7 : 1),
+      isBoss: isMiniboss,
+      profile: prof,
+    });
+
+    // Keep legacy fields synchronized so HUD, Ninjutsu, and existing combat work seamlessly
+    u.alert = vs.suspicion;
+    u.st = tr.legacyState;
+    if (vision.canSee || heardNoise || sawDeadAlly || sawAllyAttacked) {
+      u.lx = vs.srcX;
+      u.lz = vs.srcZ;
+    }
+
+    if (tr.justSpotted) {
       u.lost = 0;
       u.cd = 0.5;
-      say(u.y.n + ': ' + u.y.tip, 2);
-      sound(420, 0.4);
-      foes.forEach((o) => {
-        const ow = o.u;
-        if (o !== f && !ow.dead && !ow.y.boss && !(ow.ally && ow.ally > 0) && ow.st !== 'chase' && o.position.distanceTo(f.position) < 12) {
-          ow.st = 'search';
-          ow.seek = 8;
-          ow.alert = 0.8;
-          ow.lx = p.x;
-          ow.lz = p.z;
-        }
-      });
-      return;
+      say(
+        !isMiniboss && vs.calloutTimer > 0
+          ? `${u.y.n} رآك! يبدأ نداء الاستنفار — أوقفه!`
+          : u.y.n + ': ' + u.y.tip,
+        2
+      );
+      sound(vs.calloutTimer > 0 ? 520 : 420, 0.4);
     }
-    if (u.st === 'search') {
-      u.seek -= dt;
-      if (u.seek <= 0) {
-        u.st = 'patrol';
-        u.alert = 0;
+
+    if (tr.stateChanged && tr.nextState === 'searching') {
+      u.seek = Math.max(6, vs.investigateTimer);
+      u.a = null;
+      u.queue = [];
+    }
+
+    // Completed interruptible warning callout -> alert finite, same-region nearby allies only
+    if (tr.triggerReinforce && !isMiniboss) {
+      allyPool.length = 0;
+      for (let oi = 0; oi < foes.length; oi++) {
+        const o = foes[oi];
+        if (!o.u.aiVision) continue;
+        allyPool.push({
+          id: oi,
+          x: o.position.x,
+          z: o.position.z,
+          regionId: regionAt(o.position.x, o.position.z).id,
+          dead: o.u.dead,
+          isBoss: !!o.u.y.boss || !!o.u.y.miniBoss || !!o.u.y.mainBoss,
+          isAllyPuppet: !!(o.u.ally && o.u.ally > 0),
+          alertState: o.u.aiVision.alertState,
+          suspicion: o.u.aiVision.suspicion,
+          srcX: o.u.aiVision.srcX,
+          srcZ: o.u.aiVision.srcZ,
+        });
       }
-    } else if (u.alert > 0.65 && !see) {
-      u.st = 'search';
-      u.seek = 7;
-    } else {
-      u.st = u.alert > 0.25 ? 'sus' : 'patrol';
+      const callerIdx = foes.indexOf(f);
+      const called = dispatchReinforcements(
+        { id: callerIdx, x: f.position.x, z: f.position.z, regionId: eRegion, srcX: vs.srcX, srcZ: vs.srcZ },
+        prof,
+        allyPool
+      );
+      if (called.length > 0) {
+        for (let ci = 0; ci < called.length; ci++) {
+          const idx = called[ci];
+          const targetFoe = foes[idx];
+          const allyRec = allyPool[idx];
+          if (targetFoe?.u.aiVision && allyRec) {
+            targetFoe.u.aiVision.alertState = allyRec.alertState;
+            targetFoe.u.aiVision.suspicion = allyRec.suspicion;
+            targetFoe.u.aiVision.srcX = allyRec.srcX;
+            targetFoe.u.aiVision.srcZ = allyRec.srcZ;
+            targetFoe.u.aiVision.investigateTimer = 7.5;
+            targetFoe.u.st = 'search';
+            targetFoe.u.seek = 7.5;
+            targetFoe.u.alert = allyRec.suspicion;
+            targetFoe.u.lx = allyRec.srcX;
+            targetFoe.u.lz = allyRec.srcZ;
+          }
+        }
+        sound(680, 0.35);
+        say(`⚠ استدعى ${u.y.n} ${called.length} من التعزيزات القريبة!`, 1.8);
+      }
+    }
+
+    // Mini-boss leash decay matches prior behavior
+    if (isMiniboss && u.st === 'chase' && d > 24 && (!vision.canSee || d > 27)) {
+      u.lost += effDt * 1.4;
+      if (u.lost > 3.5) {
+        u.st = 'search';
+        vs.alertState = 'searching';
+        vs.investigateTimer = 8;
+        u.seek = 8;
+      }
+    } else if (vision.canSee) {
+      u.lost = 0;
     }
   }
 
@@ -5575,12 +5904,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      const vsNow = u.aiVision;
       const hunt = u.st !== 'patrol';
       const goal = hunt ? [u.lx, u.lz] : u.way && u.leg ? u.way : u.home;
       const gx = goal[0] - fp.x;
       const gz = goal[1] - fp.z;
-      const v = u.st === 'search' ? 2.2 : 1.3;
-      if (u.st === 'sus') f.rotation.y = turn(f.rotation.y, Math.atan2(gx, gz), dt * 2.5);
+      const v = u.st === 'search' ? 2.2 : vsNow?.alertState === 'investigating' ? 1.75 : 1.3;
+      if (vsNow?.alertState === 'suspicious') f.rotation.y = turn(f.rotation.y, Math.atan2(gx, gz), dt * 2.5);
       else if (Math.hypot(gx, gz) > 0.8) {
         f.rotation.y = turn(f.rotation.y, Math.atan2(gx, gz), dt * 4);
         stepFoe(f, f.rotation.y, v * dt);
@@ -5589,7 +5919,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       else if (u.way) u.leg ^= 1;
       else f.rotation.y = turn(f.rotation.y, 0, dt * 3);
     } else {
-      if (!a || a.t < a.k.w * 0.7) f.rotation.y = turn(f.rotation.y, to, dt * 7);
+      const adaptTurn =
+        !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem && u.aiProfile
+          ? computeAdaptation(u.aiMem, u.aiProfile).antiBackstabTurnMul
+          : 1;
+      if (!a || a.t < a.k.w * 0.7) f.rotation.y = turn(f.rotation.y, to, dt * 7 * adaptTurn);
       // Handle ongoing special ranged/telegraph windups (archer, viper, wraith, storm caller)
       if (u.aimKind && u.hurt <= 0) {
         u.aimT = (u.aimT || 0) + dt;
@@ -5889,6 +6223,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.jumpY = 0.05;
           u.specialCd = 3.8 + Math.random() * 1.4;
           sound(460, 0.14);
+        } else if (u.aiVision && u.aiVision.retreatTimer > 0 && !u.y.boss && !u.y.miniBoss && !u.y.mainBoss) {
+          // Tactical retreat: create spacing within home tether & recover posture defensively
+          u.aiVision.retreatTimer -= dt;
+          if (d < 6.8 && Math.hypot(fp.x - u.home[0], fp.z - u.home[1]) < (u.aiProfile?.retreatMaxDist ?? 10)) {
+            stepFoe(f, to + Math.PI, y.spd * 0.85 * dt);
+            mv = y.spd * 0.85;
+          }
+          u.po = Math.max(0, u.po - dt * 16);
+          want = GUARD;
         } else if (u.type === 'spear' && d < 1.6 && u.cd > 0) {
           stepFoe(f, to + Math.PI, 2.2 * dt);
           mv = 2.2;
@@ -5899,8 +6242,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         } else if (u.cd <= 0 && !busy(f)) {
           const set = u.moves;
           const perilSet = set.filter((seq) => seq.some((m) => !!m.peril));
+          const wideSet = set.filter((seq) => seq.some((m) => m.peril === 2 || m.heavy));
           const boltSet = set.filter((seq) => seq.some((m) => m.peril === 4));
           const antiJumpSet = set.filter((seq) => seq.some((m) => m.peril === 4 || m.peril === 3 || m.peril === 1 || m.heavy));
+          const isAdaptiveEligible = !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && !!u.aiMem && !!u.aiProfile;
+          const adapt = isAdaptiveEligible ? computeAdaptation(u.aiMem!, u.aiProfile!) : null;
           let c: MoveKey[];
           if (u.type === 'training_dummy' && arenaSession) {
             if (arenaSession.pattern === 'parry') c = [set[0], set[1]][(Math.random() * 2) | 0];
@@ -5912,14 +6258,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             c = antiJumpSet[(Math.random() * antiJumpSet.length) | 0];
           } else if (boltSet.length && d > 1.7 && Math.random() < (rage ? 0.34 : 0.24)) {
             c = boltSet[(Math.random() * boltSet.length) | 0];
-          } else if (perilSet.length && me.blockTime > 0.55 && Math.random() < 0.68) {
+          } else if (perilSet.length && (me.blockTime > 0.55 || (adapt && Math.random() < adapt.counterBias)) && Math.random() < 0.68) {
             c = perilSet[(Math.random() * perilSet.length) | 0];
+          } else if (adapt && wideSet.length && Math.random() < adapt.wideMoveBias) {
+            c = wideSet[(Math.random() * wideSet.length) | 0];
           } else {
             const avail = set.length > 1 && u.lastMoveIdx !== undefined && u.lastMoveIdx >= 0 ? set.filter((_, idx) => idx !== u.lastMoveIdx) : set;
             c = avail[(Math.random() * avail.length) | 0];
           }
           u.lastMoveIdx = set.indexOf(c);
-          u.a = startAtk(c[0]);
+          // Slight bounded windup timing variation on adaptive non-boss foes against deflect spam
+          const baseMove = adapt && adapt.timingMul > 1.02 && !c[0].peril ? { ...c[0], w: c[0].w * adapt.timingMul } : c[0];
+          u.a = startAtk(baseMove);
           u.queue = c.slice(1);
           if (c[0].peril) {
             say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][c[0].peril], 0.95);
@@ -5927,6 +6277,24 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         } else if (u.type === 'dual' || u.type === 'iron_dancer' || u.type === 'venom_viper' || !!mbTac?.sidestepChance) {
           stepFoe(f, to + 1.57 * u.side, 1.8 * dt);
           mv = 1.8;
+        } else if (
+          u.aiProfile &&
+          u.aiVision &&
+          !u.y.boss &&
+          !u.y.miniBoss &&
+          !u.y.mainBoss &&
+          shouldTacticalRetreat(u.aiProfile, {
+            hpRatio: u.hp / y.hp,
+            poRatio: u.po / 100,
+            distToPlayer: d,
+            distFromHome: Math.hypot(fp.x - u.home[0], fp.z - u.home[1]),
+            alliesNearby: foes.filter((o) => o !== f && !o.u.dead && o.position.distanceToSquared(fp) < 144).length,
+            retreatCd: u.aiVision.retreatCd,
+            whiffedHeavy: false,
+          })
+        ) {
+          u.aiVision.retreatTimer = 1.6;
+          u.aiVision.retreatCd = 7.5;
         }
       }
     }
@@ -6548,6 +6916,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       closeUmbrella(true);
       return;
     }
+    if (!isToolUnlocked(sv, cur)) {
+      const note = getToolLockNote(sv, cur);
+      say(`🔒 ${note.name}: ${note.reason}`, 1.8);
+      return;
+    }
     const form = getActiveToolForm(sv, cur);
     // [7] Free second vortex for Double Divine Abduction / Golden Vortex
     if (cur === 7 && me.abductionReady && !tool && me.stun <= 0 && !me.a) {
@@ -6612,6 +6985,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (ravenStunGrace) me.stun = 0;
     spendEmblems(tCost);
     setSneak(false);
+    observeCombatPattern('prosthetic', aim && aim.position.distanceToSquared(P.position) < 256 ? aim : null, { toolId: form.id });
+    // Experienced non-boss enemies may react defensively when they repeatedly observe the same tool
+    if (aim && !aim.u.dead && !aim.u.y.boss && !aim.u.y.miniBoss && !aim.u.y.mainBoss && aim.u.aiMem && aim.u.aiProfile && aim.u.st === 'chase') {
+      const toolAdapt = computeAdaptation(aim.u.aiMem, aim.u.aiProfile, { toolId: form.id });
+      if (toolAdapt.toolReactChance > 0 && Math.random() < toolAdapt.toolReactChance) {
+        aim.u.hop = Math.max(aim.u.hop, 0.24);
+      }
+    }
     if (aim) face2(aim);
     // [5] Loaded Umbrella opens immediately and supports hold/toggle + spin-deflect
     if (cur === 5) {
@@ -6672,7 +7053,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   function swap() {
     if (tool || me.umbrella || me.raven || paused) return;
-    cur = (cur + 1) % PROSTHETIC_TOOLS.length;
+    const unlocked = getUnlockedToolIndices(sv);
+    if (!unlocked.length) return;
+    const pos = unlocked.indexOf(cur);
+    cur = unlocked[(pos + 1) % unlocked.length];
     hud();
     sound(600, 0.06);
     const form = getActiveToolForm(sv, cur);
@@ -6836,7 +7220,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     },
     getCurTool: () => cur,
     setCurTool: (v) => {
-      cur = v;
+      if (isToolUnlocked(sv, v)) cur = v;
     },
     isAtShrine: () => !!(act && act.i !== undefined),
     points,
@@ -6897,6 +7281,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         cards.push(['鍵', PROGRESSION_KEYS.key_mountain_pass.name, PROGRESSION_KEYS.key_mountain_pass.desc]);
       }
       addWorldEvent(sv, `chest_${ch.id}`, `فتح كنز: ${ch.name}`, 'استخرجت كنزًا مخفيًّا محفوظًا في هذا الإقليم.');
+      if (ch.id === 'chest_secret_crypt' && checkSecretNinjutsuProgress(sv).available.includes('bestowal')) {
+        cards.push(['纏', 'سر نصل الدم الموهوب جاهز!', 'انكشف سر أعماق كوكوين: افتح تقنية «نصل الدم الموهوب» من قائمة التقنيات!']);
+      }
       apply();
       persist();
       sound(1250, 0.5);
@@ -6992,11 +7379,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         activateSealEast();
         addWorldEvent(sv, 'seal_kokuen_e', 'تفعيل ختم كوكوين الشرقي', 'أضاءت آلية الختم الحجرية في القاعة الشرقية لمقابر كوكوين.');
         say('تفعّل الختم الملكي الشرقي (1/2)!', 2.8);
+        if (checkSecretNinjutsuProgress(sv).available.includes('bestowal')) {
+          say('✦ اكتمل سر أعماق كوكوين: تقنية «نصل الدم الموهوب» متاحة للفتح!', 3.2);
+        }
       } else if (act.shortcut === 'seal_west' && !sv.keys.includes('seal_kokuen_west')) {
         sv.keys = [...sv.keys, 'seal_kokuen_west'];
         activateSealWest();
         addWorldEvent(sv, 'seal_kokuen_w', 'تفعيل ختم كوكوين الغربي', 'أضاءت آلية الختم العميقة في السراديب الغربية لمقابر كوكوين.');
         say('تفعّل الختم الملكي الغربي (2/2)!', 2.8);
+        if (checkSecretNinjutsuProgress(sv).available.includes('bestowal')) {
+          say('✦ اكتمل سر أعماق كوكوين: تقنية «نصل الدم الموهوب» متاحة للفتح!', 3.2);
+        }
       }
       sound(1050, 0.55);
       persist();
@@ -7139,6 +7532,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         h = Math.max(0.01, P.position.y - base);
       } else if (swim) {
         if (!hasMibu()) say('تحتاج تقنية تنفس ميبو للغوص العميق (من حارس غابة الشرق)', 2.0);
+      } else if (wallHug) {
+        detachWallHug(0.28);
+        setSneak(false);
+      } else if (nearHugWall && !h && !me.dead && !me.a && roll < 0) {
+        wallHug = { ...nearHugWall };
+        wallHugPull = 0;
+        wallHugPeek = 0;
+        setSneak(true);
+        P.position.x = wallHug.anchorX;
+        P.position.z = wallHug.anchorZ;
+        vx = vz = 0;
+        sound(210, 0.08);
       } else {
         setSneak(!sneak);
       }
@@ -7401,6 +7806,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         h = Math.max(0.01, P.position.y - base);
       } else if (swim) {
         if (!hasMibu()) say('تحتاج تقنية تنفس ميبو للغوص العميق (من حارس غابة الشرق)', 2.0);
+      } else if (wallHug) {
+        detachWallHug(0.28);
+        setSneak(false);
+      } else if (nearHugWall && !h && !me.dead && !me.a && roll < 0) {
+        wallHug = { ...nearHugWall };
+        wallHugPull = 0;
+        wallHugPeek = 0;
+        setSneak(true);
+        P.position.x = wallHug.anchorX;
+        P.position.z = wallHug.anchorZ;
+        vx = vz = 0;
+        sound(210, 0.08);
       } else {
         setSneak(!sneak);
       }
@@ -7475,7 +7892,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   hud();
 
   // Main loop
-  const LBL: Record<string, string> = { sus: 'مشتبه', search: 'يبحث عنك', chase: 'مطارَد' };
+  const LBL: Record<string, string> = {
+    sus: ALERT_STATE_LABELS.suspicious,
+    search: ALERT_STATE_LABELS.searching,
+    chase: ALERT_STATE_LABELS.combat,
+  };
   let place = '';
   let pt = 0;
   let last = performance.now();
@@ -7742,10 +8163,25 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (it.id === 'kage_altar_tablet') triggerCutscene('cut_royal_covenant');
           if (checkSecretEndingProgress(sv).unlocked) triggerCutscene('cut_true_dawn_ready');
         }
+        const scrollArtRes = claimScrollCombatArtReward(sv, it.id);
+        if (scrollArtRes.unlocked && scrollArtRes.spec) {
+          addWorldEvent(
+            sv,
+            `unlock_art_${scrollArtRes.spec.artId}`,
+            `تقنية قتال جديدة: ${scrollArtRes.spec.name}`,
+            `تعلّمت «${scrollArtRes.spec.name}» من ${it.title}.`
+          );
+          hud();
+        }
         apply();
         persist();
         sound(1150, 0.5);
-        say(`أثر قصة جديد: ${it.title} (أُضيف لسجل التاريخ)`, 3);
+        say(
+          scrollArtRes.unlocked && scrollArtRes.spec
+            ? `أثر قصة وتقنية جديدة: ${scrollArtRes.spec.name}!`
+            : `أثر قصة جديد: ${it.title} (أُضيف لسجل التاريخ)`,
+          3
+        );
         triggerRegionCheck();
       }
     }
@@ -9099,6 +9535,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     wallJumpCd -= dt;
     ledgeCd -= dt;
     climbCd -= dt;
+    wallHugCd -= dt;
     const spend = (n: number) => {
       stam = Math.max(0, stam - n);
       rest = 0.6;
@@ -9106,6 +9543,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
     // Detect wall contacts, climbable ivy/ladders, and grabbable ledges
     nearWall = h > 0.25 && !swim && !ledge && !climb && !move && !me.dead ? wallHit(p.x, p.z, p.y, 0.58) : null;
+    nearHugWall =
+      !wallHug && wallHugCd <= 0 && !h && !swim && !ledge && !climb && !move && !me.dead && !me.a && roll < 0 && !tool
+        ? findWallHugTarget(p.x, p.y, p.z, coverWorldView, 1.1, 0.42)
+        : null;
     if (!move && !me.dead && !me.a && roll < 0) {
       if (!climb && !ledge && !swim && climbCd <= 0) {
         const cl = findClimb(p.x, p.z, p.y);
@@ -9137,12 +9578,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         h = Math.max(0.01, p.y - base);
         dodgeQ = 0;
       } else {
+        if (wallHug) detachWallHug(0.28);
         const thrustIncoming = foes.some((f) => !f.u.dead && f.u.a?.k.peril === 3 && f.position.distanceTo(P.position) < f.u.reach + 2);
         const a = m ? dir : thrustIncoming ? P.rotation.y : P.rotation.y + Math.PI;
         rx = Math.sin(a);
         rz = Math.cos(a);
         if (m || thrustIncoming) P.rotation.y = a;
         roll = 0;
+        observeCombatPattern('dodge');
         if (tool && tool.i === 3 && tool.t >= 0.32) {
           tool = null;
           torso.rotation.x = torso.rotation.y = 0;
@@ -9191,6 +9634,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       say('قفزة جدار!', 0.65);
     }
     if (jumpQ > 0 && !me.a && !me.dead && me.stun <= 0 && !h && !ledge && !climb && !swim && roll < 0 && stam >= 5) {
+      if (wallHug) detachWallHug(0.28);
       vy = 6.2;
       h = 0.001;
       fallPeakY = p.y;
@@ -9211,7 +9655,32 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (me.a || me.stun > 0 || me.dead) want = 0;
     else if (me.block || me.umbrella) want = Math.min(want, 2.0);
 
-    if (ledge && !move) {
+    if (wallHug && (move || me.dead || me.stun > 0 || me.a || tool || fast || h > 0.35 || swim || ledge || climb || roll >= 0)) {
+      detachWallHug(0.22);
+    }
+    if (wallHug && !move) {
+      // Sekiro-style back-to-wall cling, lateral slide along wall face, and corner peek
+      P.rotation.y = turn(P.rotation.y, Math.atan2(wallHug.nx, wallHug.nz), dt * 18);
+      const inX = m > 0.05 ? Math.sin(dir) * m : 0;
+      const inZ = m > 0.05 ? Math.cos(dir) * m : 0;
+      const res = stepWallHugMovement(wallHug, inX, inZ, dt, wallHugPull, 2.15);
+      wallHugPull = res.pullTimer;
+      wallHugPeek = res.cornerPeek;
+      if (res.detach) {
+        detachWallHug(0.28);
+      } else {
+        wallHug.along = res.along;
+        wallHug.anchorX = res.x;
+        wallHug.anchorZ = res.z;
+        const canStep = !blocked(res.x, res.z, 0.24, p.y);
+        if (canStep) {
+          p.x += (res.x - p.x) * Math.min(1, dt * 18);
+          p.z += (res.z - p.z) * Math.min(1, dt * 18);
+        }
+        vx = res.slideSpeed * (wallHug.axis === 'x' ? 1 : 0);
+        vz = res.slideSpeed * (wallHug.axis === 'z' ? 1 : 0);
+      }
+    } else if (ledge && !move) {
       P.rotation.y = turn(P.rotation.y, Math.atan2(-ledge.nx, -ledge.nz), dt * 16);
       const shim = (Math.sin(dir) * ledge.tx + Math.cos(dir) * ledge.tz) * m;
       const intoWall = (Math.sin(dir) * -ledge.nx + Math.cos(dir) * -ledge.nz) * m;
@@ -9456,7 +9925,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       arms = [[-1, -1.4, 0], [-1, -1.4, 0]];
       lean = 0.8;
     }
-    if (sneak && !h && !swim && !climb && !ledge && roll < 0 && !me.a) {
+    if (wallHug && !h && !swim && !climb && !ledge && roll < 0 && !me.a) {
+      const peekLean = wallHugPeek * 0.16;
+      crouch = 0.24;
+      lean = -0.14;
+      legs = [
+        [-0.36 + sn * amp * 0.28, 0.72, -0.06],
+        [-0.36 - sn * amp * 0.28, 0.72, 0.06],
+      ];
+      arms = [
+        [-0.38, -0.68, -0.22 + peekLean],
+        [0.18, -0.95, 0.28 + peekLean],
+      ];
+    } else if (sneak && !h && !swim && !climb && !ledge && roll < 0 && !me.a) {
       crouch = 0.38;
       lean = 0.5;
       legs.forEach((l) => {
@@ -9662,7 +10143,22 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     setText(jumpBtn, swim ? 'اصعد' : ledge ? 'تسلق' : climb ? 'اقفز' : nearWall ? 'قفز جدار' : 'قفز');
     setCls(sneakBtn, 'swim', swim);
     setCls(sneakBtn, 'climb', !!(ledge || climb));
-    setText(sneakBtn, swim ? (hasMibu() ? 'غوص ∞' : 'غوص 🔒') : ledge || climb ? 'اترك' : 'انحناء');
+    setCls(sneakBtn, 'hug', !!wallHug);
+    setCls(sneakBtn, 'hug-ready', !wallHug && !!nearHugWall && !swim && !ledge && !climb);
+    setText(
+      sneakBtn,
+      swim
+        ? hasMibu()
+          ? 'غوص ∞'
+          : 'غوص 🔒'
+        : ledge || climb
+          ? 'اترك'
+          : wallHug
+            ? 'اترك الجدار'
+            : nearHugWall
+              ? 'التصاق'
+              : 'انحناء'
+    );
 
     me.buffA -= dt;
     me.buffD -= dt;
@@ -9689,8 +10185,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
     }
     cd += (far - cd) * Math.min(1, dt * (far < cd ? 18 : 4));
+    const targetCamShift = wallHug && wallHug.kind === 'wall' ? wallHugPeek * 1.15 : 0;
+    wallCamShift += (targetCamShift - wallCamShift) * Math.min(1, dt * 7);
+    const camShiftX = wallHug ? (wallHug.axis === 'x' ? wallCamShift : 0) : 0;
+    const camShiftZ = wallHug ? (wallHug.axis === 'z' ? wallCamShift : 0) : 0;
     const lookY = ledge ? ledge.topY - 0.45 : swim ? p.y + 1.15 : 1.6 + p.y - h * 0.5;
-    look.lerp(tmp.set(p.x, lookY, p.z), Math.min(1, dt * 18));
+    look.lerp(tmp.set(p.x + camShiftX, lookY, p.z + camShiftZ), Math.min(1, dt * 18));
     const camX = look.x + dx * cd;
     const camZ = look.z + dz * cd;
     const camMinY = groundY(camX, camZ) + 0.35;

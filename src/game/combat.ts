@@ -3,6 +3,7 @@ import { WorldCtx, V, DOWN, ease } from './world';
 import { StatusState } from './statusEffects';
 import { registerMiniBosses } from './miniBosses';
 import { registerMainBosses } from './mainBosses';
+import type { EnemyVisionState, PlayerPatternMemory, ArchetypeBehaviorProfile } from './stealthAndAI';
 
 export type Pose = number[];
 export type PerilKind = 1 | 2 | 3 | 4; // 1: Slam/Unblockable, 2: Sweep, 3: Thrust (Mikiri), 4: Lightning
@@ -1050,6 +1051,10 @@ export interface FoeState {
   lastMoveIdx?: number;
   phase2Trig?: boolean;
   phase3Trig?: boolean;
+  // Advanced stealth & adaptive AI runtime state
+  aiVision?: EnemyVisionState;
+  aiMem?: PlayerPatternMemory;
+  aiProfile?: ArchetypeBehaviorProfile;
 }
 
 export type FoeMesh = T.Group & { u: FoeState };

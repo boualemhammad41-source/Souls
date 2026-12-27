@@ -82,7 +82,7 @@ git push -u origin main
 ```bash
 npm install --legacy-peer-deps
 npm run build
-npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 npx cap add android
 npx cap sync android
 ```

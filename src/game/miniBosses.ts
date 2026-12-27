@@ -664,6 +664,7 @@ export const MINI_BOSSES: MiniBossDef[] = [
     },
     loot: {
       uni: ['مروحة كيوها الفضية', 'تخفيض كلفة أدوات الاختطاف والمظلة أو تعزيز مدة الحماية +15٪'],
+      toolUnlock: 8,
       sp: 2,
       seed: 1,
       sen: 360,
@@ -1451,6 +1452,7 @@ export const MINI_BOSSES: MiniBossDef[] = [
     },
     loot: {
       uni: ['بتلة الكرز الفولاذية', 'سرعة تجدّد القدرة والتحرك عند الصد +15٪'],
+      artUnlock: 'sakura_dance',
       sp: 3,
       bead: 1,
       sen: 520,

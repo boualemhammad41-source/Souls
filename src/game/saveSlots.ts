@@ -96,6 +96,24 @@ export function hydrateSave(raw: string | null): SaveState {
     if (parsed && typeof parsed === 'object') {
       const baseSv = defaultSave();
       Object.assign(sv, parsed);
+      if (!Array.isArray(parsed.unlockedTools)) {
+        delete sv.unlockedTools;
+        delete sv.toolUnlockMeta;
+      }
+      if (!Array.isArray(parsed.unlockedArts)) {
+        delete sv.unlockedArts;
+        delete sv.artUnlockMeta;
+        delete sv.artPurchased;
+      }
+      if (!Array.isArray(parsed.unlockedSkillBranches)) {
+        delete sv.unlockedSkillBranches;
+        delete sv.passiveUnlockMeta;
+        delete sv.passiveGateReady;
+      }
+      if (!Array.isArray(parsed.unlockedNinjutsu)) {
+        delete sv.unlockedNinjutsu;
+        delete sv.ninjutsuUnlockMeta;
+      }
       sv.inv = { ...baseSv.inv, ...(parsed.inv && typeof parsed.inv === 'object' ? parsed.inv : {}) };
       sv.q = { ...baseSv.q, ...(parsed.q && typeof parsed.q === 'object' ? parsed.q : {}) };
       sv.qStage = { ...baseSv.qStage, ...(parsed.qStage && typeof parsed.qStage === 'object' ? parsed.qStage : {}) };

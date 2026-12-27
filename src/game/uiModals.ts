@@ -14,6 +14,31 @@ import { EMBLEM_BANK_CAP, EMBLEM_PACK_PRICE, EMBLEM_PACK_SIZE, EMBLEM_UNIT_PRICE
 import { IDOL_DEFS, GRAPPLE_POINTS, SECRET_QUEST_SPOTS, REGION_EXPLORATION } from './exploration';
 import { EndingId, ENDINGS, KINGDOM_FACTIONS, REGION_LORE_ROLES, checkSecretEndingProgress } from './storyData';
 import { MAIN_BOSS_MAP, countRegionalSeals } from './mainBosses';
+import {
+  TOOL_QUEST_IDS,
+  ToolQuestId,
+  QUEST_TO_TOOL_IDX,
+  UMBRELLA_PRICE,
+  getToolUnlockSpec,
+  canPurchaseUmbrella,
+  purchaseUmbrella,
+  isToolQuestComplete,
+  completeToolQuest,
+  isToolUnlocked,
+} from './prostheticUnlocks';
+import {
+  CombatArtsUnlockManager,
+  isCombatArtUnlocked,
+  canPurchaseMerchantCombatArt,
+  purchaseMerchantCombatArt,
+  canCompleteNpcCombatArtTraining,
+  completeNpcCombatArtTraining,
+} from './combatArtsUnlocks';
+import {
+  isNinjutsuUnlocked,
+  getNinjutsuUIStatus,
+  unlockNinjutsu,
+} from './ninjutsuUnlocks';
 
 export interface GameUIBridge {
   sv: SaveState;
@@ -146,10 +171,54 @@ export function createNarrativeUI(ctx: GameUIBridge) {
           ],
         ]
       : [];
+    const umbrellaCheck = n.id === 'tsune' && !selling ? canPurchaseUmbrella(sv) : null;
+    const umbrellaBtn: [string, () => void, boolean?][] =
+      umbrellaCheck && !umbrellaCheck.alreadyOwned && umbrellaCheck.chapter >= 3
+        ? [
+            [
+              `المظلة المحمّلة [أداة ذراع] ${UMBRELLA_PRICE} Sen\nدرع حديدي يصدّ الضربات والسهام والطعنات الخطرية ويشحن القوة المُسقطة (متاحة في الفصل الثالث).`,
+              () => {
+                const res = purchaseUmbrella(sv);
+                say(res.message, 2.2);
+                if (res.ok) {
+                  addWorldEvent(sv, 'unlock_umbrella', 'أداة ذراع جديدة: المظلة المحمّلة', 'اشتريت المظلة المحمّلة من الحدّاد تسونه في الفصل الثالث.');
+                  apply();
+                  persist();
+                  sound(1320, 0.45);
+                }
+                renderShop(n, selling);
+              },
+              !umbrellaCheck.ok,
+            ],
+          ]
+        : [];
+    const artOffers = !selling ? CombatArtsUnlockManager.getMerchantOffers(n.id) : [];
+    const artOfferBtns: [string, () => void, boolean?][] = artOffers
+      .filter((spec) => !isCombatArtUnlocked(sv, spec.artId))
+      .map((spec) => {
+        const chk = canPurchaseMerchantCombatArt(sv, n.id, spec.artId);
+        return [
+          `لفافة ${spec.name} [تقنية قتال] ${chk.price} Sen\n${spec.shortDesc}`,
+          () => {
+            const res = purchaseMerchantCombatArt(sv, n.id, spec.artId);
+            say(res.message, 2.4);
+            if (res.ok) {
+              addWorldEvent(sv, `unlock_art_${spec.artId}`, `تقنية قتال جديدة: ${spec.name}`, `اشتريت وتعلّمت «${spec.name}» من ${spec.sourceName}.`);
+              apply();
+              persist();
+              sound(1320, 0.45);
+            }
+            renderShop(n, selling);
+          },
+          !chk.ok,
+        ];
+      });
     showDlg(
       n.n,
       header,
       [
+        ...umbrellaBtn,
+        ...artOfferBtns,
         ...quickEmblemBtns,
         ...list.map((id): [string, () => void, boolean?] => {
           const x = BAG[id];
@@ -643,6 +712,129 @@ export function createNarrativeUI(ctx: GameUIBridge) {
 
     if (n.shop) {
       opts.push(['اشترِ', () => renderShop(n, false)], ['بِع', () => renderShop(n, true)]);
+    }
+
+    // Dedicated NPC Prosthetic Tool Quests (5 unlockable tools tied to authentic existing NPCs)
+    for (const qId of TOOL_QUEST_IDS) {
+      const toolIdx = QUEST_TO_TOOL_IDX[qId];
+      const spec = getToolUnlockSpec(toolIdx);
+      if (spec.npcId !== n.id) continue;
+      const tqState = qs(qId);
+      const qDef = QUESTS[qId];
+      if (!qDef || tqState === 2 || isToolUnlocked(sv, toolIdx)) continue;
+      if (tqState === 0) {
+        opts.push([
+          `مهمة أداة خاصة: ${qDef.name}`,
+          () => {
+            setQ(qId, 1, 1);
+            persist();
+            sound(980, 0.28);
+            openNpcMenu(n, `${qDef.summary}\nالهدف الحالي: ${qDef.goal(sv)[0]}`);
+          },
+        ]);
+      } else if (isToolQuestComplete(sv, qId as ToolQuestId)) {
+        opts.push([
+          `أتممت المهمة: استلم ${spec.name}`,
+          () => {
+            const res = completeToolQuest(sv, qId as ToolQuestId);
+            if (res.ok) {
+              if (qId === 'tool_axe') {
+                sv.coin += 120;
+                sv.iron += 2;
+                sv.xp += 140;
+              } else if (qId === 'tool_raven') {
+                sv.coin += 180;
+                gain('silk', 2);
+                sv.xp += 180;
+              } else if (qId === 'tool_sabimaru') {
+                sv.coin += 200;
+                sv.iron += 3;
+                sv.xp += 200;
+              } else if (qId === 'tool_spear') {
+                sv.coin += 200;
+                gain('wood', 2);
+                sv.xp += 200;
+              } else if (qId === 'tool_abduction') {
+                sv.coin += 260;
+                sv.mat += 1;
+                sv.xp += 240;
+              }
+              addWorldEvent(sv, `unlock_tool_${toolIdx}`, `أداة ذراع جديدة: ${spec.name}`, res.message);
+              apply();
+              persist();
+              sound(1360, 0.55);
+              say(res.message, 2.6);
+              openNpcMenu(n, `${res.message}`);
+            } else {
+              openNpcMenu(n, res.message);
+            }
+          },
+        ]);
+      } else {
+        opts.push([
+          `هدف «${spec.questName}»: ${qDef.goal(sv)[0]}`,
+          () => openNpcMenu(n, `${qDef.summary}\nالهدف الحالي: ${qDef.goal(sv)[0]}`),
+        ]);
+      }
+    }
+
+    // Dedicated NPC Combat Art training & quest unlocks
+    for (const artSpec of CombatArtsUnlockManager.getNpcOffers(n.id)) {
+      if (isCombatArtUnlocked(sv, artSpec.artId)) continue;
+      const chk = canCompleteNpcCombatArtTraining(sv, n.id, artSpec.artId);
+      const label = chk.ready
+        ? `[تدريب تقنية] تعلّم «${artSpec.name}» (جاهز!)`
+        : `[تدريب تقنية] ${artSpec.name} (تقدم المتطلبات)`;
+      opts.push([
+        label,
+        () => {
+          if (!chk.ready) {
+            openNpcMenu(n, `${artSpec.conditionText}\n${chk.reason}`);
+            return;
+          }
+          const res = completeNpcCombatArtTraining(sv, n.id, artSpec.artId);
+          if (res.ok) {
+            addWorldEvent(sv, `unlock_art_${artSpec.artId}`, `تقنية قتال جديدة: ${artSpec.name}`, res.message);
+            apply();
+            persist();
+            sound(1360, 0.55);
+            say(res.message, 2.6);
+            openNpcMenu(n, res.message);
+          } else {
+            openNpcMenu(n, res.message);
+          }
+        },
+      ]);
+    }
+
+    if (n.id === 'sadao' && !isNinjutsuUnlocked(sv, 'puppeteer')) {
+      const pupSt = getNinjutsuUIStatus(sv, 'puppeteer');
+      opts.push([
+        pupSt.canUnlock
+          ? `[نينجوتسو] تعلّم «${pupSt.noticeTitle}» (جاهزة للفتح!)`
+          : `[نينجوتسو] تقنية الدمية (${pupSt.state === 'in_progress' ? 'قيد التقدم' : 'مقفلة'})`,
+        () => {
+          if (!pupSt.canUnlock) {
+            openNpcMenu(n, `${pupSt.noticeCondition}\n${pupSt.noticeStatus}`);
+            return;
+          }
+          const res = unlockNinjutsu(sv, 'puppeteer', {
+            sourceId: 'spy_network',
+            sourceName: 'مهمة المنبوذ ساداو — أسرار الحرس الأحمر',
+            autoEquip: !sv.ninjutsuCur,
+          });
+          if (res.ok) {
+            addWorldEvent(sv, 'unlock_ninjutsu_puppeteer', 'تقنية نينجوتسو جديدة: تقنية الدمية', res.message);
+            apply();
+            persist();
+            sound(1360, 0.55);
+            say(res.message, 2.6);
+            openNpcMenu(n, `لقد أثبتَّ براعتك في الاختراق وإسقاط رايدن. إليك سر «تقنية الدمية»: حوّل أعداءك إلى حلفاء من الظلال!`);
+          } else {
+            openNpcMenu(n, res.message);
+          }
+        },
+      ]);
     }
 
     const foundSpot = SECRET_QUEST_SPOTS.find(
