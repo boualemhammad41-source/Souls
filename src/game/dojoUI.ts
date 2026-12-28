@@ -2,6 +2,7 @@ import { SaveState } from './narrative';
 import {
   TRAINING_DRILLS,
   REMATCH_BOSSES,
+  TRAINING_MAIN_BOSSES,
   GAUNTLETS,
   TrainingDrillDef,
   GauntletDef,
@@ -51,7 +52,7 @@ export function createDojoUI(ctx: DojoUIBridge) {
 
     const tabs: [DojoTab, string][] = [
       ['training', 'التدريب'],
-      ['rematch', 'إعادة الزعماء'],
+      ['rematch', 'الزعماء الرئيسيون'],
       ['gauntlet', 'سلسلة القوة'],
       ['records', 'السجلات'],
     ];
@@ -123,34 +124,30 @@ export function createDojoUI(ctx: DojoUIBridge) {
     } else if (activeTab === 'rematch') {
       const intro = document.createElement('div');
       intro.className = 'dojo-note';
-      intro.innerHTML = `<b>إعادة مواجهة الزعماء (Boss Rematch)</b><span>أعد تحدي أي زعيم هزمته في القصة بكامل صحتك وأرواحك، دون أي أثر على تقدم القصة أو الموت الرئيسي.</span>`;
+      intro.innerHTML = `<b>التدريب ضد الزعماء الرئيسيين (Main Bosses فقط)</b><span>جميع الزعماء الرئيسيين العشرة متاحون الآن لتجربة القتال ضدهم بكامل صحتك وأرواحك. المواجهات معزولة تماماً عن القصة ولا تغيّر الأحداث أو الأختام أو الهزائم أو المكافآت.</span>`;
       body.append(intro);
 
-      for (const boss of REMATCH_BOSSES) {
-        const unlocked = isBossUnlockedForRematch(sv, boss.id);
+      for (const boss of TRAINING_MAIN_BOSSES) {
         const best = tr.rematchBest[boss.id];
         const wins = tr.rematchWins[boss.id] || 0;
         const card = document.createElement('article');
-        card.className = `dojo-card ${unlocked ? '' : 'locked'}`;
+        card.className = 'dojo-card';
         card.innerHTML = `
           <div class="dojo-icon">${boss.icon}</div>
           <div class="dojo-info">
-            <h3>${boss.name} <span class="dojo-badge">${unlocked ? (wins > 0 ? `انتصارات: ${wins}` : 'مفتوح') : 'مقفل'}</span></h3>
+            <h3>${boss.name} <span class="dojo-badge">${wins > 0 ? `انتصارات: ${wins}` : 'متاح للتجربة'}</span></h3>
             <p>${boss.title}</p>
             <small class="dojo-rew">${
-              unlocked
-                ? best !== undefined
-                  ? `أفضل زمن: ${formatArenaTime(best)} · التقييم: ${gradeForTime(best, boss.targetSec)}`
-                  : `الزمن القياسي للتقييم S: أقل من ${formatArenaTime(boss.targetSec * 0.78)}`
-                : 'اهزمه في القصة الرئيسية لفتح إعادة المواجهة.'
+              best !== undefined
+                ? `أفضل زمن: ${formatArenaTime(best)} · التقييم: ${gradeForTime(best, boss.targetSec)}`
+                : `الزمن القياسي للتقييم S: أقل من ${formatArenaTime(boss.targetSec * 0.78)} · بدون تأثير على القصة`
             }</small>
           </div>
         `;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'dojo-act';
-        btn.disabled = !unlocked;
-        btn.textContent = unlocked ? 'خوض المواجهة' : 'مقفل';
+        btn.textContent = 'خوض المواجهة';
         btn.onclick = () => {
           $('dojo').hidden = true;
           ctx.startRematch(boss.id);
@@ -202,13 +199,13 @@ export function createDojoUI(ctx: DojoUIBridge) {
     } else {
       const totalRematchWins = Object.values(tr.rematchWins).reduce((a, b) => a + b, 0);
       const totalGauntletWins = Object.values(tr.gauntletWins).reduce((a, b) => a + b, 0);
-      const unlockedBosses = REMATCH_BOSSES.filter((b) => isBossUnlockedForRematch(sv, b.id)).length;
+      const unlockedBosses = TRAINING_MAIN_BOSSES.length;
 
       const summary = document.createElement('div');
       summary.className = 'dojo-stats-grid';
       summary.innerHTML = `
         <div><b>${tr.completedDrills.length}/${TRAINING_DRILLS.length}</b><span>دروس مكتملة</span></div>
-        <div><b>${unlockedBosses}/${REMATCH_BOSSES.length}</b><span>زعماء مفتوحون</span></div>
+        <div><b>${unlockedBosses}/${TRAINING_MAIN_BOSSES.length}</b><span>زعماء رئيسيون متاحون</span></div>
         <div><b>${totalRematchWins}</b><span>انتصارات الإعادة</span></div>
         <div><b>${totalGauntletWins}</b><span>سلاسل مكتملة</span></div>
         <div><b>${tr.totalParries}</b><span>صدّ مثالي</span></div>

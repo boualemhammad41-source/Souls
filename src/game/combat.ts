@@ -25,6 +25,16 @@ export interface MoveKey {
   m?: number;
   counter?: boolean;
   counterKind?: CounterKind;
+  windBlade?: boolean;
+  windWave?: 'short' | 'forward' | 'ground';
+  sideStep?: -1 | 1;
+  stepBack?: number;
+  hopUp?: number;
+  feintPause?: number;
+  oneHand?: boolean;
+  groundWave?: 'circular' | 'circular_p2' | 'short' | 'forward';
+  lockedCharge?: boolean;
+  label?: string;
 }
 
 export const GUARD: Pose = [-0.1, 1.15, 0.45, 0.25, 0.7];
@@ -1058,6 +1068,15 @@ export interface FoeState {
   aiProfile?: ArchetypeBehaviorProfile;
   // Independent Boss & Mini-Boss combat AI runtime state (ephemeral, never saved)
   bossAI?: BossCombatState;
+  // Ephemeral boss transition & per-special cooldowns (never persisted)
+  phaseTransition?: { t: number; dur: number; targetPhase: number; openingChosen: boolean };
+  specialCooldowns?: Record<string, number>;
+  lastSpecialId?: string;
+  lastWasPerilous?: boolean;
+  takeshiExhaustedShown?: boolean;
+  goroBlockOneHand?: boolean;
+  goroExhaustedShown?: boolean;
+  goroChargeYaw?: number;
 }
 
 export type FoeMesh = T.Group & { u: FoeState };

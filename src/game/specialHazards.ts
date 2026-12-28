@@ -6,7 +6,7 @@ import { BLOODSMOKE_DUR, BLOODSMOKE_RAD, SmokeZoneBounds } from './ninjutsu';
 import { disposeOwned } from './engineHelpers';
 
 export interface FoeShot {
-  kind: 'arrow' | 'orb' | 'flask' | 'cannon';
+  kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'wind_blade' | 'wind_wave' | 'ground_wave';
   m: T.Object3D;
   v: T.Vector3;
   life: number;
@@ -51,7 +51,7 @@ export interface FoeWave {
   rad: number;
   maxRad: number;
   spd: number;
-  kind: 'slam' | 'terror';
+  kind: 'slam' | 'slam_p2' | 'terror' | 'wind_ground';
   hit: boolean;
 }
 
@@ -93,10 +93,11 @@ export interface SpecialHazardsContext {
   catchLightning: (f: FoeMesh, a: { k: MoveKey; done?: boolean }) => void;
   onIncomingHit?: (
     src: FoeMesh | null,
-    kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'slam' | 'terror' | 'bolt',
+    kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave',
     pt: T.Vector3,
     dmgVal: number
   ) => 'reflect' | 'absorb' | 'evade' | 'none';
+  isBlocked?: (x: number, z: number, r: number, y?: number) => boolean;
   die: () => void;
 }
 
@@ -128,6 +129,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     registerDeflectChain,
     catchLightning,
     onIncomingHit,
+    isBlocked,
     die,
   } = ctx;
 
@@ -194,6 +196,68 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       grpC.position.copy(from);
       S.add(grpC);
       m = grpC;
+    } else if (kind === 'wind_blade' || kind === 'wind_wave') {
+      const grpW = new T.Group();
+      const isWide = kind === 'wind_wave';
+      const arcR = isWide ? 1.45 : 1.05;
+      const tubeR = isWide ? 0.14 : 0.085;
+      const arcMat = new T.MeshBasicMaterial({
+        color: isWide ? 0xff9ab6 : 0xff6e96,
+        transparent: true,
+        opacity: isWide ? 0.8 : 0.9,
+        side: T.DoubleSide,
+        depthWrite: false,
+      });
+      arcMat.userData.ownedMat = true;
+      const arc = new T.Mesh(new T.TorusGeometry(arcR, tubeR, 6, 18, Math.PI * 0.78), arcMat);
+      arc.rotation.x = Math.PI / 2;
+      arc.rotation.z = -Math.PI * 0.39;
+      grpW.add(arc);
+      const coreMat = new T.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.72,
+        side: T.DoubleSide,
+        depthWrite: false,
+      });
+      coreMat.userData.ownedMat = true;
+      const core = new T.Mesh(new T.BoxGeometry(arcR * 1.45, 0.06, 0.24), coreMat);
+      core.position.z = arcR * 0.65;
+      grpW.add(core);
+      grpW.position.copy(from);
+      grpW.lookAt(from.clone().add(vel));
+      S.add(grpW);
+      m = grpW;
+    } else if (kind === 'ground_wave') {
+      const grpG = new T.Group();
+      const crestMat = new T.MeshBasicMaterial({
+        color: 0xff8a30,
+        transparent: true,
+        opacity: 0.88,
+        side: T.DoubleSide,
+        depthWrite: false,
+      });
+      crestMat.userData.ownedMat = true;
+      const arc = new T.Mesh(new T.TorusGeometry(1.42, 0.16, 6, 18, Math.PI * 0.72), crestMat);
+      arc.rotation.x = Math.PI / 2;
+      arc.rotation.z = -Math.PI * 0.36;
+      arc.position.y = 0.22;
+      grpG.add(arc);
+      const stoneMat = new T.MeshBasicMaterial({
+        color: 0xffe0a8,
+        transparent: true,
+        opacity: 0.75,
+        side: T.DoubleSide,
+        depthWrite: false,
+      });
+      stoneMat.userData.ownedMat = true;
+      const ridge = new T.Mesh(new T.BoxGeometry(2.15, 0.16, 0.32), stoneMat);
+      ridge.position.set(0, 0.14, 0.88);
+      grpG.add(ridge);
+      grpG.position.copy(from);
+      grpG.lookAt(from.clone().add(vel));
+      S.add(grpG);
+      m = grpG;
     } else {
       const mat = new T.MeshStandardMaterial({ color: 0x4cff78, emissive: 0x168830, emissiveIntensity: 1.2 });
       mat.userData.ownedMat = true;
@@ -261,8 +325,8 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     say('⚡ صاعقة سماوية! اقفز للامساك بالبرق!', 0.9);
   }
 
-  function spawnFoeWave(x: number, y: number, z: number, maxRad: number, spd: number, kind: 'slam' | 'terror') {
-    const col = kind === 'slam' ? 0xff7020 : 0xc658ff;
+  function spawnFoeWave(x: number, y: number, z: number, maxRad: number, spd: number, kind: 'slam' | 'slam_p2' | 'terror' | 'wind_ground') {
+    const col = kind === 'slam_p2' ? 0xff4c18 : kind === 'slam' ? 0xff7020 : kind === 'wind_ground' ? 0xff78a2 : 0xc658ff;
     const geo = new T.RingGeometry(0.75, 1.0, 28);
     const mat = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false });
     mat.userData.ownedMat = true;
@@ -291,8 +355,18 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       }
       if (s.grav) s.v.y -= s.grav * dt;
       s.m.position.addScaledVector(s.v, dt);
-      if (s.kind === 'arrow') s.m.lookAt(s.m.position.clone().add(s.v));
+      if (s.kind === 'arrow' || s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') s.m.lookAt(s.m.position.clone().add(s.v));
       let done = s.life <= 0;
+
+      // Non-homing wind blades, wind waves & ground waves strictly respect walls/obstacles
+      if (
+        (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') &&
+        !done &&
+        isBlocked?.(s.m.position.x, s.m.position.z, 0.35, s.m.position.y)
+      ) {
+        burst(s.m.position, s.kind === 'ground_wave' ? 220 : 920, 0.08, s.kind === 'ground_wave' ? 0xff8a30 : 0xff85a8);
+        done = true;
+      }
 
       if (s.kind === 'flask' && s.m.position.y <= groundY(s.m.position.x, s.m.position.z) + 0.2) {
         const fy = groundY(s.m.position.x, s.m.position.z);
@@ -324,15 +398,27 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           burst(s.m.position, 1500, 0.09, s.kind === 'orb' ? 0xcc64ff : s.kind === 'cannon' ? 0xff6218 : 0xffd27a);
           done = true;
         }
-      } else if (!me.dead && s.m.position.distanceTo(V(p.x, p.y + 1.1, p.z)) < (s.kind === 'orb' || s.kind === 'cannon' ? 0.9 : 0.72)) {
+      } else if (
+        !me.dead &&
+        (s.kind === 'ground_wave'
+          ? h < 0.35 &&
+            Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 1.55 &&
+            Math.abs(p.y - s.m.position.y) < 1.6
+          : s.m.position.distanceTo(V(p.x, p.y + 1.1, p.z)) <
+            (s.kind === 'wind_wave' ? 1.38 : s.kind === 'wind_blade' ? 1.05 : s.kind === 'orb' || s.kind === 'cannon' ? 0.9 : 0.72))
+      ) {
         const intercept = onIncomingHit ? onIncomingHit(s.src, s.kind, s.m.position, s.dmg) : 'none';
         if (intercept === 'evade') {
           done = true;
         } else if (intercept === 'reflect') {
-          s.reflected = true;
-          s.life = 2.0;
-          const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
-          s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
+          if (s.kind === 'ground_wave') {
+            done = true;
+          } else {
+            s.reflected = true;
+            s.life = 2.0;
+            const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+            s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 18 : 14));
+          }
         } else if (intercept === 'absorb') {
           done = true;
         } else if (roll > 0.05 && roll < 0.72) {
@@ -340,36 +426,51 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         } else if (me.block && me.stun <= 0 && (h <= 0.12 || hasSkill('mid_air_deflect'))) {
           const airShotDeflect = h > 0.12;
           if (me.since < me.win) {
-            // Deflect projectile back at sender and advance Deflect Chain!
+            // Deflect projectile back/dissipate cleanly and advance Deflect Chain!
             const ch = registerDeflectChain(s.m.position, airShotDeflect ? 1980 : 1920);
-            s.reflected = true;
-            s.life = 2.0;
             if (airShotDeflect) setVy(Math.max(getVy(), 2.0));
-            const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
-            s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
-            say(
-              (airShotDeflect ? 'صدّ جوي: ' : '') +
-                (s.kind === 'orb' ? 'صدّيت كرة الرعب وأعدتها!' : s.kind === 'cannon' ? 'صدّيت قذيفة المدفع وأعدتها!' : 'صدّيت السهم وأعدته!') +
-                (ch >= 2 ? ` ×${ch}` : ''),
-              0.95
-            );
+            if (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') {
+              // Wind blade/wave & ground shockwave dissipate cleanly on perfect deflect instead of becoming homing
+              burst(s.m.position, s.kind === 'ground_wave' ? 320 : 1500, 0.09, s.kind === 'ground_wave' ? 0xff9a44 : 0xff9ab6);
+              say(
+                (airShotDeflect ? 'صدّ جوي: ' : '') +
+                  (s.kind === 'ground_wave' ? 'صددت موجة الصدمة بصدّ مثالي!' : 'قطعت شفرة الرياح بصدّ مثالي!') +
+                  (ch >= 2 ? ` ×${ch}` : ''),
+                0.9
+              );
+              done = true;
+            } else {
+              s.reflected = true;
+              s.life = 2.0;
+              const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+              s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
+              say(
+                (airShotDeflect ? 'صدّ جوي: ' : '') +
+                  (s.kind === 'orb' ? 'صدّيت كرة الرعب وأعدتها!' : s.kind === 'cannon' ? 'صدّيت قذيفة المدفع وأعدتها!' : 'صدّيت السهم وأعدته!') +
+                  (ch >= 2 ? ` ×${ch}` : ''),
+                0.95
+              );
+            }
           } else {
-            addPlayerPo(s.kind === 'cannon' ? 22 : s.kind === 'orb' ? 16 : 12);
+            addPlayerPo(s.kind === 'ground_wave' ? 22 : s.kind === 'cannon' ? 22 : s.kind === 'wind_wave' ? 18 : s.kind === 'wind_blade' ? 14 : s.kind === 'orb' ? 16 : 12);
             if (s.kind === 'orb') inflictPlayerStatus('terror', 16);
             else if (s.kind === 'cannon') inflictPlayerStatus('burn', 12);
-            burst(s.m.position, 800, 0.04);
+            burst(s.m.position, s.kind === 'ground_wave' ? 260 : 800, 0.05, s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff85a8 : undefined);
             done = true;
           }
         } else {
           me.hp -= s.dmg * (me.buffD > 0 ? 0.7 : 1);
-          me.stun = Math.max(me.stun, s.kind === 'cannon' ? 0.42 : 0.28);
+          me.stun = Math.max(me.stun, s.kind === 'cannon' ? 0.42 : s.kind === 'ground_wave' ? 0.4 : s.kind === 'wind_wave' ? 0.34 : 0.28);
           if (s.kind === 'orb') inflictPlayerStatus('terror', 38);
           else if (s.kind === 'cannon') inflictPlayerStatus('burn', 48);
-          else if (s.kind === 'flask') {
+          else if (s.kind === 'ground_wave') {
+            addPlayerPo(22);
+            say('موجة صدمة أرضية! اقفز فوقها!', 0.9);
+          } else if (s.kind === 'flask') {
             inflictPlayerStatus('poison', 45);
             spawnVenomZone(s.m.position.x, groundY(s.m.position.x, s.m.position.z), s.m.position.z);
           }
-          burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.07, s.kind === 'orb' ? 0xcc64ff : 0xff6230);
+          burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.08, s.kind === 'orb' ? 0xcc64ff : s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff78a2 : 0xff6230);
           if (me.hp <= 0) die();
           done = true;
         }
@@ -483,17 +584,20 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       (wv.m.material as T.MeshBasicMaterial).opacity = Math.max(0, 1 - wv.rad / wv.maxRad) * 0.85;
       const distP = Math.hypot(p.x - wv.x, p.z - wv.z);
       if (!wv.hit && !me.dead && Math.abs(distP - wv.rad) < 0.85 && Math.abs(p.y - wv.y) < 2.0) {
-        if (wv.kind === 'slam') {
+        if (wv.kind === 'slam' || wv.kind === 'slam_p2' || wv.kind === 'wind_ground') {
           // Jump over the shockwave to dodge cleanly, or block/evade via Umbrella/Mist Raven!
           if (h < 0.35 && !(roll > 0.08 && roll < 0.62)) {
             wv.hit = true;
-            const wInt = onIncomingHit ? onIncomingHit(null, 'slam', V(p.x, p.y + 0.6, p.z), 26) : 'none';
+            const dmgWave = wv.kind === 'slam_p2' ? 28 : wv.kind === 'wind_ground' ? 20 : 24;
+            const poWave = wv.kind === 'slam_p2' ? 28 : wv.kind === 'wind_ground' ? 20 : 24;
+            const colWave = wv.kind === 'slam_p2' ? 0xff4c18 : wv.kind === 'wind_ground' ? 0xff78a2 : 0xff7020;
+            const wInt = onIncomingHit ? onIncomingHit(null, wv.kind, V(p.x, p.y + 0.6, p.z), dmgWave) : 'none';
             if (wInt === 'none') {
-              me.hp -= 26 * (me.buffD > 0 ? 0.7 : 1);
-              me.stun = Math.max(me.stun, 0.5);
-              addPlayerPo(26);
-              burst(V(p.x, p.y + 0.5, p.z), 140, 0.09, 0xff7020);
-              say('موجة ارتطام! اقفز فوقها!', 0.9);
+              me.hp -= dmgWave * (me.buffD > 0 ? 0.7 : 1);
+              me.stun = Math.max(me.stun, wv.kind === 'slam_p2' ? 0.54 : wv.kind === 'wind_ground' ? 0.36 : 0.48);
+              addPlayerPo(poWave);
+              burst(V(p.x, p.y + 0.5, p.z), 140, 0.09, colWave);
+              say(wv.kind === 'wind_ground' ? 'موجة رياح أرضية! اقفز فوقها!' : 'موجة ارتطام! اقفز فوقها!', 0.9);
               if (me.hp <= 0) die();
             }
           }

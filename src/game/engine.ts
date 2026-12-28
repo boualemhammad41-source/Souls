@@ -130,6 +130,28 @@ import {
   chooseBossComboBranch,
   computeBossRecoveryCooldown,
 } from './bossCombatAI';
+import {
+  TAKESHI_ID,
+  TAKESHI_PHASE_TRANSITION_DUR,
+  TAKESHI_CRIMSON_TEMPEST_COOLDOWN,
+  chooseTakeshiPhase2Opening,
+  selectTakeshiSpecial,
+  selectTakeshiPerilous,
+  shouldTakeshiPunishHeal,
+  chooseTakeshiRetreatReaction,
+  computeTakeshiRecoveryScale,
+} from './takeshiAI';
+import {
+  GORO_ID,
+  GORO_PHASE_TRANSITION_DUR,
+  GORO_WRATH_COMBO_COOLDOWN,
+  chooseGoroPhase2Opening,
+  selectGoroSpecial,
+  selectGoroPerilous,
+  shouldGoroPunishHeal,
+  chooseGoroRetreatReaction,
+  computeGoroRecoveryScale,
+} from './goroAI';
 import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './economy';
 import {
   COMBAT_ARTS,
@@ -1201,6 +1223,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         u.sw = p >= 2 ? u.yari : u.kat;
       }
     }
+    if (u.type === TAKESHI_ID) {
+      // Phase 1: Iaido katana ONLY (hide off-hand blade). Phase 2: Dual blades drawn.
+      u.sw.visible = true;
+      if (u.sw2) u.sw2.visible = p >= 2;
+      return;
+    }
     if (u.type !== 'boss') return;
     u.kat!.visible = u.yari!.visible = false;
     u.sw = p === 2 ? u.yari! : u.kat!;
@@ -1273,6 +1301,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       if (u.bossAI) resetBossCombatState(u.bossAI, 1);
       else u.bossAI = createBossCombatState(u.type, 1);
     }
+    u.phaseTransition = undefined;
+    u.specialCooldowns = undefined;
+    u.lastSpecialId = undefined;
+    u.lastWasPerilous = false;
+    u.takeshiExhaustedShown = false;
+    u.goroBlockOneHand = false;
+    u.goroExhaustedShown = false;
+    u.goroChargeYaw = undefined;
     resetStatusState(u.statuses);
     g.position.set(u.home[0], u.homeY, u.home[1]);
     g.rotation.y = 0;
@@ -4092,7 +4128,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       : f?.u.y.arena || null;
 
   function useCombatArt(opts?: { charged?: boolean; fromCharge?: boolean }): boolean {
-    if (me.dead || move || ledge || climb || me.mistStance || me.lightning || me.umbrella || me.dragonFangState?.wrap?.active) return false;
+    if (me.dead || move || ledge || climb || me.mistStance || me.lightning || me.umbrella || me.dragonFangState?.wrap?.active || isBossPhaseTransitionActive()) return false;
     // Allow chaining directly into Shadowfall after Shadowrush vault even mid-air
     if (me.shadowFallReady && h > 0.1 && (!me.a || !me.a.k.kill) && me.stun <= 0 && roll < 0 && !tool && isCombatArtUnlocked(sv, 'shadowrush')) {
       return triggerShadowfall(me.shadowFallReady.lv);
@@ -4846,7 +4882,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
   }
 
+  const isBossPhaseTransitionActive = (): boolean =>
+    foes.some((fo) => !fo.u.dead && (fo.u.type === TAKESHI_ID || fo.u.type === GORO_ID) && !!fo.u.phaseTransition);
+
   function strike(i: number) {
+    if (isBossPhaseTransitionActive()) return;
     if (me.lightning && h > 0.05 && releaseLightning()) return;
     if (me.sweepReady && h > 0.12 && doSweepKick(me.sweepReady.f)) return;
     if (i === 0 && antiAirVictim && executeAntiAirDeathblow(antiAirVictim)) return;
@@ -5050,12 +5090,45 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         const isP3 = u.phase >= 3;
         const pCol = (isP3 ? mainP?.tactics.phase3Color : mainP?.tactics.phase2Color) || mbP2?.tactics.phase2Color || 0xff7840;
         const pMsg = (isP3 ? mainP?.tactics.phase3Msg : mainP?.tactics.phase2Msg) || mbP2?.tactics.phase2Msg || u.y.n + ': المرحلة ' + u.phase;
-        spawnSlashWave(f.position, isP3 ? 4.5 : 3.9, pCol, isP3 ? 1.3 : 1.15);
-        burst(phasePt, isP3 ? 1600 : 1400, 0.13, pCol);
-        if (isP3 && mainP) spawnLightningBolt(phasePt.clone().add(V(0, 3.6, 0)), phasePt, pCol);
-        shake = Math.max(shake, isP3 ? 0.4 : 0.3);
-        sound(isP3 ? 85 : 110, isP3 ? 0.48 : 0.38);
-        say(pMsg, isP3 ? 2.8 : 2.5);
+        if (u.type === TAKESHI_ID && u.phase === 2) {
+          // Cinematic Phase 1 -> Phase 2 transition: kneel -> rise -> sheath iaido -> draw dual blades
+          u.phaseTransition = { t: 0, dur: TAKESHI_PHASE_TRANSITION_DUR, targetPhase: 2, openingChosen: false };
+          u.specialCooldowns = {};
+          u.lastSpecialId = undefined;
+          u.lastWasPerilous = false;
+          u.takeshiExhaustedShown = false;
+          u.hurt = 0;
+          u.cd = 0;
+          if (u.sw2) u.sw2.visible = false; // Drawn midway through the cinematic sequence
+          spawnSlashWave(f.position, 3.8, 0xff6e96, 1.05);
+          burst(phasePt, 1400, 0.12, 0xff6e96);
+          shake = Math.max(shake, 0.28);
+          sound(112, 0.42);
+          say('تاكيشي يغمد الإيايدو ويسحب النصلين القرمزيين...', 2.2);
+        } else if (u.type === GORO_ID && u.phase === 2) {
+          // Cinematic Phase 1 -> Phase 2 transition: pause -> lean on kanabo (exhausted) -> conscious roar -> 2-grip stance
+          u.phaseTransition = { t: 0, dur: GORO_PHASE_TRANSITION_DUR, targetPhase: 2, openingChosen: false };
+          u.specialCooldowns = {};
+          u.lastSpecialId = undefined;
+          u.lastWasPerilous = false;
+          u.goroExhaustedShown = false;
+          u.goroBlockOneHand = false;
+          u.goroChargeYaw = undefined;
+          u.hurt = 0;
+          u.cd = 0;
+          spawnSlashWave(f.position, 4.2, 0xff6228, 1.15);
+          burst(phasePt, 1450, 0.13, 0xff6228);
+          shake = Math.max(shake, 0.34);
+          sound(96, 0.48);
+          say('غورو يتكئ على هراوته منهكاً ثم يزأر بوعيٍ غاضب...', 2.3);
+        } else {
+          spawnSlashWave(f.position, isP3 ? 4.5 : 3.9, pCol, isP3 ? 1.3 : 1.15);
+          burst(phasePt, isP3 ? 1600 : 1400, 0.13, pCol);
+          if (isP3 && mainP) spawnLightningBolt(phasePt.clone().add(V(0, 3.6, 0)), phasePt, pCol);
+          shake = Math.max(shake, isP3 ? 0.4 : 0.3);
+          sound(isP3 ? 85 : 110, isP3 ? 0.48 : 0.38);
+          say(pMsg, isP3 ? 2.8 : 2.5);
+        }
       }
       // Safe brief spacing on phase transition so boss weapon switch doesn't instant-clip player
       const dPhase = Math.hypot(P.position.x - f.position.x, P.position.z - f.position.z);
@@ -5078,6 +5151,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.dead = true;
     u.hp = 0;
     u.broken = 0;
+    u.phaseTransition = undefined;
     if (u.bossAI) onBossInterrupt(u.bossAI, 'death');
     if (arenaSession && f === arenaSession.foe) {
       u.sw.visible = false;
@@ -5390,7 +5464,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   const handleUmbrellaBlock = (
     attacker: FoeMesh | null,
-    kind: 'melee' | 'heavy' | 'peril1' | 'peril3' | 'peril4' | 'arrow' | 'orb' | 'flask' | 'slam' | 'terror' | 'bolt' | 'cannon',
+    kind: 'melee' | 'heavy' | 'peril1' | 'peril3' | 'peril4' | 'arrow' | 'orb' | 'flask' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'cannon' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave',
     pt: T.Vector3,
     dmgVal: number
   ): 'reflect' | 'absorb' | 'none' => {
@@ -5452,7 +5526,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   };
 
   function hitPlayer(f: FoeMesh, a: { k: MoveKey; done?: boolean }, pt: T.Vector3) {
-    if (me.dead || me.inv > 0) return;
+    if (me.dead || me.inv > 0 || isBossPhaseTransitionActive()) return;
     const u = f.u;
     const k = a.k;
     if (triggerMistRaven(f, pt, k.peril === 4)) {
@@ -5742,6 +5816,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         return;
       }
       if (bDef.result === 'normal_block') {
+        if (u.type === GORO_ID) {
+          // Phase 2 Normal Block: visually 1H vs light attacks, 2H vs heavy/art attacks. Phase 1 always 2H.
+          u.goroBlockOneHand = u.phase >= 2 && !k.heavy && !a.artId;
+        }
         // Distinct Normal Block: negates normal damage (small chip on piercing arts), mutual posture exchange (player rises + boss rises slightly — never zero!)
         if (bDef.dmgMul > 0) u.hp -= k.dm * power() * bDef.dmgMul * vulnMul * flameHitBonus * archMul;
         addPo(me, bDef.playerPostureDelta);
@@ -6202,9 +6280,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     registerDeflectChain,
     catchLightning,
     onIncomingHit: (src, kind, pt, dmgVal) => {
+      if (isBossPhaseTransitionActive()) return 'evade';
       if (triggerMistRaven(src, pt, kind === 'bolt')) return 'evade';
       return handleUmbrellaBlock(src, kind, pt, dmgVal);
     },
+    isBlocked: (x, z, r, y) => blocked(x, z, r, y ?? 0),
     die,
   });
 
@@ -6373,6 +6453,153 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.specialCd = Math.max(0, (u.specialCd || 0) - dt);
     u.blinkCd = Math.max(0, (u.blinkCd || 0) - dt);
     if (u.bossAI) tickBossCombatState(u.bossAI, dt);
+    if (u.specialCooldowns) {
+      for (const spKey of Object.keys(u.specialCooldowns)) {
+        if (u.specialCooldowns[spKey] > 0) {
+          u.specialCooldowns[spKey] = Math.max(0, u.specialCooldowns[spKey] - dt);
+        }
+      }
+    }
+    if (u.type === TAKESHI_ID) {
+      if (u.po >= 72 && !u.takeshiExhaustedShown && !u.broken && !u.dead) {
+        u.takeshiExhaustedShown = true;
+        burst(fp.clone().setY(fp.y + 1.15 * y.sc), 420, 0.05, 0xff9ab6);
+        say('تاكيشي يظهر عليه الإرهاق وتثاقل الوقفة!', 1.2);
+      } else if (u.po < 55) {
+        u.takeshiExhaustedShown = false;
+      }
+      if (u.phaseTransition) {
+        const pt = u.phaseTransition;
+        pt.t += dt;
+        const prog = Math.min(1, pt.t / pt.dur);
+        // 1) 0..0.29: kneel, 2) 0.29..0.52: rise, 3) 0.52..0.74: sheath iaido, 4) 0.74..1: draw dual blades
+        if (prog < 0.29) {
+          u.b.rotation.x = 0.58 * (prog / 0.29);
+          fp.y = u.homeY - 0.28 * (prog / 0.29);
+        } else if (prog < 0.52) {
+          const k = (prog - 0.29) / 0.23;
+          u.b.rotation.x = 0.58 * (1 - k);
+          fp.y = u.homeY - 0.28 * (1 - k);
+        } else if (prog < 0.74) {
+          u.b.rotation.x = 0.05;
+          fp.y = u.homeY;
+          u.cur = mix(u.cur, LOW, Math.min(1, dt * 8));
+        } else {
+          if (u.sw2 && !u.sw2.visible) {
+            u.sw2.visible = true;
+            spawnSlashWave(fp, 4.1, 0xff6e96, 1.1);
+            burst(fp.clone().setY(fp.y + 1.25 * y.sc), 1200, 0.1, 0xff6e96);
+            sound(145, 0.34);
+            say('تاكيشي — المرحلة ٢: عاصفة النصلين القرمزية!', 2.2);
+          }
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 10));
+          u.cur2 = mix(u.cur2 || mir(GUARD), mir(GUARD), Math.min(1, dt * 10));
+        }
+        f.rotation.y = turn(f.rotation.y, to, dt * 5);
+        u.a = null;
+        u.queue = [];
+        u.sign.visible = false;
+        if (u.arms.length > 0 && u.sw.visible) {
+          hold(f, u.sw, u.cur, u.sw2 && u.sw2.visible ? [u.arms[0]] : u.arms, u.b);
+          if (u.sw2 && u.sw2.visible && u.arms.length > 1) hold(f, u.sw2, u.cur2 || mir(GUARD), [u.arms[1]], u.b);
+        }
+        if (pt.t >= pt.dur) {
+          u.phaseTransition = undefined;
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          const openCtx = buildBossCtx(f, d, to);
+          const opening = chooseTakeshiPhase2Opening(openCtx);
+          if (opening.isSpecial && opening.specialId) {
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            u.specialCooldowns[opening.specialId] = opening.specialId === 'sp_crimson_wind_blade' ? 5.8 : 6.2;
+            u.lastSpecialId = opening.specialId;
+          }
+          u.lastWasPerilous = opening.moves.some((m) => !!m.peril);
+          u.a = startAtk(opening.moves[0]);
+          u.queue = opening.moves.slice(1);
+          if (u.bossAI) {
+            u.bossAI.activeComboId = opening.isSpecial ? null : opening.id;
+            u.bossAI.lastComboId = opening.id;
+            u.bossAI.stepIdx = 0;
+          }
+        }
+        return;
+      }
+    }
+    if (u.type === GORO_ID) {
+      if (u.po >= 72 && !u.goroExhaustedShown && !u.broken && !u.dead) {
+        u.goroExhaustedShown = true;
+        burst(fp.clone().setY(fp.y + 1.2 * y.sc), 460, 0.06, 0xff8a30);
+        say('غورو يلهث مثقلاً وتتهاوى وقفته!', 1.25);
+      } else if (u.po < 55) {
+        u.goroExhaustedShown = false;
+      }
+      if (u.phaseTransition) {
+        const pt = u.phaseTransition;
+        pt.t += dt;
+        const prog = Math.min(1, pt.t / pt.dur);
+        // 1) 0..0.28: pause & slump, 2) 0.28..0.58: lean exhausted on kanabo, 3) 0.58..0.82: raise head & conscious roar, 4) 0.82..1: ready 2-grip stance
+        if (prog < 0.28) {
+          const k = prog / 0.28;
+          u.b.rotation.x = 0.26 * k;
+          fp.y = u.homeY - 0.1 * k;
+          u.cur = mix(u.cur, LOW, Math.min(1, dt * 6));
+        } else if (prog < 0.58) {
+          u.b.rotation.x = 0.44;
+          fp.y = u.homeY - 0.22;
+          u.cur = mix(u.cur, LOW, Math.min(1, dt * 8));
+        } else if (prog < 0.82) {
+          const k = (prog - 0.58) / 0.24;
+          if (!pt.openingChosen) {
+            pt.openingChosen = true;
+            spawnSlashWave(fp, 4.4, 0xff6228, 1.2);
+            burst(fp.clone().setY(fp.y + 1.35 * y.sc), 1300, 0.12, 0xff6228);
+            shake = Math.max(shake, 0.36);
+            sound(92, 0.46);
+            say('العملاق غورو — المرحلة ٢: غضب العملاق الملعون!', 2.3);
+          }
+          u.b.rotation.x = 0.44 * (1 - k) - 0.18 * Math.sin(k * Math.PI);
+          fp.y = u.homeY - 0.22 * (1 - k);
+          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 7));
+        } else {
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 10));
+        }
+        f.rotation.y = turn(f.rotation.y, to, dt * 4);
+        u.a = null;
+        u.queue = [];
+        u.sign.visible = false;
+        if (u.arms.length > 0 && u.sw.visible) {
+          hold(f, u.sw, u.cur, u.arms, u.b);
+        }
+        if (pt.t >= pt.dur) {
+          u.phaseTransition = undefined;
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          u.goroBlockOneHand = false;
+          u.goroChargeYaw = undefined;
+          const openCtx = buildBossCtx(f, d, to);
+          const opening = chooseGoroPhase2Opening(openCtx);
+          if (opening.isSpecial && opening.specialId) {
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            u.specialCooldowns[opening.specialId] = opening.specialId === 'sp_colossus_charge' ? 6.8 : 7.2;
+            u.lastSpecialId = opening.specialId;
+          }
+          u.lastWasPerilous = opening.moves.some((m) => !!m.peril);
+          u.a = startAtk(opening.moves[0]);
+          u.queue = opening.moves.slice(1);
+          if (u.bossAI) {
+            u.bossAI.activeComboId = opening.isSpecial ? null : opening.id;
+            u.bossAI.lastComboId = opening.id;
+            u.bossAI.stepIdx = 0;
+          }
+        }
+        return;
+      }
+    }
     u.hoverPh = (u.hoverPh || 0) + dt * 2.2;
     if ((u.shieldBroken || 0) > 0) {
       u.shieldBroken = Math.max(0, (u.shieldBroken || 0) - dt);
@@ -6478,6 +6705,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      u.phaseTransition = undefined;
       if (u.bossAI) onBossInterrupt(u.bossAI, 'shock');
       if (Math.random() < dt * 7) {
         const pt = fp.clone().setY(fp.y + 1.2 * y.sc);
@@ -6490,6 +6718,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      u.phaseTransition = undefined;
       const vsNow = u.aiVision;
       const hunt = u.st !== 'patrol';
       const goal = hunt ? [u.lx, u.lz] : u.way && u.leg ? u.way : u.home;
@@ -6509,7 +6738,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem && u.aiProfile
           ? computeAdaptation(u.aiMem, u.aiProfile).antiBackstabTurnMul
           : 1;
-      if (!a || a.t < a.k.w * 0.7) f.rotation.y = turn(f.rotation.y, to, dt * 7 * adaptTurn);
+      if (a && a.k.lockedCharge) {
+        // Lock Colossus Charge direction before moving so Goro never tracks unfairly mid-charge
+        if (u.goroChargeYaw === undefined && a.t < a.k.w * 0.65) {
+          f.rotation.y = turn(f.rotation.y, to, dt * 6);
+        } else if (u.goroChargeYaw === undefined) {
+          u.goroChargeYaw = f.rotation.y;
+        } else {
+          f.rotation.y = u.goroChargeYaw;
+        }
+      } else {
+        if (u.goroChargeYaw !== undefined) u.goroChargeYaw = undefined;
+        if (!a || a.t < a.k.w * 0.7) f.rotation.y = turn(f.rotation.y, to, dt * 7 * adaptTurn);
+      }
       // Handle ongoing special ranged/telegraph windups (archer, viper, wraith, storm caller)
       if (u.aimKind && u.hurt <= 0) {
         u.aimT = (u.aimT || 0) + dt;
@@ -6575,6 +6816,67 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         want = poseAt(k, activeAtk.t);
         if (activeAtk.t < k.w && d > u.reach && !k.peril) stepFoe(f, f.rotation.y, 1.6 * dt);
         if (k.lunge && activeAtk.t > k.w - 0.12 && activeAtk.t < k.w + k.a && d > 1.2) stepFoe(f, f.rotation.y, k.lunge * dt);
+        // Takeshi composite hop, flank side-step, retreat half-step, and non-homing wind blades/waves
+        if (k.hopUp && activeAtk.prev <= 0.01 && (u.jumpY || 0) <= 0) {
+          u.jumpVy = k.hopUp;
+          u.jumpY = 0.05;
+        }
+        if (k.sideStep && activeAtk.t > 0.04 && activeAtk.t < k.w * 0.92) {
+          stepFoe(f, to + 1.57 * k.sideStep, 4.4 * dt);
+        }
+        if (k.stepBack && activeAtk.t > k.w * 0.25 && activeAtk.t < k.w + k.a * 0.65) {
+          stepFoe(f, to + Math.PI, k.stepBack * 2.8 * dt);
+        }
+        if (k.windBlade && activeAtk.prev < k.w + 0.02 && activeAtk.t >= k.w + 0.02) {
+          if (!lineCrossesSmoke(fp, P.position)) {
+            const fromW = V(fp.x, fp.y + 1.25 * y.sc, fp.z);
+            const aimW = V(P.position.x - fromW.x, P.position.y + 1.05 - fromW.y, P.position.z - fromW.z);
+            const distW = Math.hypot(aimW.x, aimW.z) || 1;
+            const dirW = V(aimW.x / distW, clamp(aimW.y / distW, -0.18, 0.18), aimW.z / distW).normalize();
+            // Strictly non-homing air blade moving toward player position at release
+            spawnFoeShot('wind_blade', f, fromW, dirW.multiplyScalar(15.5), u.phase >= 2 ? 21 : 18, 1.35, 0);
+            burst(fromW, 1250, 0.07, 0xff78a2);
+            sound(560, 0.18);
+          }
+        }
+        if (k.windWave && activeAtk.prev < k.w + 0.03 && activeAtk.t >= k.w + 0.03) {
+          if (k.windWave === 'ground') {
+            spawnFoeWave(fp.x, fp.y, fp.z, 6.2, 7.6, 'wind_ground');
+            burst(V(fp.x, fp.y + 0.35, fp.z), 880, 0.12, 0xff78a2);
+            sound(280, 0.22);
+          } else {
+            const fromWv = V(fp.x, fp.y + 1.15 * y.sc, fp.z);
+            const fwdYaw = f.rotation.y;
+            const dirWv = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
+            const spdWv = k.windWave === 'short' ? 12.2 : 14.2;
+            const lifeWv = k.windWave === 'short' ? 0.52 : 0.92;
+            // Strictly non-homing wind wave
+            spawnFoeShot('wind_wave', f, fromWv, dirWv.multiplyScalar(spdWv), 22, lifeWv, 0);
+            burst(fromWv, 1080, 0.08, 0xff9ab6);
+            sound(440, 0.2);
+          }
+        }
+        if (k.groundWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
+          const effWave = k.groundWave === 'circular' && u.phase >= 2 ? 'circular_p2' : k.groundWave;
+          if (effWave === 'circular' || effWave === 'circular_p2') {
+            const isP2 = effWave === 'circular_p2';
+            spawnFoeWave(fp.x, fp.y, fp.z, isP2 ? 8.8 : 6.8, isP2 ? 8.6 : 7.4, isP2 ? 'slam_p2' : 'slam');
+            burst(V(fp.x, fp.y + 0.4, fp.z), isP2 ? 120 : 88, isP2 ? 0.22 : 0.17, isP2 ? 0xff4c18 : 0xff7020);
+            shake = Math.max(shake, isP2 ? 0.36 : 0.26);
+            sound(isP2 ? 128 : 155, 0.28);
+          } else {
+            // Linear, jumpable, non-homing forward shockwave (short or forward)
+            const fromG = V(fp.x, fp.y + 0.12, fp.z);
+            const fwdYaw = f.rotation.y;
+            const dirG = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
+            const spdG = effWave === 'short' ? 11.4 : 13.0;
+            const lifeG = effWave === 'short' ? 0.48 : 0.78;
+            spawnFoeShot('ground_wave', f, fromG, dirG.multiplyScalar(spdG), u.phase >= 2 ? 24 : 20, lifeG, 0);
+            burst(fromG, 180, 0.12, 0xff8a30);
+            shake = Math.max(shake, 0.24);
+            sound(185, 0.24);
+          }
+        }
         // Telegraph audio & lightning charge sparks tuned per attack
         if (activeAtk.prev < k.w - 0.25 && activeAtk.t >= k.w - 0.25) {
           if (k.peril === 4) {
@@ -6728,7 +7030,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             } else {
               u.queue = [];
               u.a = null;
-              u.cd = computeBossRecoveryCooldown(bossProfStep, u.bossAI, brRes.recoveryMul, swingOutcome);
+              const recMul =
+                u.type === TAKESHI_ID
+                  ? Math.max(brRes.recoveryMul, computeTakeshiRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
+                  : u.type === GORO_ID
+                    ? Math.max(brRes.recoveryMul, computeGoroRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
+                    : brRes.recoveryMul;
+              u.cd = computeBossRecoveryCooldown(bossProfStep, u.bossAI, recMul, swingOutcome);
               const mbSide = bossTac(u.type)?.sidestepChance;
               if (brRes.reposition || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
             }
@@ -6822,6 +7130,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           }
           u.blinkCd = bRange[0] + Math.random() * (bRange[1] - bRange[0]);
         } else if (
+          u.type !== TAKESHI_ID &&
           mbTac?.rangedKind &&
           (u.specialCd || 0) <= 0 &&
           d >= (mbTac.rangedMinDist ?? 4.5) &&
@@ -6833,6 +7142,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (mbTac.rangedKind === 'cannon') say(`⚠ ${u.y.n} يُلقّم المدفع! اقفز أو صدّ القذيفة!`, 1.0);
           else if (mbTac.rangedKind === 'snipe') say(`⚠ ${u.y.n} يسحب القوس العظيم!`, 0.95);
         } else if (
+          u.type !== GORO_ID &&
           mbTac?.leapChance &&
           (u.specialCd || 0) <= 0 &&
           d >= 4.0 &&
@@ -6862,7 +7172,162 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           stepFoe(f, f.rotation.y, mv * dt);
         } else if (u.cd <= 0 && !busy(f)) {
           const bossProfSel = u.bossAI ? getBossAIProfile(u.type) : null;
-          if (bossProfSel && u.bossAI) {
+          if (u.type === TAKESHI_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            const hasObsHeal = bCtx.playerHealing && shouldTakeshiPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
+            const retAct = bCtx.playerRetreating
+              ? chooseTakeshiRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
+              : 'none';
+            if (hasObsHeal || retAct === 'wind_blade') {
+              const spChoice =
+                retAct === 'wind_blade'
+                  ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                  : null;
+              if (spChoice) {
+                u.specialCooldowns[spChoice.id] = spChoice.cooldown;
+                u.lastSpecialId = spChoice.id;
+                u.lastWasPerilous = false;
+                u.bossAI.activeComboId = null;
+                u.a = startAtk(spChoice.moves[0]);
+                u.queue = spChoice.moves.slice(1);
+              } else {
+                const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                u.lastWasPerilous = chosen.firstMove.peril ? true : false;
+                u.a = startAtk(chosen.firstMove);
+                u.queue = chosen.queuedMoves;
+                if (hasObsHeal) u.bossAI.counterCd = 2.4;
+              }
+            } else {
+              // Moderate special attack frequency (Phase 2 specials + shared Wind Blade)
+              const trySpecial = Math.random() < (u.phase >= 2 ? 0.24 : 0.14);
+              const spPicked = trySpecial
+                ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = false;
+                u.bossAI.activeComboId = null;
+                u.a = startAtk(spPicked.moves[0]);
+                u.queue = spPicked.moves.slice(1);
+              } else {
+                const perilPicked = selectTakeshiPerilous(
+                  u.phase,
+                  !!u.lastWasPerilous,
+                  bCtx.playerAirborne,
+                  bCtx.playerGuarding,
+                  u.bossAI.obsJump,
+                  d,
+                  u.reach
+                );
+                if (perilPicked) {
+                  u.lastWasPerilous = true;
+                  u.bossAI.activeComboId = null;
+                  u.a = startAtk(perilPicked.moves[0]);
+                  u.queue = perilPicked.moves.slice(1);
+                  if (perilPicked.moves[0].peril) {
+                    say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
+                  }
+                } else {
+                  let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                  // Gate Crimson Tempest signature combo behind its own cooldown
+                  if (chosen.combo.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns.crimson_tempest || 0) > 0) {
+                    u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest';
+                    chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                  }
+                  if (chosen.combo.id === 'takeshi_p2_crimson_tempest') {
+                    u.specialCooldowns.crimson_tempest = TAKESHI_CRIMSON_TEMPEST_COOLDOWN;
+                  }
+                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                  u.a = startAtk(chosen.firstMove);
+                  u.queue = chosen.queuedMoves;
+                }
+              }
+            }
+          } else if (u.type === GORO_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            const hasObsHeal = bCtx.playerHealing && shouldGoroPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
+            const retAct = bCtx.playerRetreating
+              ? chooseGoroRetreatReaction(d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
+              : 'none';
+            if (retAct === 'charge') {
+              const chChoice = selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId);
+              if (chChoice && chChoice.id === 'sp_colossus_charge') {
+                u.specialCooldowns[chChoice.id] = chChoice.cooldown;
+                u.lastSpecialId = chChoice.id;
+                u.lastWasPerilous = false;
+                u.bossAI.activeComboId = null;
+                u.goroChargeYaw = undefined;
+                u.a = startAtk(chChoice.moves[0]);
+                u.queue = chChoice.moves.slice(1);
+              } else {
+                const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                u.a = startAtk(chosen.firstMove);
+                u.queue = chosen.queuedMoves;
+              }
+            } else if (hasObsHeal) {
+              const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+              u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+              u.a = startAtk(chosen.firstMove);
+              u.queue = chosen.queuedMoves;
+              u.bossAI.counterCd = 2.6;
+            } else {
+              const trySpecial = Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
+              const spPicked = trySpecial
+                ? selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                u.goroChargeYaw = undefined;
+                u.a = startAtk(spPicked.moves[0]);
+                u.queue = spPicked.moves.slice(1);
+                if (spPicked.moves[0].peril) {
+                  say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
+                }
+              } else {
+                const perilPicked = selectGoroPerilous(
+                  u.phase,
+                  !!u.lastWasPerilous,
+                  bCtx.playerAirborne,
+                  bCtx.playerGuarding,
+                  u.bossAI.obsJump,
+                  d,
+                  u.reach
+                );
+                if (perilPicked) {
+                  u.lastWasPerilous = true;
+                  u.bossAI.activeComboId = null;
+                  u.a = startAtk(perilPicked.moves[0]);
+                  u.queue = perilPicked.moves.slice(1);
+                  if (perilPicked.moves[0].peril) {
+                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
+                  }
+                } else {
+                  let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                  // Gate signature Combo 6 behind its own cooldown (distinct from Special 6.3!)
+                  if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns.goro_wrath_combo || 0) > 0) {
+                    u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant';
+                    chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                  }
+                  if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant') {
+                    u.specialCooldowns.goro_wrath_combo = GORO_WRATH_COMBO_COOLDOWN;
+                  }
+                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                  u.a = startAtk(chosen.firstMove);
+                  u.queue = chosen.queuedMoves;
+                  if (chosen.firstMove.peril) {
+                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                  }
+                }
+              }
+            }
+          } else if (bossProfSel && u.bossAI) {
             const bCtx = buildBossCtx(f, d, to);
             const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
             u.a = startAtk(chosen.firstMove);
@@ -7005,6 +7470,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
         hold(f, u.sw, u.cur, [u.arms[0]], u.b);
         hold(f, u.sw2, u.cur2, [u.arms[1]], u.b);
+      } else if (
+        u.type === GORO_ID &&
+        u.phase >= 2 &&
+        u.arms.length > 1 &&
+        ((a && !!a.k.oneHand) || (!a && u.bossAI?.defenseState === 'blocking' && !!u.goroBlockOneHand))
+      ) {
+        // Goro Phase 2 visual 1H kanabo grip (fast strikes & light-attack Normal Block) with braced off-hand
+        u.cur = a ? want : mix(u.cur, want, Math.min(1, dt * 14));
+        hold(f, u.sw, u.cur, [u.arms[0]], u.b);
+        u.arms[1].s.rotation.set(0.35, 0, -0.35);
+        u.arms[1].e.rotation.set(-0.55, 0, 0);
       } else {
         u.cur = a ? want : mix(u.cur, want, Math.min(1, dt * 14));
         hold(f, u.sw, u.cur, u.arms, u.b);
@@ -7546,7 +8022,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   }
 
   function useTool() {
-    if (me.dead || move || heal > 0 || roll >= 0) return;
+    if (me.dead || move || heal > 0 || roll >= 0 || isBossPhaseTransitionActive()) return;
     if (me.umbrella) {
       closeUmbrella(true);
       return;
@@ -10302,7 +10778,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (m < 0.12) m = 0;
     if (keys.KeyV) m *= 0.5;
     const dir = Math.atan2(mx * Math.cos(yaw) + my * Math.sin(yaw), -mx * Math.sin(yaw) + my * Math.cos(yaw));
-    const fast = !!(sprint || keys.ShiftLeft) && m > 0 && stam > 0 && roll < 0 && !me.a && !me.block && !me.umbrella;
+    const fast = !!(sprint || keys.ShiftLeft) && m > 0 && roll < 0 && !me.a && !me.block && !me.umbrella;
 
     if (target && Math.hypot(target.position.x - p.x, target.position.z - p.z) > 24) lock(null);
     const face = target ? Math.atan2(target.position.x - p.x, target.position.z - p.z) : 0;
@@ -10421,8 +10897,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       observeBossAction('jump');
       spend(12);
     }
-    if (fast) spend(18 * dt);
-    else if (rest < 0) stam = Math.min(100, stam + 28 * dt);
+    if (rest < 0) stam = Math.min(100, stam + 28 * dt);
 
     let want = m ? (fast ? 7.8 : m < 0.65 ? 1.9 : 4.6) : 0;
     if (me.statuses.poison.active > 0) want *= 0.88;

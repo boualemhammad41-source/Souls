@@ -1,6 +1,8 @@
 import type { MoveKey, Pose } from './combat';
 import { MAIN_BOSS_MAP, MAIN_BOSSES } from './mainBosses';
 import { ALL_MINI_BOSSES, MINI_BOSS_MAP } from './miniBosses';
+import { TAKESHI_ID, buildTakeshiCombosAndPhases, getTakeshiCounterComboId } from './takeshiAI';
+import { GORO_ID, buildGoroCombosAndPhases, getGoroCounterComboId } from './goroAI';
 
 export type BossArchetypeStyle =
   | 'aggressive'
@@ -1106,7 +1108,13 @@ const PROFILE_MAP: Record<string, BossAIProfile> = {};
 for (const mb of MAIN_BOSSES) {
   const seed = MAIN_BOSS_SEEDS[mb.id] || MAIN_BOSS_SEEDS.boss;
   const phaseCount = mb.enemy.lives || (mb.enemy.moves3 ? 3 : 2);
-  const built = buildMainBossCombos(mb.id, mb.weaponStyle, seed, phaseCount, mb.enemy.reach);
+  const isTakeshi = mb.id === TAKESHI_ID;
+  const isGoro = mb.id === GORO_ID;
+  const built = isTakeshi
+    ? buildTakeshiCombosAndPhases(mb.enemy.reach)
+    : isGoro
+      ? buildGoroCombosAndPhases(mb.enemy.reach)
+      : buildMainBossCombos(mb.id, mb.weaponStyle, seed, phaseCount, mb.enemy.reach);
   PROFILE_MAP[mb.id] = {
     id: mb.id,
     isMainBoss: true,
@@ -1117,7 +1125,7 @@ for (const mb of MAIN_BOSSES) {
     combos: built.combos,
     phases: built.phases,
     counterComboIds: built.counterComboIds,
-    minObservationCount: 3,
+    minObservationCount: isTakeshi || isGoro ? 4 : 3,
     decisionInterval: 0.14,
     arenaMargin: 1.6,
   };
@@ -1374,11 +1382,16 @@ export function evaluateBossDefense(
   const freqBoost = observedEnough ? spamRatio * 0.14 : 0;
   // Slightly less willing to defend when already near posture break so player pressure pays off
   const fatiguePenalty = ctx.enemyPoRatio > 0.78 ? 0.22 : ctx.enemyPoRatio > 0.55 ? 0.08 : 0;
+  // Takeshi & Goro medium posture gently leans slightly more cautious/defensive (smooth shift, never impenetrable)
+  const bossCaution =
+    (profile.id === TAKESHI_ID || profile.id === GORO_ID) && ctx.enemyPoRatio >= 0.4 && ctx.enemyPoRatio < 0.72
+      ? 0.06
+      : 0;
   const recoveryPenalty = ctx.inRecovery ? 0.3 : 0;
   const streakPenalty = Math.min(0.45, Math.floor(st.consecutiveBlocks) * 0.14 + Math.floor(st.consecutiveDeflects) * 0.22);
 
   const effectiveFreq = clamp(
-    def.defensiveFrequency + phaseTune.defensiveFreqDelta + freqBoost - fatiguePenalty - recoveryPenalty - streakPenalty,
+    def.defensiveFrequency + phaseTune.defensiveFreqDelta + freqBoost + bossCaution - fatiguePenalty - recoveryPenalty - streakPenalty,
     0.05,
     0.88
   );
@@ -1411,7 +1424,13 @@ export function evaluateBossDefense(
     // Small positive balance/effort cost so deflecting isn't an infinite free zero-posture lock
     const enemyPo = round3(clamp(def.perfectDeflectSelfPostureCost * heavyMul * pwrMul, 1.5, Math.max(2, playerPo * 0.35)));
     const canCounter = st.counterCd <= 0 && profile.counterComboIds.length > 0 && rng() < def.perfectDeflectCounterChance;
-    const counterComboId = canCounter ? profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0] : null;
+    const counterComboId = canCounter
+      ? profile.id === TAKESHI_ID
+        ? getTakeshiCounterComboId(st.phase)
+        : profile.id === GORO_ID
+          ? getGoroCounterComboId(st.phase)
+          : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
+      : null;
     const reposition = !canCounter && rng() < def.blockRepositionChance * 0.7;
 
     st.defenseState = 'perfect_deflect';
@@ -1445,7 +1464,13 @@ export function evaluateBossDefense(
   const enemyPo = round3(clamp(rawEnemyPo, 2.0, Math.max(2.5, playerPo * 0.68)));
   const chipDmgMul = ctx.isNoBounce ? 0.28 : 0;
   const canCounter = !ctx.isNoBounce && st.counterCd <= 0 && profile.counterComboIds.length > 0 && rng() < def.blockCounterChance;
-  const counterComboId = canCounter ? profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0] : null;
+  const counterComboId = canCounter
+    ? profile.id === TAKESHI_ID
+      ? getTakeshiCounterComboId(st.phase)
+      : profile.id === GORO_ID
+        ? getGoroCounterComboId(st.phase)
+        : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
+    : null;
   const reposition = !canCounter && rng() < def.blockRepositionChance;
 
   st.defenseState = 'blocking';
@@ -1486,8 +1511,13 @@ export function chooseBossCombo(
 ): BossComboChoice {
   const phaseTune = getBossPhaseTuning(profile, st.phase);
   const allowedSet = new Set(phaseTune.comboIds);
-  const pool = profile.combos.filter((c) => allowedSet.has(c.id));
-  const fallbackPool = pool.length ? pool : profile.combos;
+  const rawPool = profile.combos.filter((c) => allowedSet.has(c.id));
+  const pool = rawPool.length ? rawPool : profile.combos;
+  // Takeshi & Goro strict rule: never repeat the exact same combo back-to-back
+  const fallbackPool =
+    (profile.id === TAKESHI_ID || profile.id === GORO_ID) && pool.length > 1 && st.lastComboId
+      ? pool.filter((c) => c.id !== st.lastComboId)
+      : pool;
 
   if (forcedComboId) {
     const found = profile.combos.find((c) => c.id === forcedComboId);
@@ -1609,7 +1639,9 @@ function activateCombo(
     : combo.moves[0];
 
   const queuedMoves = combo.moves.slice(1);
-  if (ctx.enemyPoRatio > 0.8 && queuedMoves.length > 2) {
+  if ((profile.id === TAKESHI_ID || profile.id === GORO_ID) && ctx.enemyPoRatio >= 0.72 && queuedMoves.length > 1) {
+    queuedMoves.length = 1; // High posture: visibly unable to finish long combos cleanly
+  } else if (ctx.enemyPoRatio > 0.8 && queuedMoves.length > 2) {
     queuedMoves.length = 2; // Don't recklessly overcommit when nearly posture-broken
   }
   trace(st.enemyId, st.phase, 'combo', `${combo.id} (${reason})`);

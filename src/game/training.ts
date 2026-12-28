@@ -191,6 +191,19 @@ export const REMATCH_BOSSES: RematchBossDef[] = [
   })),
 ];
 
+// Training & Bosses tab list: ONLY the 10 Main Bosses, all immediately available for isolated practice duels.
+export const TRAINING_MAIN_BOSSES: RematchBossDef[] = MAIN_BOSSES.map((mb) => ({
+  id: mb.id,
+  name: mb.name,
+  title: `زعيم رئيسي · ${mb.regionName} (${(mb.enemy.lives || 2) >= 3 || mb.enemy.phase3HpPct ? '3 مراحل' : 'مرحلتان'})`,
+  targetSec: (mb.enemy.lives || 2) >= 3 || mb.enemy.phase3HpPct ? 120 : 95,
+  icon: mb.icon,
+}));
+
+export function isMainBossTrainingAvailable(bossId: string): boolean {
+  return TRAINING_MAIN_BOSSES.some((b) => b.id === bossId);
+}
+
 export interface GauntletDef {
   id: string;
   name: string;

@@ -18,13 +18,16 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../src/game/flowDa
 import {
   TRAINING_DRILLS,
   REMATCH_BOSSES,
+  TRAINING_MAIN_BOSSES,
   GAUNTLETS,
   ensureTraining,
   isBossUnlockedForRematch,
+  isMainBossTrainingAvailable,
   isGauntletUnlocked,
   formatArenaTime,
   gradeForTime,
 } from '../src/game/training.ts';
+import { MAIN_BOSSES } from '../src/game/mainBosses.ts';
 
 describe('Save Slots, Migration & Settings', () => {
   let storageMock: ReturnType<typeof installMockLocalStorage>;
@@ -118,5 +121,25 @@ describe('Dojo Training, Rematches & Gauntlets', () => {
     assert.equal(gradeForTime(15, 25), 'S');
     assert.equal(gradeForTime(25, 25), 'A');
     assert.equal(gradeForTime(45, 25), 'B');
+  });
+
+  it('exposes ONLY the 10 Main Bosses in TRAINING_MAIN_BOSSES, all immediately available without changing story unlock flags', () => {
+    assert.equal(TRAINING_MAIN_BOSSES.length, 10);
+    assert.deepEqual(
+      TRAINING_MAIN_BOSSES.map((b) => b.id),
+      MAIN_BOSSES.map((mb) => mb.id)
+    );
+
+    const fresh = defaultSave();
+    for (const b of TRAINING_MAIN_BOSSES) {
+      assert.equal(isMainBossTrainingAvailable(b.id), true, `Main Boss ${b.id} must be available for training`);
+      // Story defeat flags remain untouched on a fresh save
+      assert.equal(isBossUnlockedForRematch(fresh, b.id), false);
+    }
+
+    // Mini-bosses and legacy captains must NOT appear in TRAINING_MAIN_BOSSES
+    for (const nonMain of ['cap', 'mnk', 'mb_gate', 'mb_bamboo', 'mb_east', 'mb_temple', 'mb_north', 'pb_aokiba_ghost']) {
+      assert.equal(isMainBossTrainingAvailable(nonMain), false, `Non-main boss ${nonMain} must not be in TRAINING_MAIN_BOSSES`);
+    }
   });
 });
