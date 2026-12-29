@@ -134,24 +134,175 @@ import {
   TAKESHI_ID,
   TAKESHI_PHASE_TRANSITION_DUR,
   TAKESHI_CRIMSON_TEMPEST_COOLDOWN,
+  TAKESHI_PERIL_MIN_GAP,
+  TAKESHI_PHASE2_MIKIRI_PO_BONUS,
+  TAKESHI_OPENER_FEINT_DELAY,
+  TAKESHI_SMOKE_BLIND_DUR,
   chooseTakeshiPhase2Opening,
   selectTakeshiSpecial,
   selectTakeshiPerilous,
   shouldTakeshiPunishHeal,
   chooseTakeshiRetreatReaction,
   computeTakeshiRecoveryScale,
+  computeTakeshiSheathDeflectPoMul,
+  pickTakeshiWindBladeAxis,
+  getTakeshiWindPiercerBridge,
+  getTakeshiDoubleToolPursuit,
+  shouldTakeshiFakeSheath,
+  shouldTakeshiDelayOpener,
 } from './takeshiAI';
 import {
   GORO_ID,
   GORO_PHASE_TRANSITION_DUR,
   GORO_WRATH_COMBO_COOLDOWN,
+  GORO_KANABO_EMBED_DUR,
+  GORO_PERIL_MIN_GAP,
+  GORO_SMOKE_BLIND_DUR,
+  GORO_OPENER_FEINT_DELAY,
+  GORO_SPECIAL_LINK_MIN_GAP,
   chooseGoroPhase2Opening,
   selectGoroSpecial,
   selectGoroPerilous,
   shouldGoroPunishHeal,
   chooseGoroRetreatReaction,
   computeGoroRecoveryScale,
+  isGoroGroundSlamMove,
+  getGoroDoubleToolPursuit,
+  shouldGoroDelayOpener,
+  getGoroFirecrackerMultipliers,
 } from './goroAI';
+import {
+  KUROGANE_ID,
+  KUROGANE_FIVEFOLD_COMBO_COOLDOWN,
+  KUROGANE_SHIELD_BREAK_DUR,
+  KUROGANE_PERIL_MIN_GAP,
+  KUROGANE_SMOKE_BLIND_DUR,
+  KUROGANE_OPENER_FEINT_DELAY,
+  KUROGANE_SPECIAL_LINK_MIN_GAP,
+  KUROGANE_WAVE_PISTOL_MIN_GAP,
+  KUROGANE_CLOSE_BASH_TRIG,
+  selectKuroganeSpecial,
+  selectKuroganeCounter,
+  shouldKuroganePunishHeal,
+  chooseKuroganeRetreatReaction,
+  getKuroganePostureBand,
+  computeKuroganeRecoveryScale,
+  advanceKuroganeShieldCracks,
+  getKuroganeShieldBashCombo,
+  getKuroganeDoubleToolPursuit,
+  shouldKuroganeDelayOpener,
+} from './kuroganeAI';
+import {
+  SUIGETSU_ID,
+  SUIGETSU_PERIL_MIN_GAP,
+  SUIGETSU_SMOKE_BLIND_DUR,
+  SUIGETSU_OPENER_FEINT_DELAY,
+  SUIGETSU_SPECIAL_LINK_MIN_GAP,
+  SUIGETSU_POST_BLINK_SAFETY,
+  SUIGETSU_P3_ORB_COUNT,
+  SUIGETSU_FIRECRACKER_STUN_MUL,
+  SUIGETSU_FIRECRACKER_PO_MUL,
+  SUIGETSU_LIGHTNING_REVERSAL_PO_MUL,
+  selectSuigetsuSpecial,
+  getSuigetsuBellChimeCount,
+  pickSuigetsuBlinkDest,
+  getSuigetsuDoubleToolPursuit,
+  shouldSuigetsuDelayOpener,
+} from './suigetsuAI';
+import {
+  KAIEN_ID,
+  KAIEN_PERIL_MIN_GAP,
+  KAIEN_SMOKE_BLIND_DUR,
+  KAIEN_OPENER_FEINT_DELAY,
+  KAIEN_SPECIAL_LINK_MIN_GAP,
+  KAIEN_TIDE_WAVE_RAD_MUL,
+  KAIEN_TIDE_WAVE_SPD_MUL,
+  selectKaienSpecial,
+  getKaienDoubleToolPursuit,
+  shouldKaienDelayOpener,
+  stepKaienTideCycle,
+} from './kaienAI';
+import {
+  SHINOBU_ID,
+  SHINOBU_PERIL_MIN_GAP,
+  SHINOBU_SMOKE_BLIND_DUR,
+  SHINOBU_OPENER_FEINT_DELAY,
+  SHINOBU_SPECIAL_LINK_MIN_GAP,
+  SHINOBU_MAX_RHYTHM_SHIFTS,
+  SHINOBU_VANISH_EXPOSE_WINDOW,
+  SHINOBU_FIRECRACKER_EXPOSE_MUL,
+  selectShinobuSpecial,
+  pickShinobuBlinkDest,
+  getShinobuDoubleToolPursuit,
+  shouldShinobuDelayOpener,
+  clampShinobuComboPoison,
+} from './shinobuAI';
+import {
+  HOMURA_ID,
+  HOMURA_PERIL_MIN_GAP,
+  HOMURA_SMOKE_BLIND_DUR,
+  HOMURA_OPENER_FEINT_DELAY,
+  HOMURA_SPECIAL_LINK_MIN_GAP,
+  HOMURA_BLADE_COOL_DUR,
+  HOMURA_EMBER_ZONE_DUR,
+  HOMURA_EMBER_ZONE_RAD,
+  HOMURA_QUENCH_POS,
+  HOMURA_QUENCH_RAD,
+  selectHomuraSpecial,
+  getHomuraDoubleToolPursuit,
+  shouldHomuraDelayOpener,
+  stepHomuraBladeHeat,
+  clampHomuraArenaPoint,
+} from './homuraAI';
+import {
+  HAYATE_ID,
+  HAYATE_PERIL_MIN_GAP,
+  HAYATE_SMOKE_BLIND_DUR,
+  HAYATE_OPENER_FEINT_DELAY,
+  HAYATE_SPECIAL_LINK_MIN_GAP,
+  HAYATE_FIRECRACKER_STARTLE_MUL,
+  HAYATE_P3_BOLT_DELAY_DUR,
+  HAYATE_P3_BOLT_REV_PO_MUL,
+  HAYATE_ARENA_MARGIN,
+  selectHayateSpecial,
+  getHayateDoubleToolPursuit,
+  shouldHayateDelayOpener,
+  stepHayateThunderExchange,
+  clampHayateArenaPoint,
+} from './hayateAI';
+import {
+  OBORO_ID,
+  OBORO_PERIL_MIN_GAP,
+  OBORO_SMOKE_BLIND_DUR,
+  OBORO_OPENER_FEINT_DELAY,
+  OBORO_SPECIAL_LINK_MIN_GAP,
+  OBORO_P3_ORB_COUNT,
+  OBORO_REAPPEAR_EXPOSE_WINDOW,
+  OBORO_FIRECRACKER_PIN_MUL,
+  OBORO_TORCH_SPOTS,
+  OBORO_TORCH_LIGHT_RAD,
+  selectOboroSpecial,
+  pickOboroBlinkDest,
+  getTorchShadowVector,
+  shouldOboroDisableVanish,
+  getOboroDoubleToolPursuit,
+  shouldOboroDelayOpener,
+} from './oboroAI';
+import {
+  KAGE_ID,
+  KAGE_ARENA,
+  KAGE_PERIL_MIN_GAP,
+  KAGE_SMOKE_BLIND_DUR,
+  KAGE_OPENER_FEINT_DELAY,
+  KAGE_SPECIAL_LINK_MIN_GAP,
+  KAGE_MAX_EDGE_COMBOS,
+  selectKageSpecial,
+  selectKageMemorySignature,
+  stepKageEclipseLightning,
+  getKageBarrierArena,
+  getKageDoubleToolPursuit,
+  shouldKageDelayOpener,
+} from './kageAI';
 import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './economy';
 import {
   COMBAT_ARTS,
@@ -493,8 +644,203 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     charged: boolean;
     hitSet: Set<FoeMesh>;
   };
+  const shinobuShadowClones: { m: T.Group; t: number; dur: number }[] = [];
+  const clearShinobuShadowClones = () => {
+    while (shinobuShadowClones.length) {
+      const cl = shinobuShadowClones.pop()!;
+      S.remove(cl.m);
+      disposeOwned(cl.m);
+    }
+  };
+  const spawnShinobuShadowClones = (cx: number, by: number, cz: number, targetX: number, targetZ: number) => {
+    clearShinobuShadowClones();
+    const toTarget = Math.atan2(targetX - cx, targetZ - cz);
+    [-2.5, 2.5].forEach((lat) => {
+      const sx = cx + Math.cos(toTarget) * lat;
+      const sz = cz - Math.sin(toTarget) * lat;
+      const cg = new T.Group();
+      const sMat = new T.MeshBasicMaterial({ color: 0x1b3e2b, transparent: true, opacity: 0.58, depthWrite: false });
+      sMat.userData.ownedMat = true;
+      const eMat = new T.MeshBasicMaterial({ color: 0x3cff80, transparent: true, opacity: 0.72, depthWrite: false });
+      eMat.userData.ownedMat = true;
+      const torsoM = new T.Mesh(new T.BoxGeometry(0.46, 0.78, 0.26), sMat);
+      torsoM.position.set(0, 1.15, 0);
+      cg.add(torsoM);
+      const headM = new T.Mesh(new T.BoxGeometry(0.24, 0.26, 0.24), sMat);
+      headM.position.set(0, 1.72, 0);
+      cg.add(headM);
+      const legsM = new T.Mesh(new T.BoxGeometry(0.36, 0.76, 0.22), sMat);
+      legsM.position.set(0, 0.4, 0);
+      cg.add(legsM);
+      const bladeM = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 1.05), eMat);
+      bladeM.position.set(0.28, 1.15, 0.45);
+      cg.add(bladeM);
+      cg.position.set(sx, groundY(sx, sz), sz);
+      cg.rotation.y = Math.atan2(targetX - sx, targetZ - sz);
+      S.add(cg);
+      shinobuShadowClones.push({ m: cg, t: 0, dur: 0.85 });
+      burst(V(sx, cg.position.y + 1.05, sz), 280, 0.05, 0x3cff80);
+    });
+    // Real Shinobu stays grounded at by + gives distinct footstep audio + bright emerald flash
+    void by;
+  };
+  // §20.3 Homura Arena Blacksmith Water Quench Trough (extinguishes burn cleanly during fight)
+  const homuraQuenchGroup = new T.Group();
+  const qBaseY = groundY(HOMURA_QUENCH_POS[0], HOMURA_QUENCH_POS[2]);
+  const qRim = new T.Mesh(new T.BoxGeometry(2.6, 0.42, 2.2), M(0x3a322d, 0x0e0a08));
+  qRim.position.set(0, 0.21, 0);
+  const qWaterMat = new T.MeshBasicMaterial({ color: 0x4cc4ff, transparent: true, opacity: 0.78 });
+  qWaterMat.userData.ownedMat = true;
+  const qWater = new T.Mesh(new T.PlaneGeometry(2.1, 1.7), qWaterMat);
+  qWater.rotation.x = -Math.PI / 2;
+  qWater.position.set(0, 0.44, 0);
+  homuraQuenchGroup.add(qRim, qWater);
+  homuraQuenchGroup.position.set(HOMURA_QUENCH_POS[0], qBaseY, HOMURA_QUENCH_POS[2]);
+  S.add(homuraQuenchGroup);
+
+  // §1 & §17.7 Oboro Vault Torches + Signature «الظل الصادق» Shadow Cues in Kokuen Depths
+  const oboroTorches = OBORO_TORCH_SPOTS.map((spot) => {
+    const ty = groundY(spot.x, spot.z);
+    const tg = new T.Group();
+    const base = new T.Mesh(new T.CylinderGeometry(0.28, 0.36, 1.05, 8), M(0x2b2538, 0x0b0812));
+    base.position.y = 0.525;
+    const bowl = new T.Mesh(new T.CylinderGeometry(0.42, 0.24, 0.26, 8), M(0x3a324d, 0x160f22));
+    bowl.position.y = 1.15;
+    const emberMat = new T.MeshBasicMaterial({ color: 0xff7e28, transparent: true, opacity: 0.9 });
+    emberMat.userData.ownedMat = true;
+    const flame = new T.Mesh(new T.ConeGeometry(0.26, 0.68, 7), emberMat);
+    flame.position.y = 1.56;
+    flame.visible = false;
+    const shadowMat = new T.MeshBasicMaterial({ color: 0xc864ff, transparent: true, opacity: 0.68, side: T.DoubleSide, depthWrite: false });
+    shadowMat.userData.ownedMat = true;
+    const shadowBeam = new T.Mesh(new T.PlaneGeometry(0.55, 4.4), shadowMat);
+    shadowBeam.rotation.x = -Math.PI / 2;
+    shadowBeam.position.set(0, 0.14, 2.2);
+    const shadowPivot = new T.Group();
+    shadowPivot.add(shadowBeam);
+    shadowPivot.visible = false;
+    tg.add(base, bowl, flame, shadowPivot);
+    tg.position.set(spot.x, ty, spot.z);
+    S.add(tg);
+    return { spot, ty, tg, flame, shadowPivot, shadowMat, lit: false, cueT: 0 };
+  });
+  const countLitOboroTorches = (): number => oboroTorches.reduce((acc, t) => acc + (t.lit ? 1 : 0), 0);
+  const resetOboroTorches = () => {
+    for (const tc of oboroTorches) {
+      tc.lit = false;
+      tc.cueT = 0;
+      tc.flame.visible = false;
+      tc.shadowPivot.visible = false;
+    }
+  };
+  const showOboroTorchShadowCues = (destX: number, destZ: number) => {
+    for (const tc of oboroTorches) {
+      const svVec = getTorchShadowVector(tc.spot.x, tc.spot.z, destX, destZ);
+      tc.shadowPivot.rotation.y = svVec.yaw;
+      tc.shadowPivot.visible = true;
+      tc.cueT = 1.45;
+    }
+  };
+  const tickOboroTorches = (dt: number) => {
+    const pulse = 0.88 + Math.sin(performance.now() * 0.014) * 0.16;
+    for (const tc of oboroTorches) {
+      if (tc.lit) {
+        tc.flame.visible = true;
+        tc.flame.scale.set(1, pulse, 1);
+      }
+      if (tc.cueT > 0) {
+        tc.cueT = Math.max(0, tc.cueT - dt);
+        tc.shadowPivot.visible = tc.cueT > 0;
+        tc.shadowMat.opacity = Math.min(0.75, tc.cueT * 0.65);
+      }
+    }
+  };
+  const igniteOboroTorchesNear = (cx: number, cy: number, cz: number, rad: number) => {
+    let newlyLit = 0;
+    for (const tc of oboroTorches) {
+      if (tc.lit) continue;
+      if (Math.hypot(tc.spot.x - cx, tc.spot.z - cz) <= rad + OBORO_TORCH_LIGHT_RAD * 0.45 && Math.abs(tc.ty - cy) < 3.4) {
+        tc.lit = true;
+        tc.flame.visible = true;
+        newlyLit++;
+        burst(V(tc.spot.x, tc.ty + 1.45, tc.spot.z), 680, 0.1, 0xff9238);
+        sound(640, 0.16);
+      }
+    }
+    if (newlyLit > 0) {
+      const totalLit = countLitOboroTorches();
+      const oboro = foes.find((ff) => ff.u.type === OBORO_ID && !ff.u.dead);
+      if (oboro) {
+        oboro.u.oboroTorchesLit = totalLit;
+        if (shouldOboroDisableVanish(oboro.u.phase, totalLit) && !oboro.u.oboroVanishDisabled) {
+          oboro.u.oboroVanishDisabled = true;
+          oboro.u.oboroJustReappearedT = OBORO_REAPPEAR_EXPOSE_WINDOW;
+          oboro.u.hurt = Math.max(oboro.u.hurt, 1.0);
+          addPo(oboro.u, 22 * oboro.u.y.pm);
+          burst(oboro.position.clone().setY(oboro.position.y + 1.2), 1400, 0.12, 0xffaa48);
+          say('🔥 أُشعل مشعلان في السرداب! الضوء يكشف أوبورو ويعطّل اختفاءه!', 2.2);
+          if (oboro.u.po >= 100) broke(oboro.u);
+        } else {
+          say(`🔥 اشتعل مشعل السرداب (${totalLit}/2 لإبطال اختفاء المرحلة 3)!`, 1.35);
+        }
+      } else {
+        say(`🔥 اشتعل مشعل السرداب (${totalLit}/4)!`, 1.15);
+      }
+    }
+  };
+
+  // Shogun Kage Phase 3 «حاجز القصر» Crimson Palace Barrier Perimeter
+  const kageBarrierGroup = new T.Group();
+  const kageBarrierBounds = getKageBarrierArena(KAGE_ARENA, true);
+  const kageBarrierMat = new T.MeshBasicMaterial({
+    color: 0xff2c38,
+    transparent: true,
+    opacity: 0.34,
+    side: T.DoubleSide,
+    depthWrite: false,
+  });
+  kageBarrierMat.userData.ownedMat = true;
+  const kBW = kageBarrierBounds[1] - kageBarrierBounds[0];
+  const kBD = kageBarrierBounds[3] - kageBarrierBounds[2];
+  const kBCx = (kageBarrierBounds[0] + kageBarrierBounds[1]) * 0.5;
+  const kBCz = (kageBarrierBounds[2] + kageBarrierBounds[3]) * 0.5;
+  const kBarrierY = 3.6 + 1.35;
+  const mkBarrierWall = (wLen: number, dLen: number, wx: number, wz: number) => {
+    const m = new T.Mesh(new T.BoxGeometry(wLen, 2.7, dLen), kageBarrierMat);
+    m.position.set(wx, kBarrierY, wz);
+    kageBarrierGroup.add(m);
+  };
+  mkBarrierWall(kBW, 0.14, kBCx, kageBarrierBounds[2]);
+  mkBarrierWall(kBW, 0.14, kBCx, kageBarrierBounds[3]);
+  mkBarrierWall(0.14, kBD, kageBarrierBounds[0], kBCz);
+  mkBarrierWall(0.14, kBD, kageBarrierBounds[1], kBCz);
+  kageBarrierGroup.visible = false;
+  S.add(kageBarrierGroup);
+  const setKageBarrierVisual = (active: boolean) => {
+    kageBarrierGroup.visible = active;
+  };
+  const clampPlayerToKageBarrier = () => {
+    if (arenaSession) return;
+    const kage = foes.find(
+      (ff) => ff.u.type === KAGE_ID && !ff.u.dead && ff.u.phase >= 3 && ff.u.kageBarrierActive && ff.u.st === 'chase'
+    );
+    if (!kage) return;
+    if (
+      Math.abs(P.position.y - 3.6) < 4.8 &&
+      P.position.x >= KAGE_ARENA[0] - 0.5 &&
+      P.position.x <= KAGE_ARENA[1] + 0.5 &&
+      P.position.z >= KAGE_ARENA[2] - 0.5 &&
+      P.position.z <= KAGE_ARENA[3] + 0.5
+    ) {
+      const b = getKageBarrierArena(KAGE_ARENA, true);
+      P.position.x = clamp(P.position.x, b[0] + 0.45, b[1] - 0.45);
+      P.position.z = clamp(P.position.z, b[2] + 0.45, b[3] - 0.45);
+    }
+  };
+
   const artWaves: ArtWave[] = [];
   const clearArtWaves = () => {
+    clearShinobuShadowClones();
     while (artWaves.length) {
       const wv = artWaves.pop()!;
       S.remove(wv.m);
@@ -553,6 +899,20 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     });
   };
   const updateArtWaves = (dt: number) => {
+    for (let si = shinobuShadowClones.length - 1; si >= 0; si--) {
+      const cl = shinobuShadowClones[si];
+      cl.t += dt;
+      const frac = Math.min(1, cl.t / cl.dur);
+      cl.m.children.forEach((ch) => {
+        const mat = (ch as T.Mesh).material as T.MeshBasicMaterial;
+        if (mat) mat.opacity = Math.max(0, (1 - frac) * 0.58);
+      });
+      if (cl.t >= cl.dur) {
+        S.remove(cl.m);
+        disposeOwned(cl.m);
+        shinobuShadowClones.splice(si, 1);
+      }
+    }
     for (let i = artWaves.length - 1; i >= 0; i--) {
       const wv = artWaves[i];
       const step = wv.spd * dt;
@@ -770,6 +1130,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   // Enemies
   const DANGER = glyph('危', '#ff2a1a');
+  const DANGER_SLAM = glyph('危', '#ffaa00');
+  const DANGER_SWEEP = glyph('危', '#ff7a1a');
+  const DANGER_THRUST = glyph('危', '#ff1a3a');
   const THUNDER = glyph('雷', '#5ce8ff');
   const ALERT = glyph('!', '#ff7a2a');
   const QUEST = glyph('?', '#ffd23a');
@@ -1201,6 +1564,31 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       g.u.kat = sw;
       g.u.yari = r;
     }
+    if (type === KUROGANE_ID) {
+      // Phase 3 flintlock pistol mesh — strictly hidden unless firing a pistolShot (never simultaneous with odachi)
+      const pGrp = new T.Group();
+      box(pGrp, 0.08, 0.11, 0.18, 0x3b2416, 0, -0.02, -0.04); // walnut grip
+      box(pGrp, 0.065, 0.075, 0.42, 0x262a32, 0, 0.04, 0.2); // dark-iron barrel
+      box(pGrp, 0.08, 0.05, 0.12, 0xc89a42, 0, 0.02, 0.06, 0x201505); // brass lockplate
+      box(pGrp, 0.076, 0.082, 0.05, 0xc89a42, 0, 0.04, 0.39, 0x201505); // brass muzzle band
+      pGrp.visible = false;
+      g.add(pGrp);
+      g.u.pistolMesh = pGrp;
+      // Signature «تشقق الدرع»: 3 glowing amber/red fracture bars mounted on Phase 1 shieldMesh
+      if (g.u.shieldMesh) {
+        const crackDefs: [number, number, number, number, number][] = [
+          [-0.14, 0.28, 0.46, 0.55, 0xffaa22],
+          [0.14, 0.08, 0.48, -0.62, 0xff7020],
+          [0.0, -0.14, 0.54, 0.22, 0xff2418],
+        ];
+        g.u.kuroganeCrackMeshes = crackDefs.map(([cx, cy, len, rotZ, col]) => {
+          const cm = box(g.u.shieldMesh!, len, 0.045, 0.03, col, cx, cy, 0.155, col);
+          cm.rotation.z = rotZ;
+          cm.visible = false;
+          return cm;
+        });
+      }
+    }
     reset(g);
     return g;
   };
@@ -1217,11 +1605,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (mainDef?.tactics.shieldOnlyPhase1) {
       u.shieldUp = p === 1 && (u.shieldBroken || 0) <= 0;
       if (u.shieldMesh) u.shieldMesh.visible = !!u.shieldUp;
+      if (u.kuroganeCrackMeshes) {
+        const cracks = u.kuroganeShieldCracks || 0;
+        u.kuroganeCrackMeshes.forEach((cm, idx) => {
+          cm.visible = p === 1 && !!u.shieldUp && idx < cracks;
+        });
+      }
       if (u.kat && u.yari) {
         u.kat.visible = p === 1;
         u.yari.visible = p >= 2;
         u.sw = p >= 2 ? u.yari : u.kat;
       }
+      if (u.pistolMesh) u.pistolMesh.visible = false;
     }
     if (u.type === TAKESHI_ID) {
       // Phase 1: Iaido katana ONLY (hide off-hand blade). Phase 2: Dual blades drawn.
@@ -1306,9 +1701,121 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     u.lastSpecialId = undefined;
     u.lastWasPerilous = false;
     u.takeshiExhaustedShown = false;
+    u.takeshiPerilCd = 0;
+    u.takeshiCombosSinceFeint = 0;
+    u.takeshiLastHadFeint = false;
+    u.takeshiFirecrackerPhase = undefined;
+    u.takeshiSmokePhase = undefined;
+    u.takeshiSmokeBlindT = 0;
+    u.takeshiConsecTools = 0;
+    u.takeshiConsecToolTimer = 0;
+    u.takeshiDoubleThrustMikiri = false;
+    u.takeshiPendingFakeSheath = 0;
     u.goroBlockOneHand = false;
     u.goroExhaustedShown = false;
     u.goroChargeYaw = undefined;
+    u.goroPerilCd = 0;
+    u.goroKanaboEmbedT = 0;
+    u.goroSmokePhase = undefined;
+    u.goroSmokeBlindT = 0;
+    u.goroConsecTools = 0;
+    u.goroConsecToolTimer = 0;
+    u.goroLastHadFeint = false;
+    u.goroPostComboSpecialCd = 0;
+    u.kuroganeIronFortress = 0;
+    u.kuroganeExhaustedTier = 0;
+    u.kuroganeLastCounterId = undefined;
+    u.kuroganeShieldCracks = 0;
+    u.kuroganePerilCd = 0;
+    u.kuroganeCloseHoldT = 0;
+    u.kuroganeSmokePhase = undefined;
+    u.kuroganeSmokeBlindT = 0;
+    u.kuroganeConsecTools = 0;
+    u.kuroganeConsecToolTimer = 0;
+    u.kuroganeLastHadFeint = false;
+    u.kuroganePostComboSpecialCd = 0;
+    u.kuroganeWavePistolCd = 0;
+    u.suigetsuPerilCd = 0;
+    u.suigetsuSmokePhase = undefined;
+    u.suigetsuSmokeBlindT = 0;
+    u.suigetsuConsecTools = 0;
+    u.suigetsuConsecToolTimer = 0;
+    u.suigetsuLastHadFeint = false;
+    u.suigetsuPostComboSpecialCd = 0;
+    u.suigetsuPostBlinkCd = 0;
+    u.suigetsuLightningReversed = false;
+    u.kaienPerilCd = 0;
+    u.kaienSmokePhase = undefined;
+    u.kaienSmokeBlindT = 0;
+    u.kaienConsecTools = 0;
+    u.kaienConsecToolTimer = 0;
+    u.kaienCombosSinceFeint = 0;
+    u.kaienPostComboSpecialCd = 0;
+    u.kaienTideTimer = 0;
+    u.kaienTideActiveT = 0;
+    u.kaienTideExhaustT = 0;
+    u.kaienLastCounterId = undefined;
+    u.shinobuPerilCd = 0;
+    u.shinobuSmokePhase = undefined;
+    u.shinobuSmokeBlindT = 0;
+    u.shinobuConsecTools = 0;
+    u.shinobuConsecToolTimer = 0;
+    u.shinobuLastSlowTool = false;
+    u.shinobuLastHadFeint = false;
+    u.shinobuPostComboSpecialCd = 0;
+    u.shinobuRhythmShiftsInCombo = 0;
+    u.shinobuComboPoisonAccum = 0;
+    u.shinobuJustVanishedT = 0;
+    u.shinobuLastBlinked = false;
+    u.shinobuLastCounterId = undefined;
+    u.homuraPerilCd = 0;
+    u.homuraSmokePhase = undefined;
+    u.homuraSmokeBlindT = 0;
+    u.homuraConsecTools = 0;
+    u.homuraConsecToolTimer = 0;
+    u.homuraLastHadFeint = false;
+    u.homuraPostComboSpecialCd = 0;
+    u.homuraBladeHeat = 0;
+    u.homuraCoolTimer = 0;
+    u.homuraLastCounterId = undefined;
+    u.hayatePerilCd = 0;
+    u.hayateSmokePhase = undefined;
+    u.hayateSmokeBlindT = 0;
+    u.hayateConsecTools = 0;
+    u.hayateConsecToolTimer = 0;
+    u.hayateLastHadFeint = false;
+    u.hayatePostComboSpecialCd = 0;
+    u.hayateLastCounterId = undefined;
+    u.hayateThunderExchangePending = false;
+    u.hayatePhase3BoltReversed = false;
+    u.oboroPerilCd = 0;
+    u.oboroSmokePhase = undefined;
+    u.oboroSmokeBlindT = 0;
+    u.oboroConsecTools = 0;
+    u.oboroConsecToolTimer = 0;
+    u.oboroLastHadFeint = false;
+    u.oboroPostComboSpecialCd = 0;
+    u.oboroLastCounterId = undefined;
+    u.oboroJustReappearedT = 0;
+    u.oboroTorchesLit = 0;
+    u.oboroVanishDisabled = false;
+    u.kagePerilCd = 0;
+    u.kageSmokePhase = undefined;
+    u.kageSmokeBlindT = 0;
+    u.kageFirecrackerPhase = undefined;
+    u.kageConsecTools = 0;
+    u.kageConsecToolTimer = 0;
+    u.kageLastHadFeint = false;
+    u.kagePostComboSpecialCd = 0;
+    u.kageLastCounterId = undefined;
+    u.kageEdgeComboCount = 0;
+    u.kageBarrierActive = false;
+    u.kageEclipseLightningPending = false;
+    u.kageMemoryUsedPhase = undefined;
+    if (u.type === OBORO_ID) resetOboroTorches();
+    if (u.type === KAGE_ID) setKageBarrierVisual(false);
+    if (u.kuroganeCrackMeshes) u.kuroganeCrackMeshes.forEach((cm) => (cm.visible = false));
+    if (u.pistolMesh) u.pistolMesh.visible = false;
     resetStatusState(u.statuses);
     g.position.set(u.home[0], u.homeY, u.home[1]);
     g.rotation.y = 0;
@@ -1591,6 +2098,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     } else {
       if (hasRelic('mb_east')) n *= 1.12;
       if (hasRelic('rare_oni_hollow')) n *= 1.12;
+      const fu = o as FoeMesh['u'];
+      if (fu.type === SUIGETSU_ID && fu.phase >= 3 && fu.suigetsuLightningReversed) {
+        n *= SUIGETSU_LIGHTNING_REVERSAL_PO_MUL;
+      } else if (fu.type === HAYATE_ID && fu.phase >= 3 && fu.hayatePhase3BoltReversed) {
+        n *= HAYATE_P3_BOLT_REV_PO_MUL;
+      }
     }
     o.po = Math.min(100, o.po + n);
     o.calm = 0;
@@ -1679,6 +2192,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   function inflictFoeStatus(f: FoeMesh, kind: StatusKind, amount: number, opts?: { azure?: boolean; forceShock?: boolean }) {
     const u = f.u;
     if (u.dead) return;
+    // Protocol §17.7: Prevent burning Goro during his Phase 2 transition cutscene
+    if (u.type === GORO_ID && kind === 'burn' && u.phaseTransition) return;
     const isAzure = !!opts?.azure;
     const resist = opts?.forceShock ? Math.max(1, getEnemyResist(u.type, kind, isAzure)) : getEnemyResist(u.type, kind, isAzure);
     if (resist <= 0) {
@@ -1743,6 +2258,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.statuses.burn.buildup = 0;
       say('أطفأ الماء الاحتراق عنك!', 1.2);
       burst(pPos.clone().setY(pPos.y + 1.1), 400, 0.04, 0x9ce8ff);
+    } else if (
+      !arenaSession &&
+      (me.statuses.burn.active > 0 || me.statuses.burn.buildup > 0) &&
+      Math.hypot(pPos.x - HOMURA_QUENCH_POS[0], pPos.z - HOMURA_QUENCH_POS[2]) < HOMURA_QUENCH_RAD &&
+      Math.abs(pPos.y - qBaseY) < 1.6
+    ) {
+      me.statuses.burn.active = 0;
+      me.statuses.burn.buildup = 0;
+      say('💧 أطفأ حوض تبريد الحداد الاحتراق عنك!', 1.2);
+      burst(pPos.clone().setY(pPos.y + 1.0), 540, 0.06, 0x72dcff);
+      sound(460, 0.12);
     }
     for (const k of STATUS_ORDER) {
       const s = me.statuses[k];
@@ -2980,6 +3506,66 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     setPhase(f);
     u.a = null;
     u.queue = [];
+    if (u.type === KUROGANE_ID) {
+      u.kuroganeIronFortress = 0;
+      u.kuroganePerilCd = 0;
+      u.kuroganeCloseHoldT = 0;
+      u.kuroganeConsecTools = 0;
+      u.kuroganeConsecToolTimer = 0;
+      u.kuroganeLastHadFeint = false;
+      u.kuroganePostComboSpecialCd = 0;
+      u.kuroganeWavePistolCd = 0;
+    } else if (u.type === SHINOBU_ID) {
+      clearShinobuShadowClones();
+      u.shinobuPerilCd = 0;
+      u.shinobuConsecTools = 0;
+      u.shinobuConsecToolTimer = 0;
+      u.shinobuLastSlowTool = false;
+      u.shinobuLastHadFeint = false;
+      u.shinobuPostComboSpecialCd = 0;
+      u.shinobuRhythmShiftsInCombo = 0;
+      u.shinobuComboPoisonAccum = 0;
+      u.shinobuJustVanishedT = 0;
+      u.shinobuLastBlinked = false;
+      u.shinobuLastCounterId = undefined;
+    } else if (u.type === HOMURA_ID) {
+      u.homuraPerilCd = 0;
+      u.homuraConsecTools = 0;
+      u.homuraConsecToolTimer = 0;
+      u.homuraLastHadFeint = false;
+      u.homuraPostComboSpecialCd = 0;
+      u.homuraBladeHeat = 0;
+      u.homuraCoolTimer = 0;
+      u.homuraLastCounterId = undefined;
+    } else if (u.type === HAYATE_ID) {
+      u.hayatePerilCd = 0;
+      u.hayateConsecTools = 0;
+      u.hayateConsecToolTimer = 0;
+      u.hayateLastHadFeint = false;
+      u.hayatePostComboSpecialCd = 0;
+      u.hayateLastCounterId = undefined;
+      u.hayateThunderExchangePending = false;
+    } else if (u.type === OBORO_ID) {
+      u.oboroPerilCd = 0;
+      u.oboroConsecTools = 0;
+      u.oboroConsecToolTimer = 0;
+      u.oboroLastHadFeint = false;
+      u.oboroPostComboSpecialCd = 0;
+      u.oboroLastCounterId = undefined;
+      u.oboroJustReappearedT = 0;
+      const litNow = countLitOboroTorches();
+      u.oboroTorchesLit = litNow;
+      if (shouldOboroDisableVanish(u.phase, litNow)) u.oboroVanishDisabled = true;
+    } else if (u.type === KAGE_ID) {
+      u.kagePerilCd = 0;
+      u.kageConsecTools = 0;
+      u.kageConsecToolTimer = 0;
+      u.kageLastHadFeint = false;
+      u.kagePostComboSpecialCd = 0;
+      u.kageLastCounterId = undefined;
+      u.kageEdgeComboCount = 0;
+      u.kageEclipseLightningPending = false;
+    }
     if (u.bossAI) onBossPhaseChange(u.bossAI, u.phase);
     u.hurt = Math.max(u.hurt, 0.82);
     u.cd = 0.85;
@@ -3510,6 +4096,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         ],
         ['الذكريات والعقد', () => relics()],
         [
+          `تزود بـ ${BAG.pacify.name} (${BAG.pacify.price} Sen · معك ${qty('pacify')})`,
+          () => {
+            if (sv.coin < BAG.pacify.price) return;
+            sv.coin -= BAG.pacify.price;
+            gain('pacify', 1);
+            persist();
+            sound(860, 0.18);
+            idol(`حصلت على +1 ${BAG.pacify.name}`);
+          },
+          sv.coin < BAG.pacify.price,
+        ],
+        [
           'استعمل دمعة التنين (معك ' + qty('tear') + ')',
           () => {
             gain('tear', -1);
@@ -3634,7 +4232,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     bossCtxScratch.distance = d;
     bossCtxScratch.reach = u.reach;
     bossCtxScratch.facingCos = Math.cos(to - f.rotation.y);
-    bossCtxScratch.hasLOS = !lineCrossesSmoke(fp, P.position);
+    bossCtxScratch.hasLOS =
+      !lineCrossesSmoke(fp, P.position) &&
+      !(u.type === TAKESHI_ID && (u.takeshiSmokeBlindT || 0) > 0) &&
+      !(u.type === GORO_ID && (u.goroSmokeBlindT || 0) > 0) &&
+      !(u.type === KUROGANE_ID && (u.kuroganeSmokeBlindT || 0) > 0) &&
+      !(u.type === SUIGETSU_ID && (u.suigetsuSmokeBlindT || 0) > 0) &&
+      !(u.type === KAIEN_ID && (u.kaienSmokeBlindT || 0) > 0) &&
+      !(u.type === SHINOBU_ID && (u.shinobuSmokeBlindT || 0) > 0) &&
+      !(u.type === HOMURA_ID && (u.homuraSmokeBlindT || 0) > 0) &&
+      !(u.type === HAYATE_ID && (u.hayateSmokeBlindT || 0) > 0) &&
+      !(u.type === OBORO_ID && (u.oboroSmokeBlindT || 0) > 0) &&
+      !(u.type === KAGE_ID && (u.kageSmokeBlindT || 0) > 0);
     bossCtxScratch.playerAirborne = h > 0.35;
     bossCtxScratch.playerAttacking = !!(me.a && !me.a.k.kill && me.a.t <= me.a.k.w + me.a.k.a);
     bossCtxScratch.playerGuarding = !!(me.block || me.umbrella);
@@ -3750,9 +4359,65 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.queue = [];
       u.st = 'chase';
-      dmg(aimFoe, 68 * power() * lmMul, 65 * lmMul, false, { allowBroken: true });
-      inflictFoeStatus(aimFoe, 'lightning', 140, { forceShock: true });
-      opening(aimFoe, u.broken > 0 ? '⚡ ارتداد البرق على هدف مكشوف — نفّذ الضربة القاضية!' : fromSakura ? '🌸⚡ عكس برق الساكورا! العدو مصعوق — اهجم!' : '⚡ ارتداد البرق! العدو مصعوق — اهجم!', 'lightning');
+      if (u.type === HAYATE_ID) {
+        const ex = stepHayateThunderExchange(!!u.hayateThunderExchangePending, u.phase);
+        u.hayateThunderExchangePending = ex.nextPending;
+        if (ex.outcome === 'enemy_counter_bolt') {
+          // 1st reversal: Hayate resists full shock and redirects a faster counter bolt onto the player
+          u.shock = 0;
+          u.hurt = 0.28;
+          dmg(aimFoe, 24 * power() * lmMul, 22 * lmMul, false, { allowBroken: true });
+          const tx = P.position.x;
+          const tz = P.position.z;
+          spawnBoltStrike(aimFoe, tx, groundY(tx, tz), tz, 2.85, 0.78);
+          spawnLightningBolt(aimFoe.position.clone().setY(aimFoe.position.y + 1.6), P.position.clone().setY(P.position.y + 1.4), 0x80f6ff);
+          opening(aimFoe, '⚡ هاياتي يردّ الصاعقة عليك بسرعة! اقفز ورُدّها ثانيةً!', 'lightning');
+        } else {
+          // 2nd reversal («تبادل الرعد»): shocks Hayate heavily and breaks posture for Deathblow
+          if (ex.phase3BoltReversedGain) u.hayatePhase3BoltReversed = true;
+          u.shock = 3.2 * (has('lightning_master') ? 1.3 : 1);
+          u.hurt = 1.5;
+          dmg(aimFoe, 72 * power() * lmMul, 75 * lmMul, false, { allowBroken: true });
+          inflictFoeStatus(aimFoe, 'lightning', 140, { forceShock: true });
+          if (u.po < 100 && !u.dead) {
+            u.po = 100;
+            broke(u);
+          }
+          opening(aimFoe, '⚡⚡ تبادل الرعد! انكسر اتزان هاياتي — نفّذ الضربة القاضية!', 'lightning');
+        }
+      } else if (u.type === KAGE_ID && u.phase >= 3) {
+        const kEx = stepKageEclipseLightning(!!u.kageEclipseLightningPending, u.phase);
+        u.kageEclipseLightningPending = kEx.nextPending;
+        if (kEx.outcome === 'enemy_counter_bolt') {
+          u.shock = 0;
+          u.hurt = 0.28;
+          dmg(aimFoe, 24 * power() * lmMul, 24 * lmMul, false, { allowBroken: true });
+          const tx = P.position.x;
+          const tz = P.position.z;
+          spawnBoltStrike(aimFoe, tx, groundY(tx, tz), tz, 2.85, 0.78);
+          spawnLightningBolt(aimFoe.position.clone().setY(aimFoe.position.y + 1.6), P.position.clone().setY(P.position.y + 1.4), 0xff5a68);
+          opening(aimFoe, '⚡ خسوف الذكريات! كاغي يعكس صاعقة هاياتي عليك — اقفز ورُدّها ثانيةً!', 'lightning');
+        } else {
+          u.shock = 3.0 * (has('lightning_master') ? 1.3 : 1);
+          u.hurt = 1.5;
+          dmg(aimFoe, 72 * power() * lmMul, 75 * lmMul, false, { allowBroken: true });
+          inflictFoeStatus(aimFoe, 'lightning', 140, { forceShock: true });
+          if (u.po < 100 && !u.dead) {
+            u.po = 100;
+            broke(u);
+          }
+          opening(aimFoe, '⚡⚡ كسرت صاعقة الخسوف! انكسر اتزان الشوغون كاغي!', 'lightning');
+        }
+      } else {
+        dmg(aimFoe, 68 * power() * lmMul, 65 * lmMul, false, { allowBroken: true });
+        inflictFoeStatus(aimFoe, 'lightning', 140, { forceShock: true });
+        if (u.type === SUIGETSU_ID) {
+          u.suigetsuLightningReversed = true;
+          opening(aimFoe, '⚡ ردّيت الصاعقة! ضعف اتزان سويغيتسو ×2 في المرحلة 3!', 'lightning');
+        } else {
+          opening(aimFoe, u.broken > 0 ? '⚡ ارتداد البرق على هدف مكشوف — نفّذ الضربة القاضية!' : fromSakura ? '🌸⚡ عكس برق الساكورا! العدو مصعوق — اهجم!' : '⚡ ارتداد البرق! العدو مصعوق — اهجم!', 'lightning');
+        }
+      }
       recordDrillEvent('lightning');
     } else {
       say(fromSakura ? '🌸⚡ أطلقت موجة برق الساكورا المرتد!' : '⚡ أطلقت موجة البرق المرتد!', 0.9);
@@ -4005,7 +4670,146 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       spawnSmokeZone(f.position.x, f.position.y, f.position.z, BLOODSMOKE_RAD, BLOODSMOKE_DUR);
       if (h <= 0.12 && !swim) setSneak(true);
       foes.forEach((o) => {
-        if (!o.u.dead && !o.u.y.boss && !(o.u.ally && o.u.ally > 0) && o.position.distanceTo(f.position) < BLOODSMOKE_RAD + 1.5) {
+        if (o.u.dead || (o.u.ally && o.u.ally > 0) || o.position.distanceTo(f.position) >= BLOODSMOKE_RAD + 1.5) return;
+        if (o.u.type === TAKESHI_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Takeshi's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.takeshiSmokePhase !== o.u.phase) {
+            o.u.takeshiSmokePhase = o.u.phase;
+            o.u.takeshiSmokeBlindT = TAKESHI_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية تاكيشي لثانية ونصف!', 1.2);
+          } else {
+            say('تاكيشي يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === GORO_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Goro's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.goroSmokePhase !== o.u.phase) {
+            o.u.goroSmokePhase = o.u.phase;
+            o.u.goroSmokeBlindT = GORO_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية غورو لثانية ونصف!', 1.2);
+          } else {
+            say('غورو يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === KUROGANE_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Kurogane's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.kuroganeSmokePhase !== o.u.phase) {
+            o.u.kuroganeSmokePhase = o.u.phase;
+            o.u.kuroganeSmokeBlindT = KUROGANE_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية كوروغانيه لثانية ونصف!', 1.2);
+          } else {
+            say('كوروغانيه يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === SUIGETSU_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Suigetsu's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.suigetsuSmokePhase !== o.u.phase) {
+            o.u.suigetsuSmokePhase = o.u.phase;
+            o.u.suigetsuSmokeBlindT = SUIGETSU_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية سويغيتسو لثانية ونصف!', 1.2);
+          } else {
+            say('سويغيتسو يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === KAIEN_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Kaien's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.kaienSmokePhase !== o.u.phase) {
+            o.u.kaienSmokePhase = o.u.phase;
+            o.u.kaienSmokeBlindT = KAIEN_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية كايين لثانية ونصف!', 1.2);
+          } else {
+            say('كايين يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === SHINOBU_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Shinobu's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.shinobuSmokePhase !== o.u.phase) {
+            o.u.shinobuSmokePhase = o.u.phase;
+            o.u.shinobuSmokeBlindT = SHINOBU_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.queue = [];
+            say('الدخان حجب رؤية شينوبو لثانية ونصف!', 1.2);
+          } else {
+            say('شينوبو ترى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === HOMURA_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Homura's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.homuraSmokePhase !== o.u.phase) {
+            o.u.homuraSmokePhase = o.u.phase;
+            o.u.homuraSmokeBlindT = HOMURA_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.aimKind = undefined;
+            if (o.u.aimLine) o.u.aimLine.visible = false;
+            o.u.queue = [];
+            say('الدخان حجب رؤية هومورا لثانية ونصف!', 1.2);
+          } else {
+            say('هومورا يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === HAYATE_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Hayate's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.hayateSmokePhase !== o.u.phase) {
+            o.u.hayateSmokePhase = o.u.phase;
+            o.u.hayateSmokeBlindT = HAYATE_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.aimKind = undefined;
+            if (o.u.aimLine) o.u.aimLine.visible = false;
+            o.u.queue = [];
+            say('الدخان حجب رؤية هاياتي لثانية ونصف!', 1.2);
+          } else {
+            say('هاياتي يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === OBORO_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Oboro's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.oboroSmokePhase !== o.u.phase) {
+            o.u.oboroSmokePhase = o.u.phase;
+            o.u.oboroSmokeBlindT = OBORO_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.aimKind = undefined;
+            if (o.u.aimLine) o.u.aimLine.visible = false;
+            o.u.queue = [];
+            say('الدخان حجب رؤية أوبورو لثانية ونصف!', 1.2);
+          } else {
+            say('أوبورو يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (o.u.type === KAGE_ID) {
+          // Protocol §19.7: Bloodsmoke breaks Kage's LOS for 1.5s, once per phase (never instant-kills)
+          if (o.u.kageSmokePhase !== o.u.phase) {
+            o.u.kageSmokePhase = o.u.phase;
+            o.u.kageSmokeBlindT = KAGE_SMOKE_BLIND_DUR;
+            o.u.a = null;
+            o.u.aimKind = undefined;
+            if (o.u.aimLine) o.u.aimLine.visible = false;
+            o.u.queue = [];
+            say('الدخان حجب رؤية الشوغون كاغي لثانية ونصف!', 1.2);
+          } else {
+            say('الشوغون كاغي يرى من خلال الدخان في هذه المرحلة!', 1.0);
+          }
+          return;
+        }
+        if (!o.u.y.boss) {
           o.u.st = 'sus';
           o.u.alert = 0.15;
           o.u.lost = 0;
@@ -5073,6 +5877,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       const phasePt = f.position.clone().setY(f.position.y + 1.2 * f.scale.y);
       if (u.type === 'boss') {
         const isFinalPhase = u.phase >= 3;
+        u.kagePerilCd = 0;
+        u.kageConsecTools = 0;
+        u.kageConsecToolTimer = 0;
+        u.kageLastHadFeint = false;
+        u.kagePostComboSpecialCd = 0;
+        u.kageLastCounterId = undefined;
+        u.kageEdgeComboCount = 0;
+        u.kageEclipseLightningPending = false;
+        if (!isFinalPhase) {
+          u.kageBarrierActive = false;
+          setKageBarrierVisual(false);
+        }
         spawnSlashWave(f.position, isFinalPhase ? 4.8 : 4.3, isFinalPhase ? 0xff4238 : 0xffaa38, isFinalPhase ? 1.4 : 1.25);
         spawnLightningBolt(phasePt.clone().add(V(0, 3.6, 0)), phasePt, 0x76f6ff);
         burst(phasePt, isFinalPhase ? 1600 : 1200, 0.14, isFinalPhase ? 0xff5438 : 0xffaa38);
@@ -5114,6 +5930,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.goroExhaustedShown = false;
           u.goroBlockOneHand = false;
           u.goroChargeYaw = undefined;
+          u.goroKanaboEmbedT = 0;
+          u.goroPerilCd = 0;
+          u.goroConsecTools = 0;
+          u.goroConsecToolTimer = 0;
+          u.goroLastHadFeint = false;
+          u.goroPostComboSpecialCd = 0;
           u.hurt = 0;
           u.cd = 0;
           spawnSlashWave(f.position, 4.2, 0xff6228, 1.15);
@@ -5122,6 +5944,71 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           sound(96, 0.48);
           say('غورو يتكئ على هراوته منهكاً ثم يزأر بوعيٍ غاضب...', 2.3);
         } else {
+          if (u.type === SUIGETSU_ID) {
+            // Preserve suigetsuLightningReversed across Phase 2 -> Phase 3 so reversing his lightning rewards P3!
+            u.suigetsuPerilCd = 0;
+            u.suigetsuConsecTools = 0;
+            u.suigetsuConsecToolTimer = 0;
+            u.suigetsuLastHadFeint = false;
+            u.suigetsuPostComboSpecialCd = 0;
+            u.suigetsuPostBlinkCd = 0;
+          }
+          if (u.type === KAIEN_ID) {
+            u.kaienPerilCd = 0;
+            u.kaienConsecTools = 0;
+            u.kaienConsecToolTimer = 0;
+            u.kaienCombosSinceFeint = 0;
+            u.kaienPostComboSpecialCd = 0;
+            u.kaienTideTimer = 0;
+            u.kaienTideActiveT = 0;
+            u.kaienTideExhaustT = 0;
+            u.kaienLastCounterId = undefined;
+          }
+          if (u.type === SHINOBU_ID) {
+            clearShinobuShadowClones();
+            u.shinobuPerilCd = 0;
+            u.shinobuConsecTools = 0;
+            u.shinobuConsecToolTimer = 0;
+            u.shinobuLastSlowTool = false;
+            u.shinobuLastHadFeint = false;
+            u.shinobuPostComboSpecialCd = 0;
+            u.shinobuRhythmShiftsInCombo = 0;
+            u.shinobuComboPoisonAccum = 0;
+            u.shinobuJustVanishedT = 0;
+            u.shinobuLastBlinked = false;
+            u.shinobuLastCounterId = undefined;
+          }
+          if (u.type === HOMURA_ID) {
+            u.homuraPerilCd = 0;
+            u.homuraConsecTools = 0;
+            u.homuraConsecToolTimer = 0;
+            u.homuraLastHadFeint = false;
+            u.homuraPostComboSpecialCd = 0;
+            u.homuraBladeHeat = 0;
+            u.homuraCoolTimer = 0;
+            u.homuraLastCounterId = undefined;
+          }
+          if (u.type === HAYATE_ID) {
+            u.hayatePerilCd = 0;
+            u.hayateConsecTools = 0;
+            u.hayateConsecToolTimer = 0;
+            u.hayateLastHadFeint = false;
+            u.hayatePostComboSpecialCd = 0;
+            u.hayateLastCounterId = undefined;
+            u.hayateThunderExchangePending = false;
+          }
+          if (u.type === OBORO_ID) {
+            u.oboroPerilCd = 0;
+            u.oboroConsecTools = 0;
+            u.oboroConsecToolTimer = 0;
+            u.oboroLastHadFeint = false;
+            u.oboroPostComboSpecialCd = 0;
+            u.oboroLastCounterId = undefined;
+            u.oboroJustReappearedT = 0;
+            const litNow = countLitOboroTorches();
+            u.oboroTorchesLit = litNow;
+            if (shouldOboroDisableVanish(u.phase, litNow)) u.oboroVanishDisabled = true;
+          }
           spawnSlashWave(f.position, isP3 ? 4.5 : 3.9, pCol, isP3 ? 1.3 : 1.15);
           burst(phasePt, isP3 ? 1600 : 1400, 0.13, pCol);
           if (isP3 && mainP) spawnLightningBolt(phasePt.clone().add(V(0, 3.6, 0)), phasePt, pCol);
@@ -5271,6 +6158,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
     // Narrative & World Event integration on Boss/Mini-Boss/Rare defeats
     if (u.type === 'boss') {
+      u.kageBarrierActive = false;
+      setKageBarrierVisual(false);
       sv.boss = true;
       sv.revive = sv.revive.filter((t) => t !== 'boss');
       if (!sv.storyItems.includes('kage_crown')) sv.storyItems = [...sv.storyItems, 'kage_crown'];
@@ -5464,7 +6353,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   const handleUmbrellaBlock = (
     attacker: FoeMesh | null,
-    kind: 'melee' | 'heavy' | 'peril1' | 'peril3' | 'peril4' | 'arrow' | 'orb' | 'flask' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'cannon' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave',
+    kind: 'melee' | 'heavy' | 'peril1' | 'peril3' | 'peril4' | 'arrow' | 'orb' | 'flask' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'cannon' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave' | 'pistol',
     pt: T.Vector3,
     dmgVal: number
   ): 'reflect' | 'absorb' | 'none' => {
@@ -5534,14 +6423,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return;
     }
     const front = Math.cos(Math.atan2(f.position.x - P.position.x, f.position.z - P.position.z) - P.rotation.y) > 0.3;
-    if (me.umbrella && k.peril !== 2 && (front || me.umbrella.formId !== 'umbrella_base')) {
+    if (me.umbrella && !k.oboroGrab && k.peril !== 2 && (front || me.umbrella.formId !== 'umbrella_base')) {
       const uKind = k.peril === 4 ? 'peril4' : k.peril === 1 ? 'peril1' : k.peril === 3 ? 'peril3' : k.heavy ? 'heavy' : 'melee';
       if (handleUmbrellaBlock(f, uKind, pt, k.dm) !== 'none') {
         a.done = true;
         return;
       }
     }
-    if (me.mistStance && k.peril !== 4) {
+    if (me.mistStance && !k.oboroGrab && k.peril !== 4) {
       const lv = me.mistStance.lv;
       a.done = true;
       me.mistStance = null;
@@ -5572,7 +6461,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       catchLightning(f, a, me.a?.artId === 'sakura_dance');
       return;
     }
-    if (roll > 0.08 && roll < 0.7 && k.peril !== 4) return;
+    if (roll > 0.08 && roll < 0.7 && k.peril !== 4 && !((u.type === TAKESHI_ID || u.type === GORO_ID || u.type === KUROGANE_ID || u.type === SUIGETSU_ID || u.type === KAIEN_ID || u.type === SHINOBU_ID || u.type === HOMURA_ID || u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID) && k.peril === 2)) return;
     if (k.peril === 2 && h > 0.25) {
       a.done = true;
       if (me.lastSweepAtk !== k) {
@@ -5595,19 +6484,84 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         const ch = registerDeflectChain(pt, airDeflect ? 1960 : 1880);
         const chainPoMul = 1 + Math.min(0.65, (ch - 1) * (has('chain_deflect') ? 0.22 : 0.16));
         const airPoMul = airDeflect && has('air_master') ? 1.1 : 1;
-        addPo(u, (k.heavy ? 30 : 22) * u.y.pm * (has('par2') ? 1.35 : 1) * (hasRelic('mboss_kasumi') ? 1.15 : 1) * chainPoMul * airPoMul);
+        const sheathPoMul = u.type === TAKESHI_ID || (u.type === KAGE_ID && k.sheathDraw) ? computeTakeshiSheathDeflectPoMul(k) : 1;
+        addPo(
+          u,
+          (k.heavy ? 30 : 22) *
+            u.y.pm *
+            (has('par2') ? 1.35 : 1) *
+            (hasRelic('mboss_kasumi') ? 1.15 : 1) *
+            chainPoMul *
+            airPoMul *
+            sheathPoMul
+        );
+        if (u.type === TAKESHI_ID) {
+          u.takeshiConsecTools = 0;
+          u.takeshiConsecToolTimer = 0;
+          if (sheathPoMul > 1) {
+            burst(pt, 2500, 0.12, 0xffe488);
+            sound(2160, 0.16);
+          }
+        } else if (u.type === GORO_ID) {
+          u.goroConsecTools = 0;
+          u.goroConsecToolTimer = 0;
+        } else if (u.type === KUROGANE_ID) {
+          u.kuroganeConsecTools = 0;
+          u.kuroganeConsecToolTimer = 0;
+        } else if (u.type === SUIGETSU_ID) {
+          u.suigetsuConsecTools = 0;
+          u.suigetsuConsecToolTimer = 0;
+        } else if (u.type === KAIEN_ID) {
+          u.kaienConsecTools = 0;
+          u.kaienConsecToolTimer = 0;
+        } else if (u.type === SHINOBU_ID) {
+          u.shinobuConsecTools = 0;
+          u.shinobuConsecToolTimer = 0;
+          u.shinobuLastSlowTool = false;
+        } else if (u.type === HOMURA_ID) {
+          u.homuraConsecTools = 0;
+          u.homuraConsecToolTimer = 0;
+          // Deflecting Homura's strike heats his blade faster toward the 2s cooling window
+          const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, 14);
+          u.homuraBladeHeat = hStep.heat;
+          if (hStep.overheated) {
+            u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
+            u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
+            u.a = null;
+            u.queue = [];
+            if (u.bossAI) u.bossAI.activeComboId = null;
+            burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
+            sound(118, 0.34);
+            say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
+          }
+        } else if (u.type === HAYATE_ID) {
+          u.hayateConsecTools = 0;
+          u.hayateConsecToolTimer = 0;
+        } else if (u.type === OBORO_ID) {
+          u.oboroConsecTools = 0;
+          u.oboroConsecToolTimer = 0;
+        } else if (u.type === KAGE_ID) {
+          u.kageConsecTools = 0;
+          u.kageConsecToolTimer = 0;
+          if (sheathPoMul > 1) {
+            burst(pt, 2500, 0.12, 0xffe488);
+            sound(2160, 0.16);
+          }
+        }
         addPo(me, 3);
         me.po = Math.min(me.po, 99);
         if (airDeflect) vy = Math.max(vy, 2.2);
         opening(
           f,
-          airDeflect
-            ? ch >= 2
-              ? `صدّ جوي مثالي ×${ch}! اضغط هجوم للرد`
-              : 'صدّ جوي مثالي! اضغط هجوم للرد'
-            : ch >= 2
-              ? `صدّ مثالي متتابع ×${ch}! اضغط هجوم للرد`
-              : 'صدّ مثالي! اضغط هجوم للرد',
+          sheathPoMul > 1
+            ? '✦ إيقاع الغمد! صدّ مثالي ×2 اتزان!'
+            : airDeflect
+              ? ch >= 2
+                ? `صدّ جوي مثالي ×${ch}! اضغط هجوم للرد`
+                : 'صدّ جوي مثالي! اضغط هجوم للرد'
+              : ch >= 2
+                ? `صدّ مثالي متتابع ×${ch}! اضغط هجوم للرد`
+                : 'صدّ مثالي! اضغط هجوم للرد',
           'parry'
         );
         recordDrillEvent('parry');
@@ -5618,6 +6572,20 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         return;
       }
       addPo(me, (k.heavy ? 40 : 20) * (has('def1') ? 0.75 : 1) * (hasRelic('cap') ? 0.88 : 1) * (hasRelic('mboss_tetsumori') ? 0.82 : 1) * (me.statuses.lightning.active > 0 ? 1.25 : 1));
+      if (u.type === HOMURA_ID) {
+        const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, 8);
+        u.homuraBladeHeat = hStep.heat;
+        if (hStep.overheated) {
+          u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
+          u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
+          u.a = null;
+          u.queue = [];
+          if (u.bossAI) u.bossAI.activeComboId = null;
+          burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
+          sound(118, 0.34);
+          say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
+        }
+      }
       if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'blocked');
       if (atkStatus && (atkStatus.kind === 'terror' || atkStatus.kind === 'lightning')) {
         inflictPlayerStatus(atkStatus.kind, atkStatus.amount * 0.45);
@@ -5653,7 +6621,38 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.stun = 0.35;
       burst(pt, 110, 0.07);
       if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'hit');
-      if (atkStatus) inflictPlayerStatus(atkStatus.kind, atkStatus.amount);
+      if (atkStatus) {
+        if (u.type === SHINOBU_ID && atkStatus.kind === 'poison') {
+          const cappedPoison = clampShinobuComboPoison(u.shinobuComboPoisonAccum || 0, atkStatus.amount);
+          u.shinobuComboPoisonAccum = cappedPoison.nextAccum;
+          if (cappedPoison.applied > 0) inflictPlayerStatus('poison', cappedPoison.applied);
+        } else {
+          inflictPlayerStatus(atkStatus.kind, atkStatus.amount);
+        }
+      }
+      if (k.oboroGrab) {
+        me.stun = Math.max(me.stun, 0.52);
+        shake = Math.max(shake, 0.32);
+        burst(pt, 950, 0.14, 0xc864ff);
+        sound(112, 0.28);
+        say('💀 قبضة الحارس أوبورو أمسكت بك! راوغها لا تصدّها!', 1.15);
+      }
+      if (k.anchorPull) {
+        // Pull hit player closer to Kaien safely inside arena (stopped at 2.0m)
+        const dxP = f.position.x - P.position.x;
+        const dzP = f.position.z - P.position.z;
+        const dP = Math.hypot(dxP, dzP);
+        if (dP > 2.2) {
+          const pullDist = Math.min(3.4, dP - 2.0);
+          const nx = P.position.x + (dxP / dP) * pullDist;
+          const nz = P.position.z + (dzP / dP) * pullDist;
+          if (!blocked(nx, nz, 0.35, P.position.y)) {
+            P.position.x = nx;
+            P.position.z = nz;
+            say('⚓ سحبتك سلسلة المرساة نحو كايين!', 0.95);
+          }
+        }
+      }
     }
     if (me.po >= 100) {
       me.po = 55;
@@ -5690,10 +6689,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const sweepPunish =
       a.artId === 'senpou_kick' &&
       !!(u.a && u.a.k.peril === 2 && u.a.t >= u.a.k.w * 0.4 && u.a.t <= u.a.k.w + u.a.k.a + 0.15);
-    const bonus = sweepPunish ? 1.35 : whiff ? 1.5 : k.counterKind === 'mikiri' ? 1.35 : k.counterKind === 'sweep' ? 1.25 : 1;
+    const kanaboPunish = u.type === GORO_ID && (u.goroKanaboEmbedT || 0) > 0;
+    const bonus = sweepPunish ? 1.35 : whiff || kanaboPunish ? 1.5 : k.counterKind === 'mikiri' ? 1.35 : k.counterKind === 'sweep' ? 1.25 : 1;
     const open =
       k.counter ||
       sweepPunish ||
+      kanaboPunish ||
       u.broken > 0 ||
       u.hurt > 0 ||
       u.shock > 0 ||
@@ -5726,6 +6727,328 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     // Special Archetype Armor / Shield Checks
     const angToPlayer = Math.atan2(P.position.x - f.position.x, P.position.z - f.position.z);
     const isFrontHit = Math.cos(angToPlayer - f.rotation.y) > 0.25;
+    if (
+      u.type === KUROGANE_ID &&
+      (u.kuroganeIronFortress || 0) > 0 &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Iron Fortress (Phase 1): blocks light strikes firmly; heavy strikes / Axe shatter stance & expose flank!
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.06;
+        addPo(u, Math.max(2, k.po * y.pm * 0.12));
+        addPo(me, 16);
+        u.flinch = 0.04;
+        burst(pt, 1900, 0.05, 0xd8e2ee);
+        sound(420, 0.08);
+        say('🛡 الحصن الحديدي صدّ الضربة الخفيفة — اضرب بهجوم ثقيل أو التفّ خلفه!', 1.0);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.kuroganeIronFortress = 0;
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.85);
+      addPo(u, 28 * y.pm);
+      burst(pt, 1400, 0.12, 0xff9a38);
+      sound(260, 0.22);
+      say('⚔ حطّمت وقفة الحصن الحديدي!', 1.15);
+    }
+    if (
+      u.type === TAKESHI_ID &&
+      u.a &&
+      u.a.k.isTakeshiSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Takeshi Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xff9ab6);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === GORO_ID &&
+      u.a &&
+      u.a.k.isGoroSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Goro Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xffaa44);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.goroChargeYaw = undefined;
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === KUROGANE_ID &&
+      u.a &&
+      u.a.k.isKuroganeSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Kurogane Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xff8030);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === SUIGETSU_ID &&
+      u.a &&
+      u.a.k.isSuigetsuSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Suigetsu Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xb858ff);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === KAIEN_ID &&
+      u.a &&
+      u.a.k.isKaienSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Kaien Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0x42e0c4);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === SHINOBU_ID &&
+      u.a &&
+      u.a.k.isShinobuSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Shinobu Special windup, frontal light hits do NOT interrupt her.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks her windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0x52e86a);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفها أو اضرب بثقيل لمقاطعتها!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === HOMURA_ID &&
+      u.a &&
+      u.a.k.isHomuraSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Homura Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xff6218);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === HAYATE_ID &&
+      u.a &&
+      u.a.k.isHayateSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Hayate Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0x7ae8ff);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === OBORO_ID &&
+      u.a &&
+      u.a.k.isOboroSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During an Oboro Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xc864ff);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
+    if (
+      u.type === KAGE_ID &&
+      u.a &&
+      u.a.k.isKageSpecial &&
+      u.a.t < u.a.k.w &&
+      isFrontHit &&
+      !k.counter &&
+      !sweepPunish &&
+      u.shock <= 0 &&
+      u.broken <= 0
+    ) {
+      // Protocol §6.9: During a Kage Special windup, frontal light hits do NOT interrupt him.
+      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
+      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+      if (!isHeavyBreaker) {
+        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
+        addPo(u, k.po * y.pm * power() * 0.4);
+        burst(pt, 1450, 0.05, 0xff4238);
+        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+        if (u.hp <= 0 || u.po >= 100) broke(u);
+        return;
+      }
+      u.a = null;
+      u.queue = [];
+      u.hurt = Math.max(u.hurt, 0.65);
+      addPo(u, 22 * y.pm);
+      burst(pt, 1750, 0.1, 0xffd258);
+      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
+    }
     if (
       hasShieldFor(u) &&
       u.shieldUp &&
@@ -5772,11 +7095,22 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         attackDmg: k.dm,
         playerArtId: a.artId,
         inActiveSwing,
-        inRecovery,
+        inRecovery: inRecovery || kanaboPunish || (u.type === HOMURA_ID && (u.homuraCoolTimer || 0) > 0),
         isBroken: u.broken > 0,
         isShocked: u.shock > 0,
-        isHurt: u.hurt > 0,
-        hasLOS: !lineCrossesSmoke(f.position, P.position),
+        isHurt: u.hurt > 0 || kanaboPunish || (u.type === HOMURA_ID && (u.homuraCoolTimer || 0) > 0),
+        hasLOS:
+          !lineCrossesSmoke(f.position, P.position) &&
+          !(u.type === TAKESHI_ID && (u.takeshiSmokeBlindT || 0) > 0) &&
+          !(u.type === GORO_ID && (u.goroSmokeBlindT || 0) > 0) &&
+          !(u.type === KUROGANE_ID && (u.kuroganeSmokeBlindT || 0) > 0) &&
+          !(u.type === SUIGETSU_ID && (u.suigetsuSmokeBlindT || 0) > 0) &&
+          !(u.type === KAIEN_ID && (u.kaienSmokeBlindT || 0) > 0) &&
+          !(u.type === SHINOBU_ID && (u.shinobuSmokeBlindT || 0) > 0) &&
+          !(u.type === HOMURA_ID && (u.homuraSmokeBlindT || 0) > 0) &&
+          !(u.type === HAYATE_ID && (u.hayateSmokeBlindT || 0) > 0) &&
+          !(u.type === OBORO_ID && (u.oboroSmokeBlindT || 0) > 0) &&
+          !(u.type === KAGE_ID && (u.kageSmokeBlindT || 0) > 0),
         enemyPoRatio: u.po / 100,
         distance: f.position.distanceTo(P.position),
       });
@@ -5797,6 +7131,24 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         sound(1680, 0.14);
         say('✦ صدّ مثالي من الخصم!', 0.72);
         if (bDef.counterComboId && u.po < 100) {
+          if (u.type === KUROGANE_ID) u.kuroganeLastCounterId = bDef.counterComboId;
+          if (u.type === SHINOBU_ID) {
+            u.shinobuLastCounterId = bDef.counterComboId;
+            u.shinobuComboPoisonAccum = 0;
+            u.shinobuRhythmShiftsInCombo = 0;
+          }
+          if (u.type === HOMURA_ID) {
+            u.homuraLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === HAYATE_ID) {
+            u.hayateLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === OBORO_ID) {
+            u.oboroLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === KAGE_ID) {
+            u.kageLastCounterId = bDef.counterComboId;
+          }
           const bCtx = buildBossCtx(f, f.position.distanceTo(P.position), angToPlayer);
           const ctrChoice = chooseBossCombo(bossProfile, u.bossAI, bCtx, Math.random, bDef.counterComboId);
           u.a = startAtk(ctrChoice.firstMove);
@@ -5837,6 +7189,24 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         sound(540, 0.08);
         say('صدّ الخصم', 0.55);
         if (bDef.counterComboId && !u.a && u.po < 100) {
+          if (u.type === KUROGANE_ID) u.kuroganeLastCounterId = bDef.counterComboId;
+          if (u.type === SHINOBU_ID) {
+            u.shinobuLastCounterId = bDef.counterComboId;
+            u.shinobuComboPoisonAccum = 0;
+            u.shinobuRhythmShiftsInCombo = 0;
+          }
+          if (u.type === HOMURA_ID) {
+            u.homuraLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === HAYATE_ID) {
+            u.hayateLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === OBORO_ID) {
+            u.oboroLastCounterId = bDef.counterComboId;
+          }
+          if (u.type === KAGE_ID) {
+            u.kageLastCounterId = bDef.counterComboId;
+          }
           const bCtx = buildBossCtx(f, f.position.distanceTo(P.position), angToPlayer);
           const ctrChoice = chooseBossCombo(bossProfile, u.bossAI, bCtx, Math.random, bDef.counterComboId);
           u.a = startAtk(ctrChoice.firstMove);
@@ -5861,6 +7231,38 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       // Valid hit landed — observe past attack pattern on boss AI (never input reading)
       observeBossPlayerAction(u.bossAI, !isFrontHit ? 'backstab' : a.artId ? 'combat_art' : k.heavy ? 'heavy' : 'attack');
+      if (u.type === TAKESHI_ID) {
+        u.takeshiConsecTools = 0;
+        u.takeshiConsecToolTimer = 0;
+      } else if (u.type === GORO_ID) {
+        u.goroConsecTools = 0;
+        u.goroConsecToolTimer = 0;
+      } else if (u.type === KUROGANE_ID) {
+        u.kuroganeConsecTools = 0;
+        u.kuroganeConsecToolTimer = 0;
+      } else if (u.type === SUIGETSU_ID) {
+        u.suigetsuConsecTools = 0;
+        u.suigetsuConsecToolTimer = 0;
+      } else if (u.type === KAIEN_ID) {
+        u.kaienConsecTools = 0;
+        u.kaienConsecToolTimer = 0;
+      } else if (u.type === SHINOBU_ID) {
+        u.shinobuConsecTools = 0;
+        u.shinobuConsecToolTimer = 0;
+        u.shinobuLastSlowTool = false;
+      } else if (u.type === HOMURA_ID) {
+        u.homuraConsecTools = 0;
+        u.homuraConsecToolTimer = 0;
+      } else if (u.type === HAYATE_ID) {
+        u.hayateConsecTools = 0;
+        u.hayateConsecToolTimer = 0;
+      } else if (u.type === OBORO_ID) {
+        u.oboroConsecTools = 0;
+        u.oboroConsecToolTimer = 0;
+      } else if (u.type === KAGE_ID) {
+        u.kageConsecTools = 0;
+        u.kageConsecToolTimer = 0;
+      }
     }
     const exposedFromBehind = !isBossTier && Math.cos(angToPlayer - f.rotation.y) < -0.25;
     if (!isBossTier && !open && !(u.type === 'spear' && close) && !exposedFromBehind) {
@@ -5974,7 +7376,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const nx = f.position.x + Math.sin(ang) * distStep;
     const nz = f.position.z + Math.cos(ang) * distStep;
     const ar = f.u.y.arena;
-    if (ar && !arenaSession && (nx < ar[0] || nx > ar[1] || nz < ar[2] || nz > ar[3] - 1)) return;
+    const effectiveAr = ar && f.u.type === KAGE_ID && f.u.kageBarrierActive ? getKageBarrierArena(ar, true) : ar;
+    if (
+      effectiveAr &&
+      !arenaSession &&
+      (f.u.type === HAYATE_ID
+        ? nx < effectiveAr[0] + HAYATE_ARENA_MARGIN || nx > effectiveAr[1] - HAYATE_ARENA_MARGIN || nz < effectiveAr[2] + HAYATE_ARENA_MARGIN || nz > effectiveAr[3] - HAYATE_ARENA_MARGIN
+        : nx < effectiveAr[0] || nx > effectiveAr[1] || nz < effectiveAr[2] || nz > effectiveAr[3] - 1)
+    )
+      return;
     if (arenaSession && f === arenaSession.foe && Math.hypot(nx - ARENA_X, nz - ARENA_Z) > ARENA_R - 0.8) return;
     if (f.u.y.aquatic) {
       if (waterAt(nx, f.position.z) && groundY(nx, f.position.z) < -1.3 && !blocked(nx, f.position.z, 0.35, f.position.y)) {
@@ -6032,7 +7442,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     // Preserve designed Main Boss arena encounters intact
     if (u.y.boss) {
       const ar = u.y.arena!;
-      if (!me.dead && p.x > ar[0] && p.x < ar[1] && p.z > ar[2] && p.z < ar[3] && p.y < 2.5) {
+      const inArenaY =
+        u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID ? Math.abs(p.y - u.homeY) < 4.8 : p.y < 2.5;
+      if (!me.dead && p.x > ar[0] && p.x < ar[1] && p.z > ar[2] && p.z < ar[3] && inArenaY) {
         u.st = 'chase';
         if (u.type === 'boss') unlockLore(sv, 'boss_kage');
       } else if (d > 30) {
@@ -6247,6 +7659,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     clearSpecialHazards,
     spawnFoeShot,
     spawnVenomZone,
+    spawnEmberZone,
     spawnSmokeZone,
     spawnBoltStrike,
     spawnFoeWave,
@@ -6274,6 +7687,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     sound,
     say,
     dmg,
+    addFoePo: (foe, amt) => {
+      if (foe.u.dead) return;
+      addPo(foe.u, amt * foe.u.y.pm);
+      if (foe.u.po >= 100) broke(foe.u);
+    },
     addPlayerPo: (n) => addPo(me, n),
     inflictPlayerStatus,
     inflictFoeStatus,
@@ -6461,6 +7879,26 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
     }
     if (u.type === TAKESHI_ID) {
+      if ((u.takeshiPerilCd || 0) > 0) u.takeshiPerilCd = Math.max(0, (u.takeshiPerilCd || 0) - dt);
+      if ((u.takeshiSmokeBlindT || 0) > 0) u.takeshiSmokeBlindT = Math.max(0, (u.takeshiSmokeBlindT || 0) - dt);
+      if ((u.takeshiConsecToolTimer || 0) > 0) {
+        u.takeshiConsecToolTimer = Math.max(0, (u.takeshiConsecToolTimer || 0) - dt);
+        if (u.takeshiConsecToolTimer <= 0) u.takeshiConsecTools = 0;
+      }
+      if ((u.takeshiPendingFakeSheath || 0) > 0 && !u.broken && !u.dead && u.hurt <= 0 && !u.phaseTransition) {
+        u.takeshiPendingFakeSheath = Math.max(0, (u.takeshiPendingFakeSheath || 0) - dt);
+        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
+        u.sign.visible = false;
+        f.rotation.y = turn(f.rotation.y, to, dt * 5);
+        if (u.arms.length > 0 && u.sw.visible) {
+          hold(f, u.sw, u.cur, u.sw2 && u.sw2.visible ? [u.arms[0]] : u.arms, u.b);
+          if (u.sw2 && u.sw2.visible && u.arms.length > 1) hold(f, u.sw2, u.cur2 || mir(GUARD), [u.arms[1]], u.b);
+        }
+        if (u.takeshiPendingFakeSheath <= 0) {
+          u.cd = 0.28;
+        }
+        return;
+      }
       if (u.po >= 72 && !u.takeshiExhaustedShown && !u.broken && !u.dead) {
         u.takeshiExhaustedShown = true;
         burst(fp.clone().setY(fp.y + 1.15 * y.sc), 420, 0.05, 0xff9ab6);
@@ -6509,6 +7947,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.phaseTransition = undefined;
           u.b.rotation.x = 0;
           fp.y = u.homeY;
+          if (u.takeshiDoubleThrustMikiri) {
+            u.po = Math.max(u.po, TAKESHI_PHASE2_MIKIRI_PO_BONUS);
+            u.takeshiDoubleThrustMikiri = false;
+            burst(fp.clone().setY(fp.y + 1.2 * y.sc), 1500, 0.09, 0xffe488);
+            say(`✦ مكافأة ميكيري! تبدأ المرحلة الثانية بميزة +${TAKESHI_PHASE2_MIKIRI_PO_BONUS} اتزان!`, 1.8);
+          }
           const openCtx = buildBossCtx(f, d, to);
           const opening = chooseTakeshiPhase2Opening(openCtx);
           if (opening.isSpecial && opening.specialId) {
@@ -6529,6 +7973,30 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
     }
     if (u.type === GORO_ID) {
+      if ((u.goroPerilCd || 0) > 0) u.goroPerilCd = Math.max(0, (u.goroPerilCd || 0) - dt);
+      if ((u.goroSmokeBlindT || 0) > 0) u.goroSmokeBlindT = Math.max(0, (u.goroSmokeBlindT || 0) - dt);
+      if ((u.goroPostComboSpecialCd || 0) > 0) u.goroPostComboSpecialCd = Math.max(0, (u.goroPostComboSpecialCd || 0) - dt);
+      if ((u.goroConsecToolTimer || 0) > 0) {
+        u.goroConsecToolTimer = Math.max(0, (u.goroConsecToolTimer || 0) - dt);
+        if (u.goroConsecToolTimer <= 0) u.goroConsecTools = 0;
+      }
+      if ((u.goroKanaboEmbedT || 0) > 0 && !u.broken && !u.dead && u.hurt <= 0 && u.shock <= 0 && !u.phaseTransition) {
+        u.goroKanaboEmbedT = Math.max(0, (u.goroKanaboEmbedT || 0) - dt);
+        u.b.rotation.x = 0.34;
+        fp.y = u.homeY - 0.14;
+        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
+        u.sign.visible = false;
+        f.rotation.y = turn(f.rotation.y, to, dt * 1.1);
+        if (u.arms.length > 0 && u.sw.visible) {
+          hold(f, u.sw, u.cur, u.arms, u.b);
+        }
+        if (u.goroKanaboEmbedT <= 0) {
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          u.cd = 0.25;
+        }
+        return;
+      }
       if (u.po >= 72 && !u.goroExhaustedShown && !u.broken && !u.dead) {
         u.goroExhaustedShown = true;
         burst(fp.clone().setY(fp.y + 1.2 * y.sc), 460, 0.06, 0xff8a30);
@@ -6600,10 +8068,205 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         return;
       }
     }
+    if (u.type === KUROGANE_ID) {
+      if ((u.kuroganeIronFortress || 0) > 0) {
+        u.kuroganeIronFortress = Math.max(0, (u.kuroganeIronFortress || 0) - dt);
+      }
+      if ((u.kuroganePerilCd || 0) > 0) u.kuroganePerilCd = Math.max(0, (u.kuroganePerilCd || 0) - dt);
+      if ((u.kuroganeSmokeBlindT || 0) > 0) u.kuroganeSmokeBlindT = Math.max(0, (u.kuroganeSmokeBlindT || 0) - dt);
+      if ((u.kuroganePostComboSpecialCd || 0) > 0) {
+        u.kuroganePostComboSpecialCd = Math.max(0, (u.kuroganePostComboSpecialCd || 0) - dt);
+      }
+      if ((u.kuroganeWavePistolCd || 0) > 0) {
+        u.kuroganeWavePistolCd = Math.max(0, (u.kuroganeWavePistolCd || 0) - dt);
+      }
+      if ((u.kuroganeConsecToolTimer || 0) > 0) {
+        u.kuroganeConsecToolTimer = Math.max(0, (u.kuroganeConsecToolTimer || 0) - dt);
+        if (u.kuroganeConsecToolTimer <= 0) u.kuroganeConsecTools = 0;
+      }
+      // Protocol §6.3: Track time player hugs close behind Phase 1 shield for «دفعة الدرع»
+      if (u.phase === 1 && u.shieldUp && (u.shieldBroken || 0) <= 0 && u.st === 'chase' && d <= 2.2 && !u.dead) {
+        u.kuroganeCloseHoldT = (u.kuroganeCloseHoldT || 0) + dt;
+      } else {
+        u.kuroganeCloseHoldT = Math.max(0, (u.kuroganeCloseHoldT || 0) - dt * 1.4);
+      }
+      if (u.kuroganeCrackMeshes) {
+        const cracks = u.kuroganeShieldCracks || 0;
+        u.kuroganeCrackMeshes.forEach((cm, idx) => {
+          cm.visible = u.phase === 1 && !!u.shieldUp && idx < cracks;
+        });
+      }
+      // 4-Tier Posture State visual exhaustion cues (low / medium / high / near_break)
+      const kBand = getKuroganePostureBand(u.po / 100);
+      const kTier = kBand === 'near_break' ? 3 : kBand === 'high' ? 2 : kBand === 'medium' ? 1 : 0;
+      if (kTier > (u.kuroganeExhaustedTier || 0) && !u.broken && !u.dead) {
+        u.kuroganeExhaustedTier = kTier;
+        if (kTier === 3) {
+          burst(fp.clone().setY(fp.y + 1.25 * y.sc), 620, 0.09, 0xff3b22);
+          say('كوروغانيه على وشك الانهيار — فرصتك للضربة القاضية!', 1.25);
+        } else if (kTier === 2) {
+          burst(fp.clone().setY(fp.y + 1.2 * y.sc), 440, 0.06, 0xff8a30);
+          say('كوروغانيه يُظهر إجهاداً واضحاً وتتباطأ ضرباته!', 1.1);
+        }
+      } else if (kTier === 0) {
+        u.kuroganeExhaustedTier = 0;
+      }
+      // Enforce strict weapon separation: pistolMesh is ONLY visible during an active pistolShot in Phase 3
+      const firingPistolNow = !!(u.phase >= 3 && u.a && u.a.k.pistolShot && u.hurt <= 0 && u.broken <= 0 && u.shock <= 0);
+      if (u.pistolMesh && u.yari && u.phase >= 2) {
+        u.pistolMesh.visible = firingPistolNow;
+        u.yari.visible = !firingPistolNow;
+        u.sw = firingPistolNow ? u.pistolMesh : u.yari;
+      }
+    }
+    if (u.type === SUIGETSU_ID) {
+      if ((u.suigetsuPerilCd || 0) > 0) u.suigetsuPerilCd = Math.max(0, (u.suigetsuPerilCd || 0) - dt);
+      if ((u.suigetsuSmokeBlindT || 0) > 0) u.suigetsuSmokeBlindT = Math.max(0, (u.suigetsuSmokeBlindT || 0) - dt);
+      if ((u.suigetsuPostComboSpecialCd || 0) > 0) {
+        u.suigetsuPostComboSpecialCd = Math.max(0, (u.suigetsuPostComboSpecialCd || 0) - dt);
+      }
+      if ((u.suigetsuPostBlinkCd || 0) > 0) {
+        u.suigetsuPostBlinkCd = Math.max(0, (u.suigetsuPostBlinkCd || 0) - dt);
+      }
+      if ((u.suigetsuConsecToolTimer || 0) > 0) {
+        u.suigetsuConsecToolTimer = Math.max(0, (u.suigetsuConsecToolTimer || 0) - dt);
+        if (u.suigetsuConsecToolTimer <= 0) u.suigetsuConsecTools = 0;
+      }
+    }
+    if (u.type === KAIEN_ID) {
+      if ((u.kaienPerilCd || 0) > 0) u.kaienPerilCd = Math.max(0, (u.kaienPerilCd || 0) - dt);
+      if ((u.kaienSmokeBlindT || 0) > 0) u.kaienSmokeBlindT = Math.max(0, (u.kaienSmokeBlindT || 0) - dt);
+      if ((u.kaienPostComboSpecialCd || 0) > 0) {
+        u.kaienPostComboSpecialCd = Math.max(0, (u.kaienPostComboSpecialCd || 0) - dt);
+      }
+      if ((u.kaienConsecToolTimer || 0) > 0) {
+        u.kaienConsecToolTimer = Math.max(0, (u.kaienConsecToolTimer || 0) - dt);
+        if (u.kaienConsecToolTimer <= 0) u.kaienConsecTools = 0;
+      }
+      // Signature «المدّ والجزر»: 20s cycle -> 6s high tide (wider waves) -> 4.5s panting exhaust (shorter defense)
+      if (u.st === 'chase' && !u.dead) {
+        const tide = stepKaienTideCycle(
+          u.kaienTideTimer || 0,
+          u.kaienTideActiveT || 0,
+          u.kaienTideExhaustT || 0,
+          dt
+        );
+        u.kaienTideTimer = tide.tideTimer;
+        u.kaienTideActiveT = tide.tideActiveT;
+        u.kaienTideExhaustT = tide.tideExhaustT;
+        if (tide.enteredHighTide) {
+          spawnSlashWave(V(fp.x, fp.y + 0.2, fp.z), 8.2, 0x42e0c4, 0.9);
+          burst(V(fp.x, fp.y + 0.6, fp.z), 520, 0.12, 0x4ce2f0);
+          sound(118, 0.42);
+          say('🌊 ارتفع المدّ! موجات كايين أوسع الآن!', 1.6);
+        } else if (tide.enteredExhaust) {
+          u.hurt = Math.max(u.hurt, 0.78);
+          if (u.bossAI) u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 2.2);
+          burst(V(fp.x, fp.y + 1.2 * y.sc, fp.z), 360, 0.08, 0x8ad8e4);
+          say('كايين يلهث بعد انحسار المدّ — دفاعه أضعف!', 1.4);
+        }
+        if ((u.kaienTideExhaustT || 0) > 0 && u.bossAI) {
+          u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 0.65);
+        }
+      }
+    }
+    if (u.type === SHINOBU_ID) {
+      if ((u.shinobuPerilCd || 0) > 0) u.shinobuPerilCd = Math.max(0, (u.shinobuPerilCd || 0) - dt);
+      if ((u.shinobuSmokeBlindT || 0) > 0) u.shinobuSmokeBlindT = Math.max(0, (u.shinobuSmokeBlindT || 0) - dt);
+      if ((u.shinobuPostComboSpecialCd || 0) > 0) {
+        u.shinobuPostComboSpecialCd = Math.max(0, (u.shinobuPostComboSpecialCd || 0) - dt);
+      }
+      if ((u.shinobuJustVanishedT || 0) > 0) {
+        u.shinobuJustVanishedT = Math.max(0, (u.shinobuJustVanishedT || 0) - dt);
+      }
+      if ((u.shinobuConsecToolTimer || 0) > 0) {
+        u.shinobuConsecToolTimer = Math.max(0, (u.shinobuConsecToolTimer || 0) - dt);
+        if (u.shinobuConsecToolTimer <= 0) {
+          u.shinobuConsecTools = 0;
+          u.shinobuLastSlowTool = false;
+        }
+      }
+    }
+    if (u.type === HOMURA_ID) {
+      if ((u.homuraPerilCd || 0) > 0) u.homuraPerilCd = Math.max(0, (u.homuraPerilCd || 0) - dt);
+      if ((u.homuraSmokeBlindT || 0) > 0) u.homuraSmokeBlindT = Math.max(0, (u.homuraSmokeBlindT || 0) - dt);
+      if ((u.homuraPostComboSpecialCd || 0) > 0) {
+        u.homuraPostComboSpecialCd = Math.max(0, (u.homuraPostComboSpecialCd || 0) - dt);
+      }
+      if ((u.homuraConsecToolTimer || 0) > 0) {
+        u.homuraConsecToolTimer = Math.max(0, (u.homuraConsecToolTimer || 0) - dt);
+        if (u.homuraConsecToolTimer <= 0) u.homuraConsecTools = 0;
+      }
+      if ((u.homuraCoolTimer || 0) > 0 && !u.broken && !u.dead && u.shock <= 0 && !u.phaseTransition) {
+        u.homuraCoolTimer = Math.max(0, (u.homuraCoolTimer || 0) - dt);
+        u.b.rotation.x = 0.36;
+        fp.y = u.homeY - 0.14;
+        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
+        u.sign.visible = false;
+        u.a = null;
+        u.queue = [];
+        f.rotation.y = turn(f.rotation.y, to, dt * 1.2);
+        if (Math.random() < dt * 7) {
+          burst(V(fp.x, fp.y + 0.45, fp.z), 360, 0.05, 0xff8c42);
+        }
+        if (u.arms.length > 0 && u.sw.visible) {
+          hold(f, u.sw, u.cur, u.arms, u.b);
+        }
+        if (u.homuraCoolTimer <= 0) {
+          u.b.rotation.x = 0;
+          fp.y = u.homeY;
+          u.cd = 0.25;
+        }
+        return;
+      }
+    }
+    if (u.type === HAYATE_ID) {
+      if ((u.hayatePerilCd || 0) > 0) u.hayatePerilCd = Math.max(0, (u.hayatePerilCd || 0) - dt);
+      if ((u.hayateSmokeBlindT || 0) > 0) u.hayateSmokeBlindT = Math.max(0, (u.hayateSmokeBlindT || 0) - dt);
+      if ((u.hayatePostComboSpecialCd || 0) > 0) {
+        u.hayatePostComboSpecialCd = Math.max(0, (u.hayatePostComboSpecialCd || 0) - dt);
+      }
+      if ((u.hayateConsecToolTimer || 0) > 0) {
+        u.hayateConsecToolTimer = Math.max(0, (u.hayateConsecToolTimer || 0) - dt);
+        if (u.hayateConsecToolTimer <= 0) u.hayateConsecTools = 0;
+      }
+    }
+    if (u.type === OBORO_ID) {
+      tickOboroTorches(dt);
+      if ((u.oboroPerilCd || 0) > 0) u.oboroPerilCd = Math.max(0, (u.oboroPerilCd || 0) - dt);
+      if ((u.oboroSmokeBlindT || 0) > 0) u.oboroSmokeBlindT = Math.max(0, (u.oboroSmokeBlindT || 0) - dt);
+      if ((u.oboroPostComboSpecialCd || 0) > 0) {
+        u.oboroPostComboSpecialCd = Math.max(0, (u.oboroPostComboSpecialCd || 0) - dt);
+      }
+      if ((u.oboroJustReappearedT || 0) > 0) {
+        u.oboroJustReappearedT = Math.max(0, (u.oboroJustReappearedT || 0) - dt);
+      }
+      if ((u.oboroConsecToolTimer || 0) > 0) {
+        u.oboroConsecToolTimer = Math.max(0, (u.oboroConsecToolTimer || 0) - dt);
+        if (u.oboroConsecToolTimer <= 0) u.oboroConsecTools = 0;
+      }
+    }
+    if (u.type === KAGE_ID) {
+      if ((u.kagePerilCd || 0) > 0) u.kagePerilCd = Math.max(0, (u.kagePerilCd || 0) - dt);
+      if ((u.kageSmokeBlindT || 0) > 0) u.kageSmokeBlindT = Math.max(0, (u.kageSmokeBlindT || 0) - dt);
+      if ((u.kagePostComboSpecialCd || 0) > 0) {
+        u.kagePostComboSpecialCd = Math.max(0, (u.kagePostComboSpecialCd || 0) - dt);
+      }
+      if ((u.kageConsecToolTimer || 0) > 0) {
+        u.kageConsecToolTimer = Math.max(0, (u.kageConsecToolTimer || 0) - dt);
+        if (u.kageConsecToolTimer <= 0) u.kageConsecTools = 0;
+      }
+    }
     u.hoverPh = (u.hoverPh || 0) + dt * 2.2;
     if ((u.shieldBroken || 0) > 0) {
       u.shieldBroken = Math.max(0, (u.shieldBroken || 0) - dt);
-      if (u.shieldBroken <= 0) u.shieldUp = hasShieldFor(u);
+      if (u.shieldBroken <= 0) {
+        u.shieldUp = hasShieldFor(u);
+        if (u.type === KUROGANE_ID) {
+          u.kuroganeShieldCracks = 0;
+          if (u.kuroganeCrackMeshes) u.kuroganeCrackMeshes.forEach((cm) => (cm.visible = false));
+        }
+      }
     }
     if ((u.y.miniBoss || u.y.mainBoss) && u.st === 'patrol' && u.alert <= 0 && d > 34 && (u.hp < u.y.hp || u.phase > 1)) {
       u.hp = Math.min(u.y.hp, u.hp + dt * 14);
@@ -6650,6 +8313,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
       } else if (u.y.antiAir && u.hurt <= 0 && !u.broken) {
         stepFoe(f, f.rotation.y, 6.2 * dt);
+      }
+      if (u.type === HAYATE_ID && !arenaSession && u.y.arena) {
+        const clamped = clampHayateArenaPoint(fp.x, fp.z, u.y.arena, HAYATE_ARENA_MARGIN);
+        fp.x = clamped.x;
+        fp.z = clamped.z;
       }
     }
     if (u.hurt <= 0 && u.shock <= 0) u.staggerKind = undefined;
@@ -6706,6 +8374,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.aimKind = undefined;
       u.queue = [];
       u.phaseTransition = undefined;
+      u.kuroganeIronFortress = 0;
+      u.goroKanaboEmbedT = 0;
       if (u.bossAI) onBossInterrupt(u.bossAI, 'shock');
       if (Math.random() < dt * 7) {
         const pt = fp.clone().setY(fp.y + 1.2 * y.sc);
@@ -6719,6 +8389,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.aimKind = undefined;
       u.queue = [];
       u.phaseTransition = undefined;
+      u.kuroganeIronFortress = 0;
+      u.goroKanaboEmbedT = 0;
       const vsNow = u.aiVision;
       const hunt = u.st !== 'patrol';
       const goal = hunt ? [u.lx, u.lz] : u.way && u.leg ? u.way : u.home;
@@ -6779,7 +8451,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             sound(1150, 0.08);
             u.specialCd = mbCd ? cdBase : 2.6 + Math.random() * 1.1;
           } else if (kind === 'cannon') {
-            spawnFoeShot('cannon', f, from, aimVec.normalize().multiplyScalar(19), 26, 2.4, 3.2);
+            if (u.type === KAIEN_ID && u.phase >= 2) {
+              // Protocol §7.7: Phase 2 cannonballs follow a lofted ballistic arc
+              const grav = 11.5;
+              const flight = Math.max(0.55, Math.min(1.45, d / 13.5));
+              const vxC = aimVec.x / flight;
+              const vzC = aimVec.z / flight;
+              const vyC = (aimVec.y + 0.5 * grav * flight * flight) / flight;
+              spawnFoeShot('cannon', f, from, V(vxC, vyC, vzC), 28, 2.8, grav);
+            } else {
+              spawnFoeShot('cannon', f, from, aimVec.normalize().multiplyScalar(19), 26, 2.4, 3.2);
+            }
             burst(from, 520, 0.14, 0xff7020);
             sound(110, 0.28);
             u.specialCd = mbCd ? cdBase : 3.6 + Math.random() * 1.4;
@@ -6800,11 +8482,65 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             sound(620, 0.12);
             u.specialCd = mbCd ? cdBase : 4.6 + Math.random() * 1.6;
           } else if (kind === 'orb') {
-            spawnFoeShot('orb', f, from, aimVec.normalize().multiplyScalar(7.2), u.y.miniBoss ? 17 : 14, 4.2, 0);
-            sound(310, 0.25);
-            u.specialCd = mbCd ? cdBase : 3.8 + Math.random() * 1.2;
+            if (u.type === OBORO_ID && u.phase >= 3) {
+              // Protocol §7.3 & §7.7: Phase 3 Oboro fires 3 curved spirit orbs
+              const baseDir = aimVec.clone().normalize();
+              const yawOffsets = [-0.24, 0, 0.24];
+              const upAxis = V(0, 1, 0);
+              for (let oi = 0; oi < OBORO_P3_ORB_COUNT; oi++) {
+                const curvedDir = baseDir.clone().applyAxisAngle(upAxis, yawOffsets[oi] ?? 0).multiplyScalar(7.6);
+                const delayMs = oi * 220;
+                if (delayMs === 0) {
+                  spawnFoeShot('orb', f, from.clone(), curvedDir, 15, 4.2, 0);
+                  sound(310, 0.2);
+                } else {
+                  later(() => {
+                    if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
+                      const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
+                      spawnFoeShot('orb', f, curFrom, curvedDir, 15, 4.2, 0);
+                      sound(310 + oi * 25, 0.18);
+                    }
+                  }, delayMs);
+                }
+              }
+              u.specialCd = mbCd ? cdBase : 4.0 + Math.random() * 1.2;
+            } else if (u.type === OBORO_ID) {
+              // Protocol §7.7: Phase 1-2 single spirit orb launches with slight lateral curve offset
+              const curveYaw = Math.random() < 0.5 ? -0.18 : 0.18;
+              const curvedDir = aimVec.clone().normalize().applyAxisAngle(V(0, 1, 0), curveYaw).multiplyScalar(7.4);
+              spawnFoeShot('orb', f, from, curvedDir, 15, 4.2, 0);
+              sound(310, 0.24);
+              u.specialCd = mbCd ? cdBase : 3.6 + Math.random() * 1.1;
+            } else if (u.type === SUIGETSU_ID && u.phase >= 3) {
+              // Protocol §7.3: Phase 3 fires 3 staggered spirit orbs with slight lateral spread
+              const baseDir = aimVec.clone().normalize();
+              const yawOffsets = [-0.14, 0, 0.14];
+              const upAxis = V(0, 1, 0);
+              for (let oi = 0; oi < SUIGETSU_P3_ORB_COUNT; oi++) {
+                const spreadDir = baseDir.clone().applyAxisAngle(upAxis, yawOffsets[oi] ?? 0).multiplyScalar(7.2);
+                const delayMs = oi * 240;
+                if (delayMs === 0) {
+                  spawnFoeShot('orb', f, from.clone(), spreadDir, 15, 4.2, 0);
+                  sound(310, 0.2);
+                } else {
+                  later(() => {
+                    if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
+                      const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
+                      spawnFoeShot('orb', f, curFrom, spreadDir, 15, 4.2, 0);
+                      sound(310 + oi * 25, 0.18);
+                    }
+                  }, delayMs);
+                }
+              }
+              u.specialCd = mbCd ? cdBase : 4.2 + Math.random() * 1.2;
+            } else {
+              spawnFoeShot('orb', f, from, aimVec.normalize().multiplyScalar(7.2), u.y.miniBoss ? 17 : 14, 4.2, 0);
+              sound(310, 0.25);
+              u.specialCd = mbCd ? cdBase : 3.8 + Math.random() * 1.2;
+            }
           } else if (kind === 'bolt') {
-            spawnBoltStrike(f, P.position.x, groundY(P.position.x, P.position.z), P.position.z, 2.75, 0.95);
+            const boltDur = u.type === HAYATE_ID && u.phase >= 3 ? HAYATE_P3_BOLT_DELAY_DUR : 0.95;
+            spawnBoltStrike(f, P.position.x, groundY(P.position.x, P.position.z), P.position.z, 2.75, boltDur);
             u.specialCd = mbCd ? cdBase : 4.4 + Math.random() * 1.5;
           }
         }
@@ -6833,8 +8569,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             const aimW = V(P.position.x - fromW.x, P.position.y + 1.05 - fromW.y, P.position.z - fromW.z);
             const distW = Math.hypot(aimW.x, aimW.z) || 1;
             const dirW = V(aimW.x / distW, clamp(aimW.y / distW, -0.18, 0.18), aimW.z / distW).normalize();
-            // Strictly non-homing air blade moving toward player position at release
-            spawnFoeShot('wind_blade', f, fromW, dirW.multiplyScalar(15.5), u.phase >= 2 ? 21 : 18, 1.35, 0);
+            // Strictly non-homing air blade moving toward player position at release (horiz or vert)
+            const wbAxis = u.type === TAKESHI_ID ? pickTakeshiWindBladeAxis(k) : 'horiz';
+            spawnFoeShot('wind_blade', f, fromW, dirW.multiplyScalar(15.5), u.phase >= 2 ? 21 : 18, 1.35, 0, { axis: wbAxis });
             burst(fromW, 1250, 0.07, 0xff78a2);
             sound(560, 0.18);
           }
@@ -6848,12 +8585,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             const fromWv = V(fp.x, fp.y + 1.15 * y.sc, fp.z);
             const fwdYaw = f.rotation.y;
             const dirWv = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
-            const spdWv = k.windWave === 'short' ? 12.2 : 14.2;
-            const lifeWv = k.windWave === 'short' ? 0.52 : 0.92;
+            const spdWv = k.hayateFanGust ? 15.0 : k.windWave === 'short' ? 12.2 : 14.2;
+            const lifeWv = k.hayateFanGust ? 0.56 : k.windWave === 'short' ? 0.52 : 0.92;
+            const gustDmg = k.hayateFanGust ? 0 : 22;
             // Strictly non-homing wind wave
-            spawnFoeShot('wind_wave', f, fromWv, dirWv.multiplyScalar(spdWv), 22, lifeWv, 0);
-            burst(fromWv, 1080, 0.08, 0xff9ab6);
-            sound(440, 0.2);
+            spawnFoeShot('wind_wave', f, fromWv, dirWv.multiplyScalar(spdWv), gustDmg, lifeWv, 0);
+            burst(fromWv, 1080, 0.08, k.hayateFanGust ? 0x82f0ff : 0xff9ab6);
+            sound(k.hayateFanGust ? 520 : 440, 0.2);
           }
         }
         if (k.groundWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
@@ -6877,13 +8615,62 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             sound(185, 0.24);
           }
         }
+        if (k.ironFortress && activeAtk.t < k.w + k.a && u.phase === 1) {
+          u.kuroganeIronFortress = Math.max(u.kuroganeIronFortress || 0, 0.25);
+        }
+        if (k.pistolShot && u.phase >= 3 && activeAtk.prev < k.w + 0.02 && activeAtk.t >= k.w + 0.02) {
+          activeAtk.done = true;
+          const waveBlocked = u.type === KUROGANE_ID && (u.kuroganeWavePistolCd || 0) > 0;
+          if (!lineCrossesSmoke(fp, P.position) && !waveBlocked) {
+            const fromP = V(fp.x, fp.y + 1.32 * y.sc, fp.z);
+            const aimP = V(P.position.x - fromP.x, P.position.y + 1.08 - fromP.y, P.position.z - fromP.z);
+            const dP = Math.hypot(aimP.x, aimP.z) || 1;
+            const dirP = V(aimP.x / dP, clamp(aimP.y / dP, -0.22, 0.22), aimP.z / dP).normalize();
+            // Linear, non-homing deflectable pistol shot — deflecting NEVER raises Kurogane's posture!
+            spawnFoeShot('pistol', f, fromP, dirP.multiplyScalar(23.5), k.pistolDmg ?? k.dm, 1.35, 0);
+            burst(fromP.clone().addScaledVector(dirP, 0.55), 1150, 0.08, 0xffd070);
+            shake = Math.max(shake, 0.16);
+            sound(185, 0.14);
+          }
+        }
+        if (k.flameWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
+          if (u.type === KUROGANE_ID) {
+            u.kuroganeWavePistolCd = KUROGANE_WAVE_PISTOL_MIN_GAP;
+          }
+          if (k.flameWave === 'circular') {
+            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 8.0, 'slam');
+            burst(V(fp.x, fp.y + 0.4, fp.z), 120, 0.2, 0xff6e24);
+            shake = Math.max(shake, 0.3);
+            sound(145, 0.28);
+          } else {
+            // Linear, jumpable, non-homing fiery ground fissure (short or forward)
+            const fromF = V(fp.x, fp.y + 0.14, fp.z);
+            const fwdYaw = f.rotation.y;
+            const dirF = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
+            const spdF = k.flameWave === 'short' ? 11.2 : 13.4;
+            const lifeF = k.flameWave === 'short' ? 0.52 : 0.86;
+            spawnFoeShot('ground_wave', f, fromF, dirF.multiplyScalar(spdF), u.phase >= 3 ? 28 : 24, lifeF, 0);
+            burst(fromF, 210, 0.14, 0xff6e24);
+            shake = Math.max(shake, 0.26);
+            sound(175, 0.26);
+          }
+        }
+        // Sheath Rhythm click + faint glint at iaido draw windup onset
+        if (u.type === TAKESHI_ID && k.sheathDraw && activeAtk.prev <= 0.001) {
+          sound(2400, 0.05);
+          burst(fp.clone().setY(fp.y + 1.05 * y.sc), 2200, 0.05, 0xfff4d0);
+        }
         // Telegraph audio & lightning charge sparks tuned per attack
         if (activeAtk.prev < k.w - 0.25 && activeAtk.t >= k.w - 0.25) {
           if (k.peril === 4) {
             sound(1750, 0.12);
             burst(fp.clone().setY(fp.y + 1.8 * y.sc), 1500, 0.04, 0x6af0ff);
+          } else if (u.type === TAKESHI_ID && k.secondThrust) {
+            sound(1120, 0.14);
+            burst(fp.clone().setY(fp.y + 1.25 * y.sc), 2100, 0.09, 0xffe488);
+            spawnSlashWave(fp.clone().setY(fp.y + 1.15 * y.sc), 1.9, 0xff1a3a, 0.1);
           } else if (k.peril === 3) sound(820, 0.09);
-          else if (k.peril === 2) sound(420, 0.1);
+          else if (k.peril === 2) sound(u.type === TAKESHI_ID ? 520 : 420, 0.1);
           else if (k.peril === 1) sound(210, 0.12);
           else sound(1100, 0.08);
         }
@@ -6895,13 +8682,39 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.ventOpen = 3.2;
           say('⚠ عملاق البرونز! اقفز فوق الموجة ثم اضرب صدره الساخن!', 1.2);
         } else if (bossTac(u.type)?.slamWave && k.peril === 1 && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          spawnFoeWave(fp.x, fp.y, fp.z, 8.8, 7.8, 'slam');
-          burst(V(fp.x, fp.y + 0.4, fp.z), 80, 0.18, 0xff7020);
-          shake = Math.max(shake, 0.28);
+          const isTideHigh = u.type === KAIEN_ID && (u.kaienTideActiveT || 0) > 0;
+          const wRad = isTideHigh ? 8.8 * KAIEN_TIDE_WAVE_RAD_MUL : 8.8;
+          const wSpd = isTideHigh ? 7.8 * KAIEN_TIDE_WAVE_SPD_MUL : 7.8;
+          spawnFoeWave(fp.x, fp.y, fp.z, wRad, wSpd, 'slam');
+          burst(V(fp.x, fp.y + 0.4, fp.z), isTideHigh ? 140 : 80, isTideHigh ? 0.22 : 0.18, isTideHigh ? 0x42e0c4 : 0xff7020);
+          shake = Math.max(shake, isTideHigh ? 0.34 : 0.28);
+          if (u.type === HOMURA_ID && k.homuraEruption) {
+            const pTarget = clampHomuraArenaPoint(P.position.x, P.position.z, arenaSession ? undefined : u.y.arena, 2.2);
+            const offsets: [number, number][] = [
+              [pTarget.x, pTarget.z],
+              [pTarget.x + 3.2, pTarget.z - 2.6],
+              [pTarget.x - 3.2, pTarget.z + 2.6],
+            ];
+            for (const [ox, oz] of offsets) {
+              const cp = clampHomuraArenaPoint(ox, oz, arenaSession ? undefined : u.y.arena, 2.0);
+              spawnEmberZone(cp.x, groundY(cp.x, cp.z), cp.z, HOMURA_EMBER_ZONE_RAD, HOMURA_EMBER_ZONE_DUR);
+            }
+            say('🌋 ثوران الأرض! تفادَ بقع الجمر المشتعلة!', 1.25);
+          }
         } else if (bossTac(u.type)?.terrorWave && (k.peril === 1 || k.peril === 2) && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
           spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.8, 'terror');
           burst(V(fp.x, fp.y + 0.5, fp.z), 180, 0.15, 0xb858ff);
           sound(220, 0.26);
+        }
+        if (u.type === KAGE_ID && k.kageBarrierCast && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04 && !u.kageBarrierActive) {
+          u.kageBarrierActive = true;
+          setKageBarrierVisual(true);
+          clampPlayerToKageBarrier();
+          spawnFoeWave(fp.x, fp.y, fp.z, 9.2, 8.0, 'slam');
+          burst(V(fp.x, fp.y + 0.6, fp.z), 1600, 0.16, 0xff2c38);
+          shake = Math.max(shake, 0.34);
+          sound(98, 0.42);
+          say('⚔ حاجز القصر الإمبراطوري! تقلّصت ساحة القتال القرمزية!', 2.2);
         }
         if (k.peril === 4 && activeAtk.t < k.w && Math.random() < dt * 8) {
           const tip = blade(f, want, u.len)[1];
@@ -6933,16 +8746,43 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           me.artCharge = null;
           me.actAnim = { kind: 'mikiri', t: 0, dur: 0.48, target: f };
           addPo(u, 45 * y.pm * (has('mikiri_eye') ? 1.35 : 1));
+          if (u.type === TAKESHI_ID) {
+            u.takeshiDoubleThrustMikiri = true;
+            u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
+          }
           if (u.shieldUp) {
-            u.shieldBroken = Math.max(u.shieldBroken || 0, 4.5);
-            u.shieldUp = false;
+            if (u.type === KUROGANE_ID) {
+              const sc = advanceKuroganeShieldCracks(u.kuroganeShieldCracks || 0);
+              u.kuroganeShieldCracks = sc.cracks;
+              if (u.kuroganeCrackMeshes) {
+                u.kuroganeCrackMeshes.forEach((cm, idx) => (cm.visible = u.phase === 1 && idx < sc.cracks));
+              }
+              if (sc.shattered) {
+                u.shieldBroken = KUROGANE_SHIELD_BREAK_DUR;
+                u.shieldUp = false;
+                u.hurt = Math.max(u.hurt, 1.45);
+                addPo(u, 22 * y.pm);
+                say('💥 تحطم درع كوروغانيه (3/3) — 7 ثوانٍ مكشوف!', 1.35);
+              } else {
+                say(`تشقق الدرع (${sc.cracks}/3)!`, 1.0);
+              }
+            } else {
+              u.shieldBroken = Math.max(u.shieldBroken || 0, 4.5);
+              u.shieldUp = false;
+            }
           }
           u.a = null;
           u.queue = [];
           u.hurt = 1.25;
           u.staggerKind = 'mikiri';
           burst(fp.clone().setY(fp.y + 0.9 * y.sc), 1850, 0.14, 0xff5a30);
-          opening(f, 'ميكيري! دست السلاح — اضغط هجوم للطعن المضاد', 'mikiri');
+          opening(
+            f,
+            u.type === TAKESHI_ID && k.secondThrust
+              ? 'ميكيري مثالي على الطعنة الثانية! ميزة اتزان في المرحلة 2!'
+              : 'ميكيري! دست السلاح — اضغط هجوم للطعن المضاد',
+            'mikiri'
+          );
           recordDrillEvent('mikiri');
           if (u.po >= 100) broke(u);
         }
@@ -6961,44 +8801,46 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         else if (!activeAtk.done && k.peril === 4 && h > 0.28 && activeAtk.t >= k.w - 0.12 && activeAtk.t <= k.w + k.a + 0.1 && d < u.reach + 2.8) {
           catchLightning(f, activeAtk);
         }
-        sweep(
-          f,
-          activeAtk,
-          (seg) => {
-            const m = me.a;
-            if (!k.peril && m && !m.k.kill && !m.done && m.t >= m.k.w && m.t <= m.k.w + m.k.a && gap(seg, blade(P, poseAt(m.k, m.t))) < 0.22) {
-              const clashPt = seg[0].clone().lerp(seg[1], 0.5);
-              activeAtk.done = true;
-              const isArtPower = !!(m.artId || m.noBounce);
-              if (!isArtPower) {
-                m.done = true;
-                addPo(me, 8);
-                me.po = Math.min(me.po, 99);
-                const pushX = P.position.x + (dx / (d || 1)) * 0.24;
-                const pushZ = P.position.z + (dz / (d || 1)) * 0.24;
-                if (!blocked(pushX, pushZ, 0.35, P.position.y)) {
-                  P.position.x = pushX;
-                  P.position.z = pushZ;
+        if (!k.pistolShot) {
+          sweep(
+            f,
+            activeAtk,
+            (seg) => {
+              const m = me.a;
+              if (!k.peril && m && !m.k.kill && !m.done && m.t >= m.k.w && m.t <= m.k.w + m.k.a && gap(seg, blade(P, poseAt(m.k, m.t))) < 0.22) {
+                const clashPt = seg[0].clone().lerp(seg[1], 0.5);
+                activeAtk.done = true;
+                const isArtPower = !!(m.artId || m.noBounce);
+                if (!isArtPower) {
+                  m.done = true;
+                  addPo(me, 8);
+                  me.po = Math.min(me.po, 99);
+                  const pushX = P.position.x + (dx / (d || 1)) * 0.24;
+                  const pushZ = P.position.z + (dz / (d || 1)) * 0.24;
+                  if (!blocked(pushX, pushZ, 0.35, P.position.y)) {
+                    P.position.x = pushX;
+                    P.position.z = pushZ;
+                  }
+                  say('اشتباك نصلين!', 0.6);
+                } else {
+                  u.flinch = Math.max(u.flinch, 0.18);
+                  say('كسر اشتباك النصلين!', 0.65);
                 }
-                say('اشتباك نصلين!', 0.6);
-              } else {
-                u.flinch = Math.max(u.flinch, 0.18);
-                say('كسر اشتباك النصلين!', 0.65);
+                addPo(u, (isArtPower ? 20 : 16) * y.pm);
+                stepFoe(f, to + Math.PI, isArtPower ? 0.42 : 0.28);
+                spawnSlashWave(clashPt, 1.85, 0xfff0b0, 0.05);
+                burst(clashPt, 2150, isArtPower ? 0.085 : 0.1, 0xfff2b8);
+                later(() => sound(1480, 0.08), 38);
+                if (u.po >= 100) broke(u);
+                return;
               }
-              addPo(u, (isArtPower ? 20 : 16) * y.pm);
-              stepFoe(f, to + Math.PI, isArtPower ? 0.42 : 0.28);
-              spawnSlashWave(clashPt, 1.85, 0xfff0b0, 0.05);
-              burst(clashPt, 2150, isArtPower ? 0.085 : 0.1, 0xfff2b8);
-              later(() => sound(1480, 0.08), 38);
-              if (u.po >= 100) broke(u);
-              return;
-            }
-            const hitRadius = k.peril === 2 ? 0.7 : k.peril === 4 ? 0.85 : 0.45;
-            if (gap(seg, axis(P)) < hitRadius) hitPlayer(f, activeAtk, seg[0].clone().lerp(seg[1], 0.6));
-          },
-          u.len,
-          u.sw2
-        );
+              const hitRadius = k.peril === 2 ? 0.7 : k.peril === 4 ? 0.85 : 0.45;
+              if (gap(seg, axis(P)) < hitRadius) hitPlayer(f, activeAtk, seg[0].clone().lerp(seg[1], 0.6));
+            },
+            u.len,
+            u.sw2
+          );
+        }
         if (u.a === activeAtk && activeAtk.t > k.w + k.a + (u.queue.length ? 0.1 : k.r * (rage ? 0.6 : 1) * (activeAtk.done ? 1 : 1.7))) {
           const bossProfStep = u.bossAI ? getBossAIProfile(u.type) : null;
           if (bossProfStep && u.bossAI) {
@@ -7017,17 +8859,131 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               buildBossCtx(f, d, to),
               fallbackNext
             );
-            if (brRes.move) {
+            const goroWhiffedSlam =
+              u.type === GORO_ID && swingOutcome === 'whiff' && isGoroGroundSlamMove(k);
+            if (goroWhiffedSlam) {
+              // Signature mechanic: «ثقل الكانابو» — whiffed ground slam embeds kanabo for 0.8s punish window!
+              if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
+              u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
+              u.goroKanaboEmbedT = GORO_KANABO_EMBED_DUR;
+              u.goroChargeYaw = undefined;
+              u.queue = [];
+              u.a = null;
+              u.cd = 0;
+              burst(V(fp.x, fp.y + 0.25, fp.z), 1200, 0.16, 0x9b8064);
+              shake = Math.max(shake, 0.24);
+              sound(108, 0.3);
+              say('ثقل الكانابو! انغرزت الهراوة في الأرض — فرصة عقاب!', 1.15);
+            } else if (
+              brRes.move &&
+              !(u.type === TAKESHI_ID && brRes.move.peril && !k.peril && (u.takeshiPerilCd || 0) > 0) &&
+              !(u.type === GORO_ID && brRes.move.peril && (!!k.peril || (u.goroPerilCd || 0) > 0)) &&
+              !(
+                u.type === KUROGANE_ID &&
+                brRes.move.peril &&
+                (u.kuroganePerilCd || 0) > 0 &&
+                brRes.branchId !== 'b_p1_thrust_follow_close'
+              ) &&
+              !(u.type === SUIGETSU_ID && brRes.move.peril && (u.suigetsuPerilCd || 0) > 0) &&
+              !(u.type === KAIEN_ID && brRes.move.peril && (u.kaienPerilCd || 0) > 0) &&
+              !(u.type === SHINOBU_ID && brRes.move.peril && (u.shinobuPerilCd || 0) > 0) &&
+              !(u.type === HOMURA_ID && brRes.move.peril && (u.homuraPerilCd || 0) > 0) &&
+              !(u.type === HAYATE_ID && brRes.move.peril && (u.hayatePerilCd || 0) > 0) &&
+              !(u.type === OBORO_ID && brRes.move.peril && (u.oboroPerilCd || 0) > 0) &&
+              !(u.type === KAGE_ID && brRes.move.peril && (u.kagePerilCd || 0) > 0) &&
+              !(
+                u.type === SHINOBU_ID &&
+                brRes.branchId?.includes('delay') &&
+                (u.shinobuRhythmShiftsInCombo || 0) >= SHINOBU_MAX_RHYTHM_SHIFTS
+              )
+            ) {
+              if (u.type === GORO_ID && k.peril && !brRes.move.peril) {
+                u.goroPerilCd = GORO_PERIL_MIN_GAP;
+              }
+              if (u.type === KUROGANE_ID && k.peril && !brRes.move.peril) {
+                u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
+              }
+              if (u.type === SUIGETSU_ID && k.peril && !brRes.move.peril) {
+                u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
+              }
+              if (u.type === KAIEN_ID && k.peril && !brRes.move.peril) {
+                u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
+              }
+              if (u.type === SHINOBU_ID) {
+                if (k.peril && !brRes.move.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
+                if (brRes.branchId?.includes('delay')) {
+                  u.shinobuRhythmShiftsInCombo = (u.shinobuRhythmShiftsInCombo || 0) + 1;
+                }
+              }
+              if (u.type === HOMURA_ID && k.peril && !brRes.move.peril) {
+                u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
+              }
+              if (u.type === HAYATE_ID && k.peril && !brRes.move.peril) {
+                u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
+              }
+              if (u.type === OBORO_ID && k.peril && !brRes.move.peril) {
+                u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
+              }
+              if (u.type === KAGE_ID && k.peril && !brRes.move.peril) {
+                u.kagePerilCd = KAGE_PERIL_MIN_GAP;
+              }
               if (brRes.queuedOverride) {
                 u.queue = brRes.queuedOverride.slice();
               } else if (u.queue.length) {
                 u.queue.shift();
               }
               u.a = startAtk(brRes.move);
+              if (u.type === OBORO_ID && brRes.move.oboroPhantomFeint) {
+                spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.1, 0xc864ff, 0.25);
+                burst(fp.clone().setY(fp.y + 1.2 * y.sc), 420, 0.06, 0xe080ff);
+              }
               if (brRes.move.peril) {
-                say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][brRes.move.peril], 0.95);
+                say(['', brRes.move.oboroGrab ? '💀 قبضة الحارس! راوغها لا تصدّها!' : 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][brRes.move.peril], 0.95);
               }
             } else {
+              if (u.type === TAKESHI_ID && k.peril) {
+                u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
+              }
+              if (u.type === GORO_ID) {
+                if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
+                u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === KUROGANE_ID) {
+                if (k.peril) u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
+                u.kuroganePostComboSpecialCd = KUROGANE_SPECIAL_LINK_MIN_GAP;
+                if (brRes.branchId === 'kurogane_ib_stop_shield' && u.phase === 1 && u.shieldUp) {
+                  u.kuroganeIronFortress = 0.85;
+                  say('🛡 كوروغانيه أوقف السلسلة ورفع درعه!', 0.95);
+                }
+              }
+              if (u.type === SUIGETSU_ID) {
+                if (k.peril) u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
+                u.suigetsuPostComboSpecialCd = SUIGETSU_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === KAIEN_ID) {
+                if (k.peril) u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
+                u.kaienPostComboSpecialCd = KAIEN_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === SHINOBU_ID) {
+                if (k.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
+                u.shinobuPostComboSpecialCd = SHINOBU_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === HOMURA_ID) {
+                if (k.peril) u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
+                u.homuraPostComboSpecialCd = HOMURA_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === HAYATE_ID) {
+                if (k.peril) u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
+                u.hayatePostComboSpecialCd = HAYATE_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === OBORO_ID) {
+                if (k.peril) u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
+                u.oboroPostComboSpecialCd = OBORO_SPECIAL_LINK_MIN_GAP;
+              }
+              if (u.type === KAGE_ID) {
+                if (k.peril) u.kagePerilCd = KAGE_PERIL_MIN_GAP;
+                u.kagePostComboSpecialCd = KAGE_SPECIAL_LINK_MIN_GAP;
+              }
               u.queue = [];
               u.a = null;
               const recMul =
@@ -7035,18 +8991,105 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   ? Math.max(brRes.recoveryMul, computeTakeshiRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
                   : u.type === GORO_ID
                     ? Math.max(brRes.recoveryMul, computeGoroRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
-                    : brRes.recoveryMul;
+                    : u.type === KUROGANE_ID
+                      ? Math.max(brRes.recoveryMul, computeKuroganeRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
+                      : brRes.recoveryMul;
               u.cd = computeBossRecoveryCooldown(bossProfStep, u.bossAI, recMul, swingOutcome);
               const mbSide = bossTac(u.type)?.sidestepChance;
               if (brRes.reposition || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
             }
           } else if (u.queue.length) {
-            u.a = startAtk(u.queue.shift()!);
+            const nextQueued = u.queue.shift()!;
+            if (u.type === TAKESHI_ID && k.peril && !nextQueued.peril) {
+              u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
+            }
+            if (u.type === GORO_ID && k.peril && !nextQueued.peril) {
+              u.goroPerilCd = GORO_PERIL_MIN_GAP;
+            }
+            if (u.type === KUROGANE_ID && k.peril && !nextQueued.peril) {
+              u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
+            }
+            if (u.type === SUIGETSU_ID && k.peril && !nextQueued.peril) {
+              u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
+            }
+            if (u.type === KAIEN_ID && k.peril && !nextQueued.peril) {
+              u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
+            }
+            if (u.type === SHINOBU_ID && k.peril && !nextQueued.peril) {
+              u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
+            }
+            if (u.type === HOMURA_ID && k.peril && !nextQueued.peril) {
+              u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
+            }
+            if (u.type === HAYATE_ID && k.peril && !nextQueued.peril) {
+              u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
+            }
+            if (u.type === OBORO_ID && k.peril && !nextQueued.peril) {
+              u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
+            }
+            if (u.type === KAGE_ID && k.peril && !nextQueued.peril) {
+              u.kagePerilCd = KAGE_PERIL_MIN_GAP;
+            }
+            u.a = startAtk(nextQueued);
           } else {
+            if (u.type === TAKESHI_ID && k.peril) {
+              u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
+            }
+            if (u.type === GORO_ID) {
+              if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
+              u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === KUROGANE_ID) {
+              if (k.peril) u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
+              u.kuroganePostComboSpecialCd = KUROGANE_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === SUIGETSU_ID) {
+              if (k.peril) u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
+              u.suigetsuPostComboSpecialCd = SUIGETSU_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === KAIEN_ID) {
+              if (k.peril) u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
+              u.kaienPostComboSpecialCd = KAIEN_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === SHINOBU_ID) {
+              if (k.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
+              u.shinobuPostComboSpecialCd = SHINOBU_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === HOMURA_ID) {
+              if (k.peril) u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
+              u.homuraPostComboSpecialCd = HOMURA_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === HAYATE_ID) {
+              if (k.peril) u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
+              u.hayatePostComboSpecialCd = HAYATE_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === OBORO_ID) {
+              if (k.peril) u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
+              u.oboroPostComboSpecialCd = OBORO_SPECIAL_LINK_MIN_GAP;
+            }
+            if (u.type === KAGE_ID) {
+              if (k.peril) u.kagePerilCd = KAGE_PERIL_MIN_GAP;
+              u.kagePostComboSpecialCd = KAGE_SPECIAL_LINK_MIN_GAP;
+            }
             u.a = null;
             u.cd = (rage ? 0.25 : 0.6) + Math.random() * 0.8;
             const mbSide = bossTac(u.type)?.sidestepChance;
             if ((u.type === 'iron_dancer' && Math.random() < 0.45) || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
+          }
+          // Signature «حرارة النصل»: Homura fills Blade Heat on attacks; at 100 he plunges his greatsword for a 2s cool-down punish window
+          if (u.type === HOMURA_ID && !u.dead && !u.broken && (u.homuraCoolTimer || 0) <= 0) {
+            const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, k.heavy || k.peril ? 16 : 10);
+            u.homuraBladeHeat = hStep.heat;
+            if (hStep.overheated) {
+              u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
+              u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
+              u.a = null;
+              u.queue = [];
+              if (u.bossAI) u.bossAI.activeComboId = null;
+              burst(fp.clone().setY(fp.y + 1.2 * y.sc), 1600, 0.14, 0xff7020);
+              sound(118, 0.34);
+              say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
+            }
           }
         }
       } else if (u.hurt <= 0) {
@@ -7114,28 +9157,117 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.aimT = 0;
           u.aimDur = 0.6;
           sound(1650, 0.12);
-        } else if (MAIN_BOSS_MAP[u.type]?.tactics.blinkCd && (u.blinkCd || 0) <= 0 && d >= 3.2 && d < 14) {
+        } else if (
+          MAIN_BOSS_MAP[u.type]?.tactics.blinkCd &&
+          (u.blinkCd || 0) <= 0 &&
+          d >= 3.2 &&
+          d < 14 &&
+          !(u.type === SHINOBU_ID && u.shinobuLastBlinked) &&
+          !(u.type === OBORO_ID && u.oboroVanishDisabled)
+        ) {
           const bRange = MAIN_BOSS_MAP[u.type].tactics.blinkCd!;
-          const sDir = Math.random() < 0.5 ? -1 : 1;
-          const bx = fp.x + Math.cos(to) * sDir * 4.6;
-          const bz = fp.z - Math.sin(to) * sDir * 4.6;
+          const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
+          let bx = fp.x + Math.cos(to) * sDir * 4.6;
+          let bz = fp.z - Math.sin(to) * sDir * 4.6;
+          let shinobuDirLabel = '';
+          let oboroDirLabel = '';
+          if (u.type === SUIGETSU_ID) {
+            const safeDest = pickSuigetsuBlinkDest(
+              fp.x,
+              fp.z,
+              P.position.x,
+              P.position.z,
+              P.rotation.y,
+              arenaSession ? undefined : u.y.arena,
+              sDir,
+              4.6
+            );
+            bx = safeDest.x;
+            bz = safeDest.z;
+          } else if (u.type === SHINOBU_ID) {
+            const safeDest = pickShinobuBlinkDest(
+              fp.x,
+              fp.z,
+              P.position.x,
+              P.position.z,
+              P.rotation.y,
+              arenaSession ? undefined : u.y.arena,
+              sDir,
+              4.6
+            );
+            bx = safeDest.x;
+            bz = safeDest.z;
+            shinobuDirLabel = safeDest.dirLabel;
+          } else if (u.type === OBORO_ID) {
+            const safeDest = pickOboroBlinkDest(
+              fp.x,
+              fp.z,
+              P.position.x,
+              P.position.z,
+              P.rotation.y,
+              arenaSession ? undefined : u.y.arena,
+              sDir,
+              (cx, cz) => blocked(cx, cz, 0.45, fp.y),
+              4.6
+            );
+            bx = safeDest.x;
+            bz = safeDest.z;
+            oboroDirLabel = safeDest.dirLabel;
+          }
           const ar = u.y.arena;
           const inAr = !ar || arenaSession || (bx >= ar[0] + 1 && bx <= ar[1] - 1 && bz >= ar[2] + 1 && bz <= ar[3] - 1);
           if (inAr && !blocked(bx, bz, 0.45, fp.y)) {
-            const fxCol = u.type === 'mboss_takehara' ? 0x52e86a : 0xb858ff;
+            const fxCol = u.type === SHINOBU_ID ? 0x52e86a : 0xb858ff;
+            const oldX = fp.x;
+            const oldZ = fp.z;
             burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, fxCol);
+            if (u.type === SHINOBU_ID) {
+              // Signature «أثر الخيزران»: directional emerald bamboo-rustle trail toward destination
+              for (let step = 1; step <= 4; step++) {
+                const frac = step / 5;
+                const tx = oldX + (bx - oldX) * frac;
+                const tz = oldZ + (bz - oldZ) * frac;
+                burst(V(tx, fp.y + 1.1 + step * 0.15, tz), 420, 0.07, 0x3cff80);
+              }
+            } else if (u.type === OBORO_ID) {
+              // Signature «الظل الصادق»: Vault torch shadows point toward Oboro's real destination
+              showOboroTorchShadowCues(bx, bz);
+            }
             fp.x = bx;
             fp.z = bz;
             burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, fxCol);
+            if (u.type === SUIGETSU_ID) {
+              u.suigetsuPostBlinkCd = SUIGETSU_POST_BLINK_SAFETY;
+              u.cd = Math.max(u.cd, SUIGETSU_POST_BLINK_SAFETY);
+              say('⚠ انتقال آني!', 0.9);
+            } else if (u.type === SHINOBU_ID) {
+              u.shinobuJustVanishedT = SHINOBU_VANISH_EXPOSE_WINDOW;
+              u.shinobuLastBlinked = true;
+              sound(680, 0.11);
+              say(`🍃 اهتزّ الخيزران نحو ${shinobuDirLabel} — اختفت شينوبو!`, 1.05);
+            } else if (u.type === OBORO_ID) {
+              u.oboroJustReappearedT = OBORO_REAPPEAR_EXPOSE_WINDOW;
+              sound(540, 0.12);
+              say(`🕯 اتجهت ظلال المشاعل نحو ${oboroDirLabel} — ظهر أوبورو!`, 1.1);
+            }
           }
           u.blinkCd = bRange[0] + Math.random() * (bRange[1] - bRange[0]);
         } else if (
           u.type !== TAKESHI_ID &&
+          u.type !== KUROGANE_ID &&
+          !(u.type === SUIGETSU_ID && (u.a?.k.peril || u.queue.some((m) => !!m.peril) || (u.suigetsuPostBlinkCd || 0) > 0)) &&
+          !(u.type === KAIEN_ID && (u.a || u.queue.length > 0)) &&
+          !(u.type === SHINOBU_ID && (u.a || u.queue.length > 0)) &&
+          !(u.type === HOMURA_ID && (u.a || u.queue.length > 0)) &&
+          !(u.type === HAYATE_ID && (u.a || u.queue.length > 0)) &&
+          !(u.type === OBORO_ID && (u.a || u.queue.length > 0)) &&
+          !(u.type === KAGE_ID && (u.a || u.queue.length > 0)) &&
           mbTac?.rangedKind &&
           (u.specialCd || 0) <= 0 &&
           d >= (mbTac.rangedMinDist ?? 4.5) &&
           d <= (mbTac.rangedMaxDist ?? 20)
         ) {
+          if (u.type === SHINOBU_ID) u.shinobuLastBlinked = false;
           u.aimKind = mbTac.rangedKind;
           u.aimT = 0;
           u.aimDur = mbTac.rangedKind === 'snipe' ? 1.0 : mbTac.rangedKind === 'cannon' ? 1.05 : 0.62;
@@ -7143,6 +9275,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           else if (mbTac.rangedKind === 'snipe') say(`⚠ ${u.y.n} يسحب القوس العظيم!`, 0.95);
         } else if (
           u.type !== GORO_ID &&
+          u.type !== KUROGANE_ID &&
           mbTac?.leapChance &&
           (u.specialCd || 0) <= 0 &&
           d >= 4.0 &&
@@ -7175,99 +9308,316 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (u.type === TAKESHI_ID && bossProfSel && u.bossAI) {
             const bCtx = buildBossCtx(f, d, to);
             if (!u.specialCooldowns) u.specialCooldowns = {};
-            const hasObsHeal = bCtx.playerHealing && shouldTakeshiPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
-            const retAct = bCtx.playerRetreating
-              ? chooseTakeshiRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
-              : 'none';
-            if (hasObsHeal || retAct === 'wind_blade') {
-              const spChoice =
-                retAct === 'wind_blade'
-                  ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
-                  : null;
-              if (spChoice) {
-                u.specialCooldowns[spChoice.id] = spChoice.cooldown;
-                u.lastSpecialId = spChoice.id;
-                u.lastWasPerilous = false;
-                u.bossAI.activeComboId = null;
-                u.a = startAtk(spChoice.moves[0]);
-                u.queue = spChoice.moves.slice(1);
-              } else {
-                const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                u.lastWasPerilous = chosen.firstMove.peril ? true : false;
-                u.a = startAtk(chosen.firstMove);
-                u.queue = chosen.queuedMoves;
-                if (hasObsHeal) u.bossAI.counterCd = 2.4;
-              }
+            // Protocol §19.5: 2 consecutive prosthetic tools trigger Pursuit combo
+            if ((u.takeshiConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+              u.takeshiConsecTools = 0;
+              u.takeshiConsecToolTimer = 0;
+              const pursuit = getTakeshiDoubleToolPursuit(u.phase, u.reach);
+              u.lastWasPerilous = false;
+              u.takeshiLastHadFeint = false;
+              u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.lastComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('تاكيشي يعاقب الأدوات المتكررة بسلسلة ملاحقة!', 1.0);
             } else {
-              // Moderate special attack frequency (Phase 2 specials + shared Wind Blade)
-              const trySpecial = Math.random() < (u.phase >= 2 ? 0.24 : 0.14);
-              const spPicked = trySpecial
-                ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = false;
-                u.bossAI.activeComboId = null;
-                u.a = startAtk(spPicked.moves[0]);
-                u.queue = spPicked.moves.slice(1);
-              } else {
-                const perilPicked = selectTakeshiPerilous(
-                  u.phase,
-                  !!u.lastWasPerilous,
-                  bCtx.playerAirborne,
-                  bCtx.playerGuarding,
-                  u.bossAI.obsJump,
-                  d,
-                  u.reach
-                );
-                if (perilPicked) {
-                  u.lastWasPerilous = true;
+              const hasObsHeal = bCtx.playerHealing && shouldTakeshiPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
+              const retAct = bCtx.playerRetreating
+                ? chooseTakeshiRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
+                : 'none';
+              if (hasObsHeal || retAct === 'wind_blade') {
+                const spChoice =
+                  retAct === 'wind_blade'
+                    ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                    : null;
+                if (spChoice) {
+                  u.specialCooldowns[spChoice.id] = spChoice.cooldown;
+                  u.lastSpecialId = spChoice.id;
+                  u.lastWasPerilous = false;
+                  u.takeshiLastHadFeint = false;
+                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
                   u.bossAI.activeComboId = null;
-                  u.a = startAtk(perilPicked.moves[0]);
-                  u.queue = perilPicked.moves.slice(1);
-                  if (perilPicked.moves[0].peril) {
-                    say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
-                  }
+                  u.a = startAtk(spChoice.moves[0]);
+                  u.queue = spChoice.moves.slice(1);
                 } else {
-                  let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  // Gate Crimson Tempest signature combo behind its own cooldown
-                  if (chosen.combo.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns.crimson_tempest || 0) > 0) {
-                    u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest';
-                    chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  }
-                  if (chosen.combo.id === 'takeshi_p2_crimson_tempest') {
-                    u.specialCooldowns.crimson_tempest = TAKESHI_CRIMSON_TEMPEST_COOLDOWN;
-                  }
+                  const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
                   u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                  u.takeshiLastHadFeint = false;
+                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
                   u.a = startAtk(chosen.firstMove);
                   u.queue = chosen.queuedMoves;
+                  if (hasObsHeal) u.bossAI.counterCd = 2.4;
+                }
+              } else {
+                // Moderate special attack frequency (Phase 2 specials + shared Wind Blade)
+                const trySpecial = Math.random() < (u.phase >= 2 ? 0.24 : 0.14);
+                const spPicked = trySpecial
+                  ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                  : null;
+                if (spPicked) {
+                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                  u.lastSpecialId = spPicked.id;
+                  u.lastWasPerilous = false;
+                  u.takeshiLastHadFeint = false;
+                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
+                  u.bossAI.activeComboId = null;
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                } else {
+                  const perilPicked = selectTakeshiPerilous(
+                    u.phase,
+                    !!u.lastWasPerilous,
+                    bCtx.playerAirborne,
+                    bCtx.playerGuarding,
+                    u.bossAI.obsJump,
+                    d,
+                    u.reach,
+                    Math.random,
+                    u.takeshiPerilCd || 0
+                  );
+                  if (perilPicked) {
+                    u.lastWasPerilous = true;
+                    u.takeshiLastHadFeint = false;
+                    u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
+                    u.bossAI.activeComboId = null;
+                    u.a = startAtk(perilPicked.moves[0]);
+                    u.queue = perilPicked.moves.slice(1);
+                    if (perilPicked.moves[0].peril) {
+                      say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
+                    }
+                  } else if (
+                    shouldTakeshiFakeSheath(
+                      u.takeshiCombosSinceFeint || 0,
+                      !!u.takeshiLastHadFeint,
+                      false
+                    )
+                  ) {
+                    // Protocol §15.5: Empty-sheath bait (max 1 per 3 combos, never back-to-back, never with perilous)
+                    u.takeshiPendingFakeSheath = 0.42;
+                    u.takeshiCombosSinceFeint = 0;
+                    u.takeshiLastHadFeint = true;
+                    sound(2400, 0.045);
+                    burst(fp.clone().setY(fp.y + 1.0 * y.sc), 2100, 0.04, 0xfff4d0);
+                  } else if (
+                    u.phase >= 2 &&
+                    d > u.reach + 1.8 &&
+                    d <= u.reach + 4.0 &&
+                    u.bossAI.lastComboId !== 'takeshi_p1_wind_piercer' &&
+                    Math.random() < 0.22
+                  ) {
+                    // Protocol §16.11: Shared Phase 2 bridge using Wind Piercer (keeps p2.comboIds at 6)
+                    const bridge = getTakeshiWindPiercerBridge(u.reach);
+                    u.lastWasPerilous = false;
+                    u.takeshiLastHadFeint = false;
+                    u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
+                    u.bossAI.activeComboId = null;
+                    u.bossAI.lastComboId = bridge.id;
+                    u.a = startAtk(bridge.moves[0]);
+                    u.queue = bridge.moves.slice(1);
+                  } else {
+                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    // Gate Crimson Tempest signature combo behind its own cooldown
+                    if (chosen.combo.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns.crimson_tempest || 0) > 0) {
+                      u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest';
+                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    }
+                    if (chosen.combo.id === 'takeshi_p2_crimson_tempest') {
+                      u.specialCooldowns.crimson_tempest = TAKESHI_CRIMSON_TEMPEST_COOLDOWN;
+                    }
+                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                    const delayed = shouldTakeshiDelayOpener(hasPeril, !!u.takeshiLastHadFeint);
+                    const firstMv = delayed
+                      ? { ...chosen.firstMove, w: chosen.firstMove.w + TAKESHI_OPENER_FEINT_DELAY }
+                      : chosen.firstMove;
+                    if (delayed) {
+                      u.takeshiCombosSinceFeint = 0;
+                      u.takeshiLastHadFeint = true;
+                    } else {
+                      u.takeshiLastHadFeint = false;
+                      u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
+                    }
+                    u.lastWasPerilous = hasPeril;
+                    u.a = startAtk(firstMv);
+                    u.queue = chosen.queuedMoves;
+                  }
                 }
               }
             }
           } else if (u.type === GORO_ID && bossProfSel && u.bossAI) {
             const bCtx = buildBossCtx(f, d, to);
             if (!u.specialCooldowns) u.specialCooldowns = {};
-            const hasObsHeal = bCtx.playerHealing && shouldGoroPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
-            const retAct = bCtx.playerRetreating
-              ? chooseGoroRetreatReaction(d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
-              : 'none';
-            if (retAct === 'charge') {
-              const chChoice = selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId);
-              if (chChoice && chChoice.id === 'sp_colossus_charge') {
-                u.specialCooldowns[chChoice.id] = chChoice.cooldown;
-                u.lastSpecialId = chChoice.id;
-                u.lastWasPerilous = false;
-                u.bossAI.activeComboId = null;
-                u.goroChargeYaw = undefined;
-                u.a = startAtk(chChoice.moves[0]);
-                u.queue = chChoice.moves.slice(1);
-              } else {
+            // Protocol §19.5: 2 consecutive prosthetic tools trigger Pursuit combo
+            if ((u.goroConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+              u.goroConsecTools = 0;
+              u.goroConsecToolTimer = 0;
+              const pursuit = getGoroDoubleToolPursuit(u.phase, u.reach);
+              u.lastWasPerilous = false;
+              u.goroLastHadFeint = false;
+              u.goroChargeYaw = undefined;
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.lastComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('غورو يعاقب الأدوات المتكررة بسلسلة ملاحقة!', 1.0);
+            } else {
+              const hasObsHeal = bCtx.playerHealing && shouldGoroPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
+              const retAct = bCtx.playerRetreating
+                ? chooseGoroRetreatReaction(d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
+                : 'none';
+              if (retAct === 'charge' && (u.goroPostComboSpecialCd || 0) <= 0) {
+                const chChoice = selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId);
+                if (chChoice && chChoice.id === 'sp_colossus_charge') {
+                  u.specialCooldowns[chChoice.id] = chChoice.cooldown;
+                  u.lastSpecialId = chChoice.id;
+                  u.lastWasPerilous = false;
+                  u.goroLastHadFeint = false;
+                  u.bossAI.activeComboId = null;
+                  u.goroChargeYaw = undefined;
+                  u.a = startAtk(chChoice.moves[0]);
+                  u.queue = chChoice.moves.slice(1);
+                } else {
+                  const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                  u.goroLastHadFeint = false;
+                  u.a = startAtk(chosen.firstMove);
+                  u.queue = chosen.queuedMoves;
+                }
+              } else if (hasObsHeal) {
                 const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
                 u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                u.goroLastHadFeint = false;
                 u.a = startAtk(chosen.firstMove);
                 u.queue = chosen.queuedMoves;
+                u.bossAI.counterCd = 2.6;
+              } else {
+                const trySpecial = (u.goroPostComboSpecialCd || 0) <= 0 && Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
+                const spPicked = trySpecial
+                  ? selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                  : null;
+                if (spPicked) {
+                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                  u.lastSpecialId = spPicked.id;
+                  u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                  u.goroLastHadFeint = false;
+                  u.bossAI.activeComboId = null;
+                  u.goroChargeYaw = undefined;
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                  if (spPicked.moves[0].peril) {
+                    say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
+                  }
+                } else {
+                  const perilPicked = selectGoroPerilous(
+                    u.phase,
+                    !!u.lastWasPerilous,
+                    bCtx.playerAirborne,
+                    bCtx.playerGuarding,
+                    u.bossAI.obsJump,
+                    d,
+                    u.reach,
+                    Math.random,
+                    u.goroPerilCd || 0
+                  );
+                  if (perilPicked) {
+                    u.lastWasPerilous = true;
+                    u.goroLastHadFeint = false;
+                    u.bossAI.activeComboId = null;
+                    u.a = startAtk(perilPicked.moves[0]);
+                    u.queue = perilPicked.moves.slice(1);
+                    if (perilPicked.moves[0].peril) {
+                      say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
+                    }
+                  } else {
+                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    // Gate signature Combo 6 behind its own cooldown (distinct from Special 6.3!)
+                    if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns.goro_wrath_combo || 0) > 0) {
+                      u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant';
+                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    }
+                    if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant') {
+                      u.specialCooldowns.goro_wrath_combo = GORO_WRATH_COMBO_COOLDOWN;
+                    }
+                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                    const delayed = shouldGoroDelayOpener(hasPeril, !!u.goroLastHadFeint);
+                    const firstMv = delayed
+                      ? { ...chosen.firstMove, w: chosen.firstMove.w + GORO_OPENER_FEINT_DELAY, feintPause: GORO_OPENER_FEINT_DELAY }
+                      : chosen.firstMove;
+                    if (delayed) {
+                      u.goroLastHadFeint = true;
+                      sound(165, 0.09);
+                    } else {
+                      u.goroLastHadFeint = false;
+                    }
+                    u.lastWasPerilous = hasPeril;
+                    u.a = startAtk(firstMv);
+                    u.queue = chosen.queuedMoves;
+                    if (chosen.firstMove.peril) {
+                      say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                    }
+                  }
+                }
               }
+            }
+          } else if (u.type === KUROGANE_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            const hasObsHeal = bCtx.playerHealing && shouldKuroganePunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
+            const retCtr = bCtx.playerRetreating
+              ? chooseKuroganeRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.kuroganeLastCounterId)
+              : null;
+            const whiffCtr = !retCtr && bCtx.playerWhiffRecent && u.bossAI.counterCd <= 0 && Math.random() < 0.48
+              ? selectKuroganeCounter(u.phase, 'whiff', u.kuroganeLastCounterId, d, bCtx.hasLOS)
+              : null;
+            if ((u.kuroganeConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
+              u.kuroganeConsecTools = 0;
+              u.kuroganeConsecToolTimer = 0;
+              const pursuit = getKuroganeDoubleToolPursuit(u.phase, u.reach);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('كوروغانيه يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
+            } else if (
+              u.phase === 1 &&
+              u.shieldUp &&
+              (u.shieldBroken || 0) <= 0 &&
+              (u.kuroganeCloseHoldT || 0) >= KUROGANE_CLOSE_BASH_TRIG &&
+              bCtx.hasLOS
+            ) {
+              // Protocol §6.3: «دفعة الدرع» — hugging close 2s triggers shield bash -> thrust pushback
+              u.kuroganeCloseHoldT = 0;
+              const bashCombo = getKuroganeShieldBashCombo();
+              u.bossAI.activeComboId = bashCombo.id;
+              u.bossAI.stepIdx = 0;
+              u.lastWasPerilous = true;
+              u.a = startAtk(bashCombo.moves[0]);
+              u.queue = bashCombo.moves.slice(1);
+              say('🛡 دفعة الدرع! ابتعد أو استعد لميكيري!', 1.05);
+            } else if (retCtr) {
+              u.kuroganeLastCounterId = retCtr.id;
+              u.bossAI.activeComboId = retCtr.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.6;
+              u.lastWasPerilous = retCtr.moves.some((m) => !!m.peril);
+              u.goroChargeYaw = undefined;
+              u.a = startAtk(retCtr.moves[0]);
+              u.queue = retCtr.moves.slice(1);
+            } else if (whiffCtr) {
+              u.kuroganeLastCounterId = whiffCtr.id;
+              u.bossAI.activeComboId = whiffCtr.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = whiffCtr.moves.some((m) => !!m.peril);
+              u.goroChargeYaw = undefined;
+              u.a = startAtk(whiffCtr.moves[0]);
+              u.queue = whiffCtr.moves.slice(1);
+              if (whiffCtr.moves[0].peril === 3) say('طعنة خطيرة: اندفع نحوها (ميكيري)!', 0.95);
             } else if (hasObsHeal) {
               const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
               u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
@@ -7275,9 +9625,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               u.queue = chosen.queuedMoves;
               u.bossAI.counterCd = 2.6;
             } else {
-              const trySpecial = Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
+              const trySpecial =
+                (u.kuroganePostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.16);
               const spPicked = trySpecial
-                ? selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
+                ? selectKuroganeSpecial(
+                    u.phase,
+                    d,
+                    bCtx.hasLOS,
+                    u.specialCooldowns,
+                    u.lastSpecialId,
+                    Math.random,
+                    u.kuroganeWavePistolCd || 0
+                  )
                 : null;
               if (spPicked) {
                 u.specialCooldowns[spPicked.id] = spPicked.cooldown;
@@ -7289,40 +9649,604 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                 u.queue = spPicked.moves.slice(1);
                 if (spPicked.moves[0].peril) {
                   say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
+                } else if (spPicked.id === 'sp_iron_fortress') {
+                  say('🛡 كوروغانيه يتخذ وقفة الحصن الحديدي!', 1.0);
                 }
               } else {
-                const perilPicked = selectGoroPerilous(
-                  u.phase,
-                  !!u.lastWasPerilous,
-                  bCtx.playerAirborne,
-                  bCtx.playerGuarding,
-                  u.bossAI.obsJump,
-                  d,
-                  u.reach
-                );
-                if (perilPicked) {
-                  u.lastWasPerilous = true;
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                const wavePistolBlocked = (u.kuroganeWavePistolCd || 0) > 0;
+                const comboHasPistol =
+                  !!chosen.firstMove.pistolShot || chosen.queuedMoves.some((m) => !!m.pistolShot);
+                if (
+                  (chosen.combo.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns.kurogane_fivefold || 0) > 0) ||
+                  (wavePistolBlocked && comboHasPistol)
+                ) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                if (chosen.combo.id === 'kurogane_p3_fivefold_gunfire') {
+                  u.specialCooldowns.kurogane_fivefold = KUROGANE_FIVEFOLD_COMBO_COOLDOWN;
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const hasPistol = !!chosen.firstMove.pistolShot || chosen.queuedMoves.some((m) => !!m.pistolShot);
+                const delayOpener = shouldKuroganeDelayOpener(hasPeril, hasPistol, !!u.kuroganeLastHadFeint);
+                u.kuroganeLastHadFeint = delayOpener;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + KUROGANE_OPENER_FEINT_DELAY, feintPause: KUROGANE_OPENER_FEINT_DELAY }
+                  : chosen.firstMove;
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === SUIGETSU_ID && bossProfSel && u.bossAI) {
+            // Protocol §12.10 / §15.8: enforce 0.4s post-blink safety delay before attacking
+            if ((u.suigetsuPostBlinkCd || 0) > 0) {
+              u.cd = Math.max(u.cd, u.suigetsuPostBlinkCd || 0);
+            } else {
+              const bCtx = buildBossCtx(f, d, to);
+              if (!u.specialCooldowns) u.specialCooldowns = {};
+              if ((u.suigetsuConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+                // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
+                u.suigetsuConsecTools = 0;
+                u.suigetsuConsecToolTimer = 0;
+                const pursuit = getSuigetsuDoubleToolPursuit(u.phase, u.reach);
+                u.bossAI.activeComboId = pursuit.id;
+                u.bossAI.stepIdx = 0;
+                u.bossAI.counterCd = 2.4;
+                const chimes = getSuigetsuBellChimeCount(pursuit);
+                if (chimes > 0) {
+                  for (let ci = 0; ci < chimes; ci++) {
+                    later(() => {
+                      sound(740, 0.14);
+                      sound(1480, 0.08);
+                    }, ci * 115);
+                  }
+                  burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
+                  say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
+                } else {
+                  say('سويغيتسو يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
+                }
+                u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+                u.a = startAtk(pursuit.moves[0]);
+                u.queue = pursuit.moves.slice(1);
+              } else {
+                const trySpecial =
+                  (u.suigetsuPostComboSpecialCd || 0) <= 0 &&
+                  Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.15);
+                const spPicked = trySpecial
+                  ? selectSuigetsuSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
+                  : null;
+                if (spPicked) {
+                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                  u.lastSpecialId = spPicked.id;
+                  u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
                   u.bossAI.activeComboId = null;
-                  u.a = startAtk(perilPicked.moves[0]);
-                  u.queue = perilPicked.moves.slice(1);
-                  if (perilPicked.moves[0].peril) {
-                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
+                  if (spPicked.id === 'sp_blink_strike') {
+                    const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
+                    const dest = pickSuigetsuBlinkDest(
+                      fp.x,
+                      fp.z,
+                      P.position.x,
+                      P.position.z,
+                      P.rotation.y,
+                      arenaSession ? undefined : u.y.arena,
+                      sDir,
+                      4.6
+                    );
+                    if (!blocked(dest.x, dest.z, 0.45, fp.y)) {
+                      burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
+                      fp.x = dest.x;
+                      fp.z = dest.z;
+                      burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
+                    }
+                    u.suigetsuPostBlinkCd = SUIGETSU_POST_BLINK_SAFETY;
+                    u.cd = Math.max(u.cd, SUIGETSU_POST_BLINK_SAFETY + 0.05);
+                    say('⚠ انتقال آني!', 0.95);
+                    later(() => {
+                      if (!u.dead && u.st === 'chase' && u.hurt <= 0 && u.broken <= 0 && u.shock <= 0 && !u.a) {
+                        u.a = startAtk(spPicked.moves[0]);
+                        u.queue = spPicked.moves.slice(1);
+                        say('طعنة خطيرة: اندفع نحوها (ميكيري)!', 0.95);
+                      }
+                    }, SUIGETSU_POST_BLINK_SAFETY * 1000);
+                  } else {
+                    u.a = startAtk(spPicked.moves[0]);
+                    u.queue = spPicked.moves.slice(1);
+                    if (spPicked.moves[0].peril) {
+                      say(['', 'خطر: ابتعد عن موجة الرعب!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السماء: اقفز واقطع في الجو!'][spPicked.moves[0].peril], 0.95);
+                    }
                   }
                 } else {
                   let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  // Gate signature Combo 6 behind its own cooldown (distinct from Special 6.3!)
-                  if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns.goro_wrath_combo || 0) > 0) {
-                    u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant';
+                  if ((u.suigetsuPerilCd || 0) > 0 && chosen.firstMove.peril) {
+                    u.bossAI.lastComboId = chosen.combo.id;
                     chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
                   }
-                  if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant') {
-                    u.specialCooldowns.goro_wrath_combo = GORO_WRATH_COMBO_COOLDOWN;
+                  const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                  const hasBolt = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
+                  const delayOpener = shouldSuigetsuDelayOpener(hasPeril, hasBolt, !!u.suigetsuLastHadFeint);
+                  u.suigetsuLastHadFeint = delayOpener;
+                  const firstMove = delayOpener
+                    ? { ...chosen.firstMove, w: chosen.firstMove.w + SUIGETSU_OPENER_FEINT_DELAY, feintPause: SUIGETSU_OPENER_FEINT_DELAY }
+                    : chosen.firstMove;
+                  const chimes = getSuigetsuBellChimeCount(chosen.combo);
+                  if (chimes > 0) {
+                    for (let ci = 0; ci < chimes; ci++) {
+                      later(() => {
+                        sound(740, 0.14);
+                        sound(1480, 0.08);
+                      }, ci * 115);
+                    }
+                    burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
+                    say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
+                  } else if (chosen.firstMove.peril) {
+                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
                   }
-                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                  u.a = startAtk(chosen.firstMove);
+                  u.lastWasPerilous = hasPeril;
+                  u.a = startAtk(firstMove);
                   u.queue = chosen.queuedMoves;
-                  if (chosen.firstMove.peril) {
-                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === KAIEN_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            if ((u.kaienConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
+              u.kaienConsecTools = 0;
+              u.kaienConsecToolTimer = 0;
+              const pursuit = getKaienDoubleToolPursuit(u.phase, u.reach);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('كايين يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
+            } else {
+              const trySpecial =
+                (u.kaienPostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
+              const spPicked = trySpecial
+                ? selectKaienSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                if (spPicked.id === 'sp_fleet_cannon') {
+                  u.aimKind = 'cannon';
+                  u.aimT = 0;
+                  u.aimDur = 1.05;
+                  say('⚠ أميرال المدّ كايين يُلقّم مدفع الأسطول!', 1.05);
+                } else {
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                  if (spPicked.id === 'sp_anchor_pull') {
+                    say('⚓ سحب المرساة! اقفز فوق السلسلة!', 1.05);
+                  } else if (spPicked.moves[0].peril) {
+                    say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
+                  }
+                }
+              } else {
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                if ((u.kaienPerilCd || 0) > 0 && chosen.firstMove.peril) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const combosSince = u.kaienCombosSinceFeint || 0;
+                const delayOpener = shouldKaienDelayOpener(hasPeril, combosSince);
+                u.kaienCombosSinceFeint = delayOpener ? 0 : combosSince + 1;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + KAIEN_OPENER_FEINT_DELAY, feintPause: KAIEN_OPENER_FEINT_DELAY }
+                  : chosen.firstMove;
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === SHINOBU_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            u.shinobuComboPoisonAccum = 0;
+            u.shinobuRhythmShiftsInCombo = 0;
+            if ((u.shinobuConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit (extra pressure on slow tools)
+              const usedSlow = !!u.shinobuLastSlowTool;
+              u.shinobuConsecTools = 0;
+              u.shinobuConsecToolTimer = 0;
+              u.shinobuLastSlowTool = false;
+              u.shinobuLastBlinked = false;
+              const pursuit = getShinobuDoubleToolPursuit(u.phase, u.reach, usedSlow);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.2;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say(
+                usedSlow
+                  ? '⚡ شينوبو تعاقب الأدوات البطيئة بملاحقة خاطفة!'
+                  : 'شينوبو تعاقب استخدام الأدوات المتكرر بملاحقة!',
+                1.05
+              );
+            } else {
+              const trySpecial =
+                (u.shinobuPostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 3 ? 0.28 : u.phase === 2 ? 0.24 : 0.18);
+              const spPicked = trySpecial
+                ? selectShinobuSpecial(
+                    u.phase,
+                    d,
+                    bCtx.enemyPoRatio,
+                    bCtx.hasLOS,
+                    u.specialCooldowns,
+                    u.lastSpecialId,
+                    !!u.shinobuLastBlinked,
+                    Math.random
+                  )
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                if (spPicked.id === 'sp_venom_flask') {
+                  u.shinobuLastBlinked = false;
+                  u.aimKind = 'venom';
+                  u.aimT = 0;
+                  u.aimDur = 0.58;
+                  say('☣ شينوبو ترمي قارورة سمّ الضباب!', 0.95);
+                } else if (spPicked.id === 'sp_mist_vanish') {
+                  const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
+                  const dest = pickShinobuBlinkDest(
+                    fp.x,
+                    fp.z,
+                    P.position.x,
+                    P.position.z,
+                    P.rotation.y,
+                    arenaSession ? undefined : u.y.arena,
+                    sDir,
+                    4.6
+                  );
+                  if (!blocked(dest.x, dest.z, 0.45, fp.y)) {
+                    const oldX = fp.x;
+                    const oldZ = fp.z;
+                    burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0x52e86a);
+                    for (let step = 1; step <= 4; step++) {
+                      const frac = step / 5;
+                      burst(V(oldX + (dest.x - oldX) * frac, fp.y + 1.1 + step * 0.15, oldZ + (dest.z - oldZ) * frac), 420, 0.07, 0x3cff80);
+                    }
+                    fp.x = dest.x;
+                    fp.z = dest.z;
+                    burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0x52e86a);
+                  }
+                  u.shinobuJustVanishedT = SHINOBU_VANISH_EXPOSE_WINDOW;
+                  u.shinobuLastBlinked = true;
+                  sound(680, 0.11);
+                  say(`🍃 اهتزّ الخيزران نحو ${dest.dirLabel} — شينوبو تنقضّ بعد الاختفاء!`, 1.05);
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                } else if (spPicked.id === 'sp_shadow_dance') {
+                  // Protocol §6 & §17.7: 3 shadow silhouettes (2 decoys + 1 real with footstep sound)
+                  u.shinobuLastBlinked = false;
+                  spawnShinobuShadowClones(fp.x, fp.y, fp.z, P.position.x, P.position.z);
+                  sound(320, 0.08);
+                  later(() => sound(240, 0.07), 115);
+                  burst(fp.clone().setY(fp.y + 1.25 * y.sc), 480, 0.08, 0x3cff80);
+                  say('👣 رقصة الألف ظل! اتبع صوت الخطوات لكشف شينوبو الحقيقية!', 1.25);
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                }
+              } else {
+                u.shinobuLastBlinked = false;
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                if ((u.shinobuPerilCd || 0) > 0 && chosen.firstMove.peril) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const delayOpener = shouldShinobuDelayOpener(hasPeril, !!u.shinobuLastHadFeint);
+                u.shinobuLastHadFeint = delayOpener;
+                if (delayOpener) u.shinobuRhythmShiftsInCombo = 1;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + SHINOBU_OPENER_FEINT_DELAY, feintPause: SHINOBU_OPENER_FEINT_DELAY }
+                  : chosen.firstMove;
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === HOMURA_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            if ((u.homuraConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.6) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
+              u.homuraConsecTools = 0;
+              u.homuraConsecToolTimer = 0;
+              const pursuit = getHomuraDoubleToolPursuit(u.phase, u.reach);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('🔥 هومورا يعاقب استخدام الأدوات المتكرر بملاحقة مشتعلة!', 1.0);
+            } else {
+              const trySpecial =
+                (u.homuraPostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.16);
+              const spPicked = trySpecial
+                ? selectHomuraSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                if (spPicked.id === 'sp_ember_shell') {
+                  u.aimKind = 'cannon';
+                  u.aimT = 0;
+                  u.aimDur = 1.05;
+                  say('⚠ هومورا يُلقّم مدفع الجمر! اقفز أو صدّ القذيفة!', 1.05);
+                } else {
+                  u.a = startAtk(spPicked.moves[0]);
+                  u.queue = spPicked.moves.slice(1);
+                  if (spPicked.id === 'sp_ground_eruption') {
+                    say('🌋 هومورا يغرس سيف الجحيم! استعد للقفز والابتعاد!', 1.05);
+                  } else if (spPicked.moves[0].peril) {
+                    say(['', 'خطر: ابتعد واقفز فوق موجة الجمر!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
+                  }
+                }
+              } else {
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                if ((u.homuraPerilCd || 0) > 0 && chosen.firstMove.peril) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const delayOpener = shouldHomuraDelayOpener(hasPeril, !!u.homuraLastHadFeint);
+                u.homuraLastHadFeint = delayOpener;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + HOMURA_OPENER_FEINT_DELAY, feintPause: HOMURA_OPENER_FEINT_DELAY }
+                  : chosen.firstMove;
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد واقفز فوق موجة الجمر!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === HAYATE_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            if ((u.hayateConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
+              u.hayateConsecTools = 0;
+              u.hayateConsecToolTimer = 0;
+              const pursuit = getHayateDoubleToolPursuit(u.phase, u.reach);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('⚡ هاياتي يعاقب استخدام الأدوات المتكرر بسلسلة ملاحقة!', 1.0);
+            } else {
+              const trySpecial =
+                (u.hayatePostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 3 ? 0.25 : u.phase === 2 ? 0.21 : 0.17);
+              const spPicked = trySpecial
+                ? selectHayateSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                u.a = startAtk(spPicked.moves[0]);
+                u.queue = spPicked.moves.slice(1);
+                if (spPicked.id === 'sp_fan_gust') {
+                  say('🌪 هاياتي يلوّح بمروحة العاصفة — استعد لهبّة تدفعك!', 0.95);
+                } else if (spPicked.moves[0].peril) {
+                  say(['', 'خطر: ابتعد واقفز فوق موجة السحق!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السيف: اقفز واقطع في الجو لردّها!'][spPicked.moves[0].peril], 0.95);
+                }
+              } else {
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                if ((u.hayatePerilCd || 0) > 0 && chosen.firstMove.peril) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
+                const delayOpener = shouldHayateDelayOpener(hasPeril, hasLightning, !!u.hayateLastHadFeint);
+                u.hayateLastHadFeint = delayOpener;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + HAYATE_OPENER_FEINT_DELAY, feintPause: HAYATE_OPENER_FEINT_DELAY }
+                  : chosen.firstMove;
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السيف: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === OBORO_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            if ((u.oboroConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
+              // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit combo
+              u.oboroConsecTools = 0;
+              u.oboroConsecToolTimer = 0;
+              const pursuit = getOboroDoubleToolPursuit(u.phase, u.reach);
+              u.bossAI.activeComboId = pursuit.id;
+              u.bossAI.stepIdx = 0;
+              u.bossAI.counterCd = 2.4;
+              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+              u.a = startAtk(pursuit.moves[0]);
+              u.queue = pursuit.moves.slice(1);
+              say('🕯 أوبورو يعاقب استخدام الأدوات المتكرر بملاحقة طيفية!', 1.05);
+            } else {
+              const trySpecial =
+                (u.oboroPostComboSpecialCd || 0) <= 0 &&
+                Math.random() < (u.phase >= 3 ? 0.25 : u.phase === 2 ? 0.21 : 0.18);
+              const spPicked = trySpecial
+                ? selectOboroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, !!u.oboroVanishDisabled, Math.random)
+                : null;
+              if (spPicked) {
+                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                u.lastSpecialId = spPicked.id;
+                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                u.bossAI.activeComboId = null;
+                if (spPicked.id === 'sp_spectral_shift' && !u.oboroVanishDisabled) {
+                  const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
+                  const safeDest = pickOboroBlinkDest(
+                    fp.x,
+                    fp.z,
+                    P.position.x,
+                    P.position.z,
+                    P.rotation.y,
+                    arenaSession ? undefined : u.y.arena,
+                    sDir,
+                    (cx, cz) => blocked(cx, cz, 0.45, fp.y),
+                    4.4
+                  );
+                  showOboroTorchShadowCues(safeDest.x, safeDest.z);
+                  burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
+                  fp.x = safeDest.x;
+                  fp.z = safeDest.z;
+                  burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
+                  u.oboroJustReappearedT = OBORO_REAPPEAR_EXPOSE_WINDOW;
+                  say(`🕯 انتقال طيفي! ظلال المشاعل تشير إلى ${safeDest.dirLabel}!`, 1.05);
+                }
+                u.a = startAtk(spPicked.moves[0]);
+                u.queue = spPicked.moves.slice(1);
+                if (spPicked.moves[0].oboroGrab) {
+                  say('💀 قبضة الحارس أوبورو! راوغها بالمراوغة لا بالصد!', 1.05);
+                } else if (spPicked.moves[0].peril) {
+                  say(['', 'خطر: ابتعد واقفز فوق موجة الرعب!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][spPicked.moves[0].peril], 0.95);
+                }
+              } else {
+                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                if ((u.oboroPerilCd || 0) > 0 && chosen.firstMove.peril) {
+                  u.bossAI.lastComboId = chosen.combo.id;
+                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                }
+                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
+                const delayOpener = shouldOboroDelayOpener(hasPeril, hasLightning, !!u.oboroLastHadFeint);
+                u.oboroLastHadFeint = delayOpener;
+                const firstMove = delayOpener
+                  ? { ...chosen.firstMove, w: chosen.firstMove.w + OBORO_OPENER_FEINT_DELAY, feintPause: OBORO_OPENER_FEINT_DELAY, oboroPhantomFeint: true }
+                  : chosen.firstMove;
+                if (delayOpener) {
+                  spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.0, 0xc864ff, 0.24);
+                  burst(fp.clone().setY(fp.y + 1.2 * y.sc), 380, 0.05, 0xe080ff);
+                }
+                u.lastWasPerilous = hasPeril;
+                u.a = startAtk(firstMove);
+                u.queue = chosen.queuedMoves;
+                if (chosen.firstMove.peril) {
+                  say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
+                }
+              }
+            }
+          } else if (u.type === KAGE_ID && bossProfSel && u.bossAI) {
+            const bCtx = buildBossCtx(f, d, to);
+            if (!u.specialCooldowns) u.specialCooldowns = {};
+            // Protocol §12.10: Edge limit — after 2 consecutive combos near arena edge, hop away & reset
+            if (bCtx.nearArenaEdge && (u.kageEdgeComboCount || 0) >= KAGE_MAX_EDGE_COMBOS) {
+              u.kageEdgeComboCount = 0;
+              u.hop = 0.34;
+              u.cd = 0.85;
+            } else {
+              u.kageEdgeComboCount = bCtx.nearArenaEdge ? (u.kageEdgeComboCount || 0) + 1 : 0;
+              if ((u.kageConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
+                // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit combo
+                u.kageConsecTools = 0;
+                u.kageConsecToolTimer = 0;
+                const pursuit = getKageDoubleToolPursuit(u.phase, u.reach);
+                u.bossAI.activeComboId = pursuit.id;
+                u.bossAI.stepIdx = 0;
+                u.bossAI.counterCd = 2.4;
+                u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
+                u.a = startAtk(pursuit.moves[0]);
+                u.queue = pursuit.moves.slice(1);
+                say('⚔ الشوغون كاغي يعاقب استخدام الأدوات المتكرر باندفاع قاطع!', 1.05);
+              } else {
+                const memSig =
+                  (u.kagePostComboSpecialCd || 0) <= 0 &&
+                  u.kageMemoryUsedPhase !== u.phase &&
+                  Math.random() < 0.38
+                    ? selectKageMemorySignature(u.phase, u.kageMemoryUsedPhase, bCtx.hasLOS, d)
+                    : null;
+                if (memSig) {
+                  u.kageMemoryUsedPhase = u.phase;
+                  u.bossAI.activeComboId = null;
+                  u.lastWasPerilous = !!memSig.move.peril;
+                  if (memSig.move.hopUp) {
+                    u.jumpVy = memSig.move.hopUp;
+                    u.jumpY = 0.05;
+                  }
+                  u.a = startAtk(memSig.move);
+                  u.queue = [];
+                  spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.4, 0xffc850, 0.3);
+                  burst(fp.clone().setY(fp.y + 1.25 * y.sc), 960, 0.09, 0xffc850);
+                  say(`★ ${memSig.title}!`, 1.45);
+                } else {
+                  const trySpecial =
+                    (u.kagePostComboSpecialCd || 0) <= 0 &&
+                    Math.random() < (u.phase >= 3 ? 0.28 : u.phase === 2 ? 0.22 : 0.18);
+                  const spPicked = trySpecial
+                    ? selectKageSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, !!u.kageBarrierActive, Math.random)
+                    : null;
+                  if (spPicked) {
+                    u.specialCooldowns[spPicked.id] = spPicked.cooldown;
+                    u.lastSpecialId = spPicked.id;
+                    u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
+                    u.bossAI.activeComboId = null;
+                    u.a = startAtk(spPicked.moves[0]);
+                    u.queue = spPicked.moves.slice(1);
+                    if (spPicked.moves[0].peril) {
+                      say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ برق الخسوف: اقفز في الجو لردّه!'][spPicked.moves[0].peril], 0.95);
+                    }
+                  } else {
+                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    if ((u.kagePerilCd || 0) > 0 && chosen.firstMove.peril) {
+                      u.bossAI.lastComboId = chosen.combo.id;
+                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
+                    }
+                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
+                    const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
+                    const delayOpener = shouldKageDelayOpener(hasPeril, hasLightning, !!u.kageLastHadFeint);
+                    u.kageLastHadFeint = delayOpener;
+                    const firstMove = delayOpener
+                      ? { ...chosen.firstMove, w: chosen.firstMove.w + KAGE_OPENER_FEINT_DELAY, feintPause: KAGE_OPENER_FEINT_DELAY }
+                      : chosen.firstMove;
+                    u.lastWasPerilous = hasPeril;
+                    if (firstMove.hopUp) {
+                      u.jumpVy = firstMove.hopUp;
+                      u.jumpY = 0.05;
+                    }
+                    u.a = startAtk(firstMove);
+                    u.queue = chosen.queuedMoves;
+                    if (chosen.firstMove.peril) {
+                      say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ برق الخسوف: اقفز في الجو لردّه!'][chosen.firstMove.peril], 0.95);
+                    }
                   }
                 }
               }
@@ -7404,7 +10328,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       : danger
         ? a!.k.peril === 4
           ? THUNDER
-          : DANGER
+          : u.type === TAKESHI_ID || u.type === SHINOBU_ID
+            ? a!.k.peril === 2
+              ? DANGER_SWEEP
+              : DANGER_THRUST
+            : u.type === GORO_ID || u.type === KUROGANE_ID || u.type === SUIGETSU_ID || u.type === KAIEN_ID || u.type === HOMURA_ID || u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID
+              ? a!.k.peril === 1
+                ? DANGER_SLAM
+                : a!.k.peril === 2
+                  ? DANGER_SWEEP
+                  : DANGER_THRUST
+              : DANGER
         : u.aimKind === 'bolt'
           ? THUNDER
           : u.aimKind
@@ -7457,6 +10391,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     if (dSq <= 1764 && u.arms.length > 0 && u.sw.visible) {
       const atkMode = a ? a.k.m || 0 : 0;
+      const goroFeintPose =
+        u.type === GORO_ID && a && a.t < a.k.w && (a.k.feintPause || 0) > 0
+          ? [want[0], want[1] + 0.16, want[2], want[3], Math.min(2.85, want[4] + 0.22)]
+          : want;
       if (u.sw2 && u.sw2.visible && u.arms.length > 1) {
         if (atkMode === 1) {
           u.cur = mix(u.cur, GUARD, Math.min(1, dt * 14));
@@ -7477,12 +10415,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         ((a && !!a.k.oneHand) || (!a && u.bossAI?.defenseState === 'blocking' && !!u.goroBlockOneHand))
       ) {
         // Goro Phase 2 visual 1H kanabo grip (fast strikes & light-attack Normal Block) with braced off-hand
-        u.cur = a ? want : mix(u.cur, want, Math.min(1, dt * 14));
+        u.cur = a ? goroFeintPose : mix(u.cur, want, Math.min(1, dt * 14));
         hold(f, u.sw, u.cur, [u.arms[0]], u.b);
         u.arms[1].s.rotation.set(0.35, 0, -0.35);
         u.arms[1].e.rotation.set(-0.55, 0, 0);
       } else {
-        u.cur = a ? want : mix(u.cur, want, Math.min(1, dt * 14));
+        u.cur = a ? goroFeintPose : mix(u.cur, want, Math.min(1, dt * 14));
         hold(f, u.sw, u.cur, u.arms, u.b);
       }
     }
@@ -7622,10 +10560,29 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         const armorFoe = ['sam', 'cap', 'mb_gate', 'mb_east', 'boss', 'oni', 'mb_north', 'rare_oni_hollow', 'rare_village', 'rare_ruins', 'rare_crypt', 'armored_knight', 'colossus_golem'].includes(u.type) || !!bossTac(u.type)?.armorTag;
         u.guards = 0;
         if (hasShieldFor(u)) {
-          u.shieldBroken = 7.0;
-          u.shieldUp = false;
-          u.hurt = Math.max(u.hurt, 1.45);
-          say('💥 الفأس حطّم درع الخصم الحديدي!', 1.2);
+          if (u.type === KUROGANE_ID) {
+            if (u.shieldUp) {
+              const sc = advanceKuroganeShieldCracks(u.kuroganeShieldCracks || 0);
+              u.kuroganeShieldCracks = sc.cracks;
+              if (u.kuroganeCrackMeshes) {
+                u.kuroganeCrackMeshes.forEach((cm, idx) => (cm.visible = u.phase === 1 && idx < sc.cracks));
+              }
+              if (sc.shattered) {
+                u.shieldBroken = KUROGANE_SHIELD_BREAK_DUR;
+                u.shieldUp = false;
+                u.hurt = Math.max(u.hurt, 1.45);
+                say('💥 الفأس حطّم درع كوروغانيه (3/3) — 7 ثوانٍ مكشوف!', 1.35);
+              } else {
+                u.hurt = Math.max(u.hurt, 0.55);
+                say(`💥 الفأس شقّ درع كوروغانيه (${sc.cracks}/3)!`, 1.1);
+              }
+            }
+          } else {
+            u.shieldBroken = 7.0;
+            u.shieldUp = false;
+            u.hurt = Math.max(u.hurt, 1.45);
+            say('💥 الفأس حطّم درع الخصم الحديدي!', 1.2);
+          }
         } else if (u.type === 'colossus_golem') {
           u.vuln = Math.max(u.vuln || 0, 6.5);
           u.ventOpen = Math.max(u.ventOpen || 0, 2.5);
@@ -7642,6 +10599,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         burst(f.position.clone().setY(f.position.y + 1.2), 260, 0.14, waveCol);
       });
       if (formId === 'axe_spark') {
+        igniteOboroTorchesNear(impactPos.x, p.y, impactPos.z, range);
         for (let zi = venomZones.length - 1; zi >= 0; zi--) {
           const vz = venomZones[zi];
           if (Math.hypot(vz.x - impactPos.x, vz.z - impactPos.z) < vz.rad + 2.8) {
@@ -7678,25 +10636,93 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       foes.forEach((f) => {
         const u = f.u;
         if (u.dead || (u.ally && u.ally > 0) || u.broken > 0 || f.position.distanceTo(c) > rad) return;
+        if (u.type === TAKESHI_ID) {
+          // Protocol §19.1: Firecrackers interrupt & open vulnerability ONCE per phase on Takeshi
+          if (u.takeshiFirecrackerPhase === u.phase) {
+            addPo(u, 6 * u.y.pm);
+            say('تاكيشي تكيف مع المفرقعات في هذه المرحلة!', 1.0);
+            return;
+          }
+          u.takeshiFirecrackerPhase = u.phase;
+        }
+        if (u.type === KAGE_ID) {
+          // Protocol §19.1: Firecrackers interrupt & open vulnerability ONCE per phase on Kage
+          if (u.kageFirecrackerPhase === u.phase) {
+            addPo(u, 6 * u.y.pm);
+            say('الشوغون كاغي تكيف مع المفرقعات في هذه المرحلة!', 1.0);
+            return;
+          }
+          u.kageFirecrackerPhase = u.phase;
+        }
+        const kuroganeReloadInterrupt = u.type === KUROGANE_ID && !!(u.a?.k.pistolShot && u.a.t < u.a.k.w);
+        const kaienReloadInterrupt = u.type === KAIEN_ID && u.aimKind === 'cannon';
+        const homuraReloadInterrupt = u.type === HOMURA_ID && u.aimKind === 'cannon';
+        const shinobuVanishReveal = u.type === SHINOBU_ID && (u.shinobuJustVanishedT || 0) > 0;
+        const oboroVanishReveal = u.type === OBORO_ID && (u.oboroJustReappearedT || 0) > 0;
         const isBeast = u.type === 'oni' || u.type === 'mb_north' || u.type === 'rare_oni_hollow' || u.type === 'beast_wolf' || !!bossTac(u.type)?.beastTag;
-        const beastMult = isBeast ? 1.65 : 1;
+        const goroFc = u.type === GORO_ID ? getGoroFirecrackerMultipliers(u.phase) : null;
+        const isSuigetsuFc = u.type === SUIGETSU_ID;
+        const isHayateFc = u.type === HAYATE_ID;
+        const beastMult = goroFc
+          ? goroFc.beastMul
+          : isBeast
+            ? 1.65
+            : isSuigetsuFc
+              ? SUIGETSU_FIRECRACKER_STUN_MUL
+              : isHayateFc
+                ? HAYATE_FIRECRACKER_STARTLE_MUL
+                : shinobuVanishReveal
+                  ? SHINOBU_FIRECRACKER_EXPOSE_MUL
+                  : oboroVanishReveal
+                    ? OBORO_FIRECRACKER_PIN_MUL
+                    : 1;
+        const poFcMul = goroFc ? goroFc.poMul : isSuigetsuFc ? SUIGETSU_FIRECRACKER_PO_MUL : 1;
         u.a = null;
         u.aimKind = undefined;
         if (u.aimLine) u.aimLine.visible = false;
         u.queue = [];
         u.guards = 0;
+        if (kuroganeReloadInterrupt) say('💥 المفرقعات قطعت تلقيم كوروغانيه!', 1.2);
+        else if (kaienReloadInterrupt) {
+          addPo(u, 16 * u.y.pm);
+          say('💥 المفرقعات قطعت تلقيم مدفع كايين!', 1.2);
+        } else if (homuraReloadInterrupt) {
+          addPo(u, 18 * u.y.pm);
+          say('💥 المفرقعات قطعت تلقيم مدفع هومورا!', 1.2);
+        } else if (shinobuVanishReveal) {
+          u.shinobuJustVanishedT = 0;
+          addPo(u, 26 * u.y.pm);
+          burst(f.position.clone().setY(f.position.y + 1.2), 1400, 0.12, 0x52e86a);
+          say('💥 المفرقعات كشفت شينوبو بعد اختفائها وأوقفت هجومها!', 1.25);
+        } else if (oboroVanishReveal) {
+          u.oboroJustReappearedT = 0;
+          addPo(u, 24 * u.y.pm);
+          burst(f.position.clone().setY(f.position.y + 1.2), 1400, 0.12, 0xc864ff);
+          say('💥 المفرقعات ثبّتت أوبورو فور ظهوره من الاختفاء!', 1.25);
+        } else if (isHayateFc) say('💥 المفرقعات أفزعت هاياتي لحظةً قصيرة!', 0.95);
+        else if (isSuigetsuFc) say('المفرقعات ضعيفة ضد الأرواح الطقسية!', 1.0);
         const stunDur = (u.y.boss ? 0.75 + lv * 0.3 : 1.7 + lv * 0.55) * (formId === 'cracker_long' ? 1.4 : 1) * beastMult;
-        u.hurt = Math.max(u.hurt, u.type === 'beast_wolf' ? Math.max(2.4, stunDur) : stunDur);
+        u.hurt = Math.max(
+          u.hurt,
+          u.type === 'beast_wolf'
+            ? Math.max(2.4, stunDur)
+            : kaienReloadInterrupt || homuraReloadInterrupt || shinobuVanishReveal || oboroVanishReveal
+              ? Math.max(1.35, stunDur)
+              : stunDur
+        );
         if (f === arenaSession?.foe) recordDrillEvent('tool');
         if (formId === 'cracker_purple') {
           u.vuln = Math.max(u.vuln || 0, 6 + lv * 0.5);
-          addPo(u, (u.type === 'terror_wraith' ? 42 : 24 + lv * 6) * u.y.pm * ruinsMul * darkMul);
+          addPo(u, (u.type === 'terror_wraith' ? 42 : 24 + lv * 6) * u.y.pm * ruinsMul * darkMul * poFcMul);
           if (u.po >= 100) broke(u);
           if (u.type === 'terror_wraith') say('الدخان الأرجواني زعزع كيان الطيف!', 1.1);
         } else if (isBeast) {
-          addPo(u, (u.type === 'beast_wolf' ? 38 : 22 + lv * 5) * u.y.pm * ruinsMul * darkMul);
+          addPo(u, (u.type === 'beast_wolf' ? 38 : 22 + lv * 5) * u.y.pm * ruinsMul * darkMul * poFcMul);
           if (u.po >= 100) broke(u);
           stunnedBeast = true;
+          if (u.type === GORO_ID && u.phase >= 2) {
+            say('غورو في المرحلة 2 يقاوم المفرقعات أكثر!', 1.1);
+          }
         }
         u.alert = Math.min(u.alert, 0.6);
         if (!u.y.boss) {
@@ -8097,6 +11123,43 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     spendEmblems(tCost);
     setSneak(false);
     observeCombatPattern('prosthetic', aim && aim.position.distanceToSquared(P.position) < 256 ? aim : null, { toolId: form.id });
+    // Protocol §19.5: Track consecutive prosthetic tools against engaged Takeshi / Goro
+    for (const fo of foes) {
+      if (!fo.u.dead && fo.u.st === 'chase' && fo.position.distanceToSquared(P.position) < 256) {
+        if (fo.u.type === TAKESHI_ID) {
+          fo.u.takeshiConsecTools = (fo.u.takeshiConsecTools || 0) + 1;
+          fo.u.takeshiConsecToolTimer = 6.0;
+        } else if (fo.u.type === GORO_ID) {
+          fo.u.goroConsecTools = (fo.u.goroConsecTools || 0) + 1;
+          fo.u.goroConsecToolTimer = 6.0;
+        } else if (fo.u.type === KUROGANE_ID) {
+          fo.u.kuroganeConsecTools = (fo.u.kuroganeConsecTools || 0) + 1;
+          fo.u.kuroganeConsecToolTimer = 6.0;
+        } else if (fo.u.type === SUIGETSU_ID) {
+          fo.u.suigetsuConsecTools = (fo.u.suigetsuConsecTools || 0) + 1;
+          fo.u.suigetsuConsecToolTimer = 6.0;
+        } else if (fo.u.type === KAIEN_ID) {
+          fo.u.kaienConsecTools = (fo.u.kaienConsecTools || 0) + 1;
+          fo.u.kaienConsecToolTimer = 6.0;
+        } else if (fo.u.type === SHINOBU_ID) {
+          fo.u.shinobuConsecTools = (fo.u.shinobuConsecTools || 0) + 1;
+          fo.u.shinobuConsecToolTimer = 6.0;
+          fo.u.shinobuLastSlowTool = form.id.startsWith('axe') || form.id.startsWith('flame') || form.id.startsWith('spear');
+        } else if (fo.u.type === HOMURA_ID) {
+          fo.u.homuraConsecTools = (fo.u.homuraConsecTools || 0) + 1;
+          fo.u.homuraConsecToolTimer = 6.0;
+        } else if (fo.u.type === HAYATE_ID) {
+          fo.u.hayateConsecTools = (fo.u.hayateConsecTools || 0) + 1;
+          fo.u.hayateConsecToolTimer = 6.0;
+        } else if (fo.u.type === OBORO_ID) {
+          fo.u.oboroConsecTools = (fo.u.oboroConsecTools || 0) + 1;
+          fo.u.oboroConsecToolTimer = 6.0;
+        } else if (fo.u.type === KAGE_ID) {
+          fo.u.kageConsecTools = (fo.u.kageConsecTools || 0) + 1;
+          fo.u.kageConsecToolTimer = 6.0;
+        }
+      }
+    }
     // Experienced non-boss enemies may react defensively when they repeatedly observe the same tool
     if (aim && !aim.u.dead && !aim.u.y.boss && !aim.u.y.miniBoss && !aim.u.y.mainBoss && aim.u.aiMem && aim.u.aiProfile && aim.u.st === 'chase') {
       const toolAdapt = computeAdaptation(aim.u.aiMem, aim.u.aiProfile, { toolId: form.id });
@@ -9806,6 +12869,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               );
             }
           });
+          if (me.flameBlade > 0) {
+            const pFwd = fwd();
+            igniteOboroTorchesNear(P.position.x + pFwd.x * 1.4, P.position.y, P.position.z + pFwd.z * 1.4, 2.2);
+          }
         }
       }
       if (me.a === a) {
@@ -10170,6 +13237,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       pivot.rotation.x = -1.5;
       pivot.position.y = 0.35;
     }
+    clampPlayerToKageBarrier();
     foes.forEach((f) => updateFoe(f, dt));
     if (slashT > 0) {
       slashT -= dt;
@@ -10535,6 +13603,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             }
           }
           const flameRange = (isOkinaga ? 4.8 : isAzure ? 4.4 : 3.7) + lv * 0.55;
+          igniteOboroTorchesNear(P.position.x + d.x * (flameRange * 0.55), P.position.y, P.position.z + d.z * (flameRange * 0.55), flameRange * 0.65);
           foes.forEach((f) => {
             if (inFront(f, flameRange, isOkinaga ? 0.55 : 0.72)) {
               const u = f.u;
@@ -10631,8 +13700,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (f.u.aimLine) f.u.aimLine.visible = false;
           f.u.hurt = Math.max(f.u.hurt, 0.85);
           say('الشوريكن قاطع هجوم العدو!', 0.9);
+        } else if (f.u.type === SUIGETSU_ID) {
+          // Protocol §19.1: Shuriken delays Suigetsu's blink and cancels orb channeling
+          f.u.blinkCd = Math.max(f.u.blinkCd || 0, 2.2);
+          if (f.u.aimKind === 'orb') {
+            f.u.aimKind = undefined;
+            if (f.u.aimLine) f.u.aimLine.visible = false;
+            f.u.hurt = Math.max(f.u.hurt, 0.6);
+            say('الشوريكن أوقف انتقال سويغيتسو!', 0.95);
+          }
         }
-        if (f.u.y.antiAir && (f.u.jumpY || 0) > 0.25) {
+        if (f.u.y.antiAir && (f.u.jumpY || 0) > (f.u.type === HAYATE_ID ? 0.08 : 0.25)) {
           f.u.jumpVy = -5.5;
           f.u.hurt = Math.max(f.u.hurt, 1.3);
           dmg(f, hpDm * 1.4, poise * 2.2, true);

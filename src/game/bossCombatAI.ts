@@ -3,6 +3,14 @@ import { MAIN_BOSS_MAP, MAIN_BOSSES } from './mainBosses';
 import { ALL_MINI_BOSSES, MINI_BOSS_MAP } from './miniBosses';
 import { TAKESHI_ID, buildTakeshiCombosAndPhases, getTakeshiCounterComboId } from './takeshiAI';
 import { GORO_ID, buildGoroCombosAndPhases, getGoroCounterComboId } from './goroAI';
+import { KUROGANE_ID, buildKuroganeCombosAndPhases, getKuroganeCounterComboId } from './kuroganeAI';
+import { SUIGETSU_ID, buildSuigetsuCombosAndPhases, getSuigetsuCounterComboId } from './suigetsuAI';
+import { KAIEN_ID, buildKaienCombosAndPhases, getKaienCounterComboId } from './kaienAI';
+import { SHINOBU_ID, buildShinobuCombosAndPhases, getShinobuCounterComboId } from './shinobuAI';
+import { HOMURA_ID, buildHomuraCombosAndPhases, getHomuraCounterComboId } from './homuraAI';
+import { HAYATE_ID, buildHayateCombosAndPhases, getHayateCounterComboId } from './hayateAI';
+import { OBORO_ID, buildOboroCombosAndPhases, getOboroCounterComboId } from './oboroAI';
+import { KAGE_ID, KAGE_MAX_CONSEC_DEFLECTS, buildKageCombosAndPhases, getKageCounterComboId } from './kageAI';
 
 export type BossArchetypeStyle =
   | 'aggressive'
@@ -500,10 +508,10 @@ const MAIN_BOSS_SEEDS: Record<string, StyleArchetypeSeed> = {
   },
   boss: {
     style: 'technical',
-    defFreq: 0.78, blockCh: 0.54, deflectCh: 0.4, deflectWin: 0.27, defCd: 0.82,
-    poPress: 1.28, blockPo: 20, blockSelf: 8.5, deflectPo: 31, deflectSelf: 3.8,
-    deflectCounter: 0.82, blockCounter: 0.52, reposition: 0.42, deflectCap: 3, minReact: 0.12,
-    aggression: 0.84, recovery: 0.84, antiAir: 0.78, healPunish: 0.82, gapClose: 0.86, feint: 0.36,
+    defFreq: 0.75, blockCh: 0.5, deflectCh: 0.38, deflectWin: 0.27, defCd: 0.82,
+    poPress: 1.24, blockPo: 20, blockSelf: 8.2, deflectPo: 31, deflectSelf: 3.7,
+    deflectCounter: 0.83, blockCounter: 0.54, reposition: 0.46, deflectCap: 3, minReact: 0.11,
+    aggression: 0.84, recovery: 0.81, antiAir: 0.78, healPunish: 0.82, gapClose: 0.86, feint: 0.35,
     spdMul: 1.16, lungeMul: 1.18, hasTwin: true, hasPolearm: true, hasLightning: true, hasSlam: true,
   },
 };
@@ -1107,25 +1115,66 @@ const PROFILE_MAP: Record<string, BossAIProfile> = {};
 
 for (const mb of MAIN_BOSSES) {
   const seed = MAIN_BOSS_SEEDS[mb.id] || MAIN_BOSS_SEEDS.boss;
-  const phaseCount = mb.enemy.lives || (mb.enemy.moves3 ? 3 : 2);
   const isTakeshi = mb.id === TAKESHI_ID;
   const isGoro = mb.id === GORO_ID;
+  const isKurogane = mb.id === KUROGANE_ID;
+  const isSuigetsu = mb.id === SUIGETSU_ID;
+  const isKaien = mb.id === KAIEN_ID;
+  const isShinobu = mb.id === SHINOBU_ID;
+  const isHomura = mb.id === HOMURA_ID;
+  const isHayate = mb.id === HAYATE_ID;
+  const isOboro = mb.id === OBORO_ID;
+  const isKage = mb.id === KAGE_ID;
+  const phaseCount = isKurogane || isSuigetsu || isShinobu || isHomura || isHayate || isOboro || isKage ? 3 : mb.enemy.lives || (mb.enemy.moves3 ? 3 : 2);
   const built = isTakeshi
     ? buildTakeshiCombosAndPhases(mb.enemy.reach)
     : isGoro
       ? buildGoroCombosAndPhases(mb.enemy.reach)
-      : buildMainBossCombos(mb.id, mb.weaponStyle, seed, phaseCount, mb.enemy.reach);
+      : isKurogane
+        ? buildKuroganeCombosAndPhases(mb.enemy.reach)
+        : isSuigetsu
+          ? buildSuigetsuCombosAndPhases(mb.enemy.reach)
+          : isKaien
+            ? buildKaienCombosAndPhases(mb.enemy.reach)
+            : isShinobu
+              ? buildShinobuCombosAndPhases(mb.enemy.reach)
+              : isHomura
+                ? buildHomuraCombosAndPhases(mb.enemy.reach)
+                : isHayate
+                  ? buildHayateCombosAndPhases(mb.enemy.reach)
+                  : isOboro
+                    ? buildOboroCombosAndPhases(mb.enemy.reach)
+                    : isKage
+                      ? buildKageCombosAndPhases(mb.enemy.reach)
+                      : buildMainBossCombos(mb.id, mb.weaponStyle, seed, phaseCount, mb.enemy.reach);
+  const defense = buildDefenseProfile(mb.id, seed, true, false);
+  if (isKage) {
+    defense.defensiveFrequency = 0.75;
+    defense.normalBlockChance = 0.5;
+    defense.perfectDeflectChance = 0.38;
+    defense.consecutiveDeflectCap = KAGE_MAX_CONSEC_DEFLECTS;
+    defense.minReactionDelay = 0.11;
+    defense.perfectDeflectCounterChance = 0.83;
+    defense.blockCounterChance = 0.54;
+    defense.blockRepositionChance = 0.46;
+    defense.blockPosturePressure = 20;
+    defense.blockSelfPostureCost = 8.2;
+    defense.perfectDeflectPosturePressure = 31;
+    defense.perfectDeflectSelfPostureCost = 3.7;
+    defense.recoveryScale = 0.81;
+    defense.feintChance = 0.35;
+  }
   PROFILE_MAP[mb.id] = {
     id: mb.id,
     isMainBoss: true,
     isPostBoss: false,
     weaponStyle: mb.weaponStyle,
     phaseCount,
-    defense: buildDefenseProfile(mb.id, seed, true, false),
+    defense,
     combos: built.combos,
     phases: built.phases,
     counterComboIds: built.counterComboIds,
-    minObservationCount: isTakeshi || isGoro ? 4 : 3,
+    minObservationCount: isTakeshi || isGoro || isKurogane || isSuigetsu || isKaien || isShinobu || isHomura || isHayate || isOboro || isKage ? 4 : 3,
     decisionInterval: 0.14,
     arenaMargin: 1.6,
   };
@@ -1382,11 +1431,13 @@ export function evaluateBossDefense(
   const freqBoost = observedEnough ? spamRatio * 0.14 : 0;
   // Slightly less willing to defend when already near posture break so player pressure pays off
   const fatiguePenalty = ctx.enemyPoRatio > 0.78 ? 0.22 : ctx.enemyPoRatio > 0.55 ? 0.08 : 0;
-  // Takeshi & Goro medium posture gently leans slightly more cautious/defensive (smooth shift, never impenetrable)
+  // Takeshi, Goro & Kurogane medium posture gently leans slightly more cautious/defensive (smooth shift, never impenetrable)
   const bossCaution =
     (profile.id === TAKESHI_ID || profile.id === GORO_ID) && ctx.enemyPoRatio >= 0.4 && ctx.enemyPoRatio < 0.72
       ? 0.06
-      : 0;
+      : profile.id === KUROGANE_ID && ctx.enemyPoRatio >= 0.35 && ctx.enemyPoRatio < 0.68
+        ? 0.06
+        : 0;
   const recoveryPenalty = ctx.inRecovery ? 0.3 : 0;
   const streakPenalty = Math.min(0.45, Math.floor(st.consecutiveBlocks) * 0.14 + Math.floor(st.consecutiveDeflects) * 0.22);
 
@@ -1423,13 +1474,32 @@ export function evaluateBossDefense(
     const playerPo = round3(def.perfectDeflectPosturePressure * phaseTune.posturePressureMul * (ctx.isHeavyPlayerAtk ? 1.15 : 1.0));
     // Small positive balance/effort cost so deflecting isn't an infinite free zero-posture lock
     const enemyPo = round3(clamp(def.perfectDeflectSelfPostureCost * heavyMul * pwrMul, 1.5, Math.max(2, playerPo * 0.35)));
-    const canCounter = st.counterCd <= 0 && profile.counterComboIds.length > 0 && rng() < def.perfectDeflectCounterChance;
+    const kageForcedThirdCounter = profile.id === KAGE_ID && Math.floor(st.consecutiveDeflects) >= KAGE_MAX_CONSEC_DEFLECTS - 1;
+    const canCounter =
+      profile.counterComboIds.length > 0 &&
+      (kageForcedThirdCounter || (st.counterCd <= 0 && rng() < def.perfectDeflectCounterChance));
     const counterComboId = canCounter
       ? profile.id === TAKESHI_ID
         ? getTakeshiCounterComboId(st.phase)
         : profile.id === GORO_ID
           ? getGoroCounterComboId(st.phase)
-          : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
+          : profile.id === KUROGANE_ID
+            ? getKuroganeCounterComboId(st.phase, st.lastComboId ?? undefined)
+            : st.enemyId === SUIGETSU_ID
+              ? getSuigetsuCounterComboId(st.phase, st.lastComboId ?? undefined)
+              : st.enemyId === KAIEN_ID
+                ? getKaienCounterComboId(st.phase, st.lastComboId ?? undefined)
+                : st.enemyId === SHINOBU_ID
+                  ? getShinobuCounterComboId(st.phase, st.lastComboId ?? undefined)
+                  : st.enemyId === HOMURA_ID
+                    ? getHomuraCounterComboId(st.phase, st.lastComboId ?? undefined)
+                    : st.enemyId === HAYATE_ID
+                      ? getHayateCounterComboId(st.phase, st.lastComboId ?? undefined)
+                      : st.enemyId === OBORO_ID
+                        ? getOboroCounterComboId(st.phase, st.lastComboId ?? undefined)
+                        : st.enemyId === KAGE_ID
+                          ? getKageCounterComboId(st.phase, st.lastComboId ?? undefined)
+                          : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
       : null;
     const reposition = !canCounter && rng() < def.blockRepositionChance * 0.7;
 
@@ -1469,7 +1539,23 @@ export function evaluateBossDefense(
       ? getTakeshiCounterComboId(st.phase)
       : profile.id === GORO_ID
         ? getGoroCounterComboId(st.phase)
-        : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
+        : profile.id === KUROGANE_ID
+          ? getKuroganeCounterComboId(st.phase, st.lastComboId ?? undefined)
+          : st.enemyId === SUIGETSU_ID
+            ? getSuigetsuCounterComboId(st.phase, st.lastComboId ?? undefined)
+            : st.enemyId === KAIEN_ID
+              ? getKaienCounterComboId(st.phase, st.lastComboId ?? undefined)
+              : st.enemyId === SHINOBU_ID
+                ? getShinobuCounterComboId(st.phase, st.lastComboId ?? undefined)
+                : st.enemyId === HOMURA_ID
+                  ? getHomuraCounterComboId(st.phase, st.lastComboId ?? undefined)
+                  : st.enemyId === HAYATE_ID
+                    ? getHayateCounterComboId(st.phase, st.lastComboId ?? undefined)
+                    : st.enemyId === OBORO_ID
+                      ? getOboroCounterComboId(st.phase, st.lastComboId ?? undefined)
+                      : st.enemyId === KAGE_ID
+                        ? getKageCounterComboId(st.phase, st.lastComboId ?? undefined)
+                        : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
     : null;
   const reposition = !canCounter && rng() < def.blockRepositionChance;
 
@@ -1513,9 +1599,9 @@ export function chooseBossCombo(
   const allowedSet = new Set(phaseTune.comboIds);
   const rawPool = profile.combos.filter((c) => allowedSet.has(c.id));
   const pool = rawPool.length ? rawPool : profile.combos;
-  // Takeshi & Goro strict rule: never repeat the exact same combo back-to-back
+  // Takeshi, Goro, Kurogane, Hayate, Oboro & Kage strict rule: never repeat the exact same combo back-to-back
   const fallbackPool =
-    (profile.id === TAKESHI_ID || profile.id === GORO_ID) && pool.length > 1 && st.lastComboId
+    (profile.id === TAKESHI_ID || profile.id === GORO_ID || profile.id === KUROGANE_ID || profile.id === HAYATE_ID || profile.id === OBORO_ID || profile.id === KAGE_ID) && pool.length > 1 && st.lastComboId
       ? pool.filter((c) => c.id !== st.lastComboId)
       : pool;
 
@@ -1641,6 +1727,8 @@ function activateCombo(
   const queuedMoves = combo.moves.slice(1);
   if ((profile.id === TAKESHI_ID || profile.id === GORO_ID) && ctx.enemyPoRatio >= 0.72 && queuedMoves.length > 1) {
     queuedMoves.length = 1; // High posture: visibly unable to finish long combos cleanly
+  } else if (profile.id === KUROGANE_ID && ctx.enemyPoRatio >= 0.68 && queuedMoves.length > 1) {
+    queuedMoves.length = 1; // High/near_break posture: Kurogane cannot complete long combos
   } else if (ctx.enemyPoRatio > 0.8 && queuedMoves.length > 2) {
     queuedMoves.length = 2; // Don't recklessly overcommit when nearly posture-broken
   }

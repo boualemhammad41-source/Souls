@@ -24,6 +24,11 @@ import {
   GORO_PERILOUS,
   GORO_PHASE_TRANSITION_DUR,
   GORO_WRATH_COMBO_COOLDOWN,
+  GORO_KANABO_EMBED_DUR,
+  GORO_PERIL_MIN_GAP,
+  GORO_SMOKE_BLIND_DUR,
+  GORO_OPENER_FEINT_DELAY,
+  GORO_SPECIAL_LINK_MIN_GAP,
   buildGoroCombosAndPhases,
   getGoroCounterComboId,
   chooseGoroPhase2Opening,
@@ -33,6 +38,10 @@ import {
   chooseGoroRetreatReaction,
   getGoroPostureBand,
   computeGoroRecoveryScale,
+  isGoroGroundSlamMove,
+  getGoroDoubleToolPursuit,
+  shouldGoroDelayOpener,
+  getGoroFirecrackerMultipliers,
 } from '../src/game/goroAI.ts';
 import { defaultSave } from '../src/game/narrative.ts';
 import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
@@ -403,6 +412,79 @@ describe('Main Boss 02 — Goro (oni) Full Combat Design', () => {
     const hydrated = hydrateSave(JSON.stringify(loaded));
     assert.ok(!('goroBlockOneHand' in hydrated));
     assert.ok(!('goroChargeYaw' in hydrated));
+    assert.ok(!('goroPerilCd' in hydrated));
+    assert.ok(!('goroKanaboEmbedT' in hydrated));
+    assert.ok(!('goroSmokePhase' in hydrated));
+    assert.ok(!('goroSmokeBlindT' in hydrated));
+    assert.ok(!('goroConsecTools' in hydrated));
+    assert.ok(!('goroConsecToolTimer' in hydrated));
+    assert.ok(!('goroLastHadFeint' in hydrated));
+    assert.ok(!('goroPostComboSpecialCd' in hydrated));
     assert.ok(!('phaseTransition' in hydrated));
+  });
+
+  it('implements Kanabo Weight embed, special windup guard flags, perilous cooldown gate, and protocol helpers', () => {
+    // Signature mechanic: «ثقل الكانابو» 0.8s embed on ground-slam whiff
+    assert.equal(GORO_KANABO_EMBED_DUR, 0.8);
+    assert.equal(isGoroGroundSlamMove({ groundWave: 'circular' }), true);
+    assert.equal(isGoroGroundSlamMove({ groundWave: 'circular_p2' }), true);
+    assert.equal(isGoroGroundSlamMove({ groundWave: 'forward' }), true);
+    assert.equal(isGoroGroundSlamMove({ groundWave: 'short' }), true);
+    assert.equal(isGoroGroundSlamMove({ peril: 1 }), true);
+    assert.equal(isGoroGroundSlamMove({ peril: 2 }), false);
+    assert.equal(isGoroGroundSlamMove({ peril: 3 }), false);
+    assert.equal(isGoroGroundSlamMove({}), false);
+
+    // Protocol §6.9: All moves across all 3 Goro specials carry isGoroSpecial
+    for (const id of GORO_SPECIAL_IDS) {
+      for (const mv of GORO_SPECIALS[id].moves) {
+        assert.equal(mv.isGoroSpecial, true, `${id} move ${mv.label} must have isGoroSpecial: true`);
+      }
+    }
+
+    // Protocol §14.7 & §20.3: Perilous cooldown gate >= 0.7s
+    assert.ok(GORO_PERIL_MIN_GAP >= 0.7);
+    assert.equal(selectGoroPerilous(1, false, false, true, 0, 2.4, 2.9, makeRng([0.05, 0.2]), 0.4), null);
+    assert.equal(selectGoroPerilous(2, false, false, true, 0, 2.4, 2.9, makeRng([0.05, 0.2]), 0.01), null);
+    assert.ok(selectGoroPerilous(2, false, false, true, 0, 2.4, 2.9, makeRng([0.05, 0.2]), 0));
+
+    // Protocol §19.7: Bloodsmoke 1.5s & Appendix special link gap >= 0.5s
+    assert.equal(GORO_SMOKE_BLIND_DUR, 1.5);
+    assert.ok(GORO_SPECIAL_LINK_MIN_GAP >= 0.5);
+
+    // Protocol §15.8 & Appendix: Conditional opener feint delay (+0.25s, never with perilous or back-to-back)
+    assert.equal(GORO_OPENER_FEINT_DELAY, 0.25);
+    assert.equal(shouldGoroDelayOpener(true, false, makeRng([0.0])), false);
+    assert.equal(shouldGoroDelayOpener(false, true, makeRng([0.0])), false);
+    assert.equal(shouldGoroDelayOpener(false, false, makeRng([0.99])), false);
+    assert.equal(shouldGoroDelayOpener(false, false, makeRng([0.05])), true);
+
+    // Protocol §16.9: Phase 2 has higher firecracker resistance than Phase 1
+    const fcP1 = getGoroFirecrackerMultipliers(1);
+    const fcP2 = getGoroFirecrackerMultipliers(2);
+    assert.equal(fcP1.beastMul, 1.65);
+    assert.equal(fcP1.poMul, 1.0);
+    assert.ok(fcP2.beastMul < fcP1.beastMul, 'Phase 2 Goro must resist firecracker stun longer reduction');
+    assert.ok(fcP2.poMul < fcP1.poMul, 'Phase 2 Goro must take less firecracker posture damage');
+
+    // Protocol §19.5: Double prosthetic tool pursuit maps to phase-appropriate combo
+    assert.equal(getGoroDoubleToolPursuit(1, 2.9).id, 'goro_p1_stone_avalanche');
+    assert.equal(getGoroDoubleToolPursuit(2, 2.9).id, 'goro_p2_crushing_pursuit');
+
+    // Protocol §15.5 & Appendix: Awakened Fury mid-combo pause/stop branch + Crushing Pursuit 4-hit extension branch
+    const { combos } = buildGoroCombosAndPhases(2.9);
+    const awakened = combos.find((c) => c.id === 'goro_p2_awakened_fury')!;
+    const pauseBr = awakened.branches?.find((b) => b.id === 'goro_af_pause_stop');
+    assert.ok(pauseBr, 'Awakened Fury must include mid-combo pause/stop branch');
+    assert.equal(pauseBr.afterStep, 0);
+    assert.equal(pauseBr.endCombo, true);
+
+    const pursuit = combos.find((c) => c.id === 'goro_p2_crushing_pursuit')!;
+    const extBr = pursuit.branches?.find((b) => b.id === 'goro_cp_4th_slam');
+    assert.ok(extBr, 'Crushing Pursuit must include 4-hit extended branch');
+    assert.equal(extBr.afterStep, 2);
+    assert.ok(extBr.nextMoves && extBr.nextMoves.length === 1);
+    assert.equal(extBr.nextMoves[0].peril, 1);
+    assert.notEqual(extBr.nextMoves[0], GORO_PERILOUS.phase2Slam.moves[0], 'Extended branch must not share mutable MoveKey instance');
   });
 });

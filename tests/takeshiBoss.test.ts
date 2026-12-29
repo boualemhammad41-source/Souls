@@ -24,6 +24,10 @@ import {
   TAKESHI_COUNTERS,
   TAKESHI_PERILOUS,
   TAKESHI_PHASE_TRANSITION_DUR,
+  TAKESHI_PERIL_MIN_GAP,
+  TAKESHI_PHASE2_MIKIRI_PO_BONUS,
+  TAKESHI_OPENER_FEINT_DELAY,
+  TAKESHI_SMOKE_BLIND_DUR,
   buildTakeshiCombosAndPhases,
   getTakeshiCounterComboId,
   chooseTakeshiPhase2Opening,
@@ -33,6 +37,12 @@ import {
   chooseTakeshiRetreatReaction,
   getTakeshiPostureBand,
   computeTakeshiRecoveryScale,
+  computeTakeshiSheathDeflectPoMul,
+  pickTakeshiWindBladeAxis,
+  getTakeshiWindPiercerBridge,
+  getTakeshiDoubleToolPursuit,
+  shouldTakeshiFakeSheath,
+  shouldTakeshiDelayOpener,
 } from '../src/game/takeshiAI.ts';
 import { defaultSave } from '../src/game/narrative.ts';
 import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
@@ -375,5 +385,92 @@ describe('Takeshi — Master of Aokiba Winds (mboss_aokiba) Combat Design Verifi
     const hydrated = hydrateSave(JSON.stringify(loaded));
     assert.equal('phaseTransition' in (hydrated as unknown as Record<string, unknown>), false);
     assert.equal('bossAI' in (hydrated as unknown as Record<string, unknown>), false);
+  });
+
+  it('implements all protocol ★ features: Sheath Rhythm, secondThrust, windBladeAxis, special poise flag, peril gap, feints, bridge, and double-tool pursuit', () => {
+    const prof = BOSS_AI_PROFILES[TAKESHI_ID];
+    const comboById = (id: string) => prof.combos.find((c) => c.id === id)!;
+
+    // 1. Sheath Rhythm (fixed 0.46s windup + 2x posture deflect multiplier)
+    const silentDraw = comboById('takeshi_p1_silent_draw').moves[0];
+    assert.equal(silentDraw.sheathDraw, true);
+    assert.equal(silentDraw.w, 0.46);
+    assert.equal(TAKESHI_COUNTERS.phase1.moves[0].sheathDraw, true);
+    assert.equal(computeTakeshiSheathDeflectPoMul(silentDraw), 2);
+    assert.equal(computeTakeshiSheathDeflectPoMul(comboById('takeshi_p1_crescent_cross').moves[0]), 1);
+
+    // 2. Second Thrust flag on Phase 2 double thrust
+    assert.ok(!TAKESHI_PERILOUS.phase2Thrust.moves[0].secondThrust);
+    assert.equal(TAKESHI_PERILOUS.phase2Thrust.moves[1].secondThrust, true);
+
+    // 3. Horizontal & Vertical windBladeAxis variants (never homing)
+    assert.equal(TAKESHI_SPECIALS.sp_crimson_wind_blade.moves[0].windBladeAxis, 'horiz');
+    assert.equal(comboById('takeshi_p1_crimson_wind_blade').moves[1].windBladeAxis, 'horiz');
+    assert.equal(comboById('takeshi_p2_gale_breaker').moves[3].windBladeAxis, 'vert');
+    assert.equal(pickTakeshiWindBladeAxis({ windBladeAxis: 'horiz' }), 'horiz');
+    assert.equal(pickTakeshiWindBladeAxis({ windBladeAxis: 'vert' }), 'vert');
+    assert.equal(pickTakeshiWindBladeAxis({}, makeRng([0.1])), 'horiz');
+    assert.equal(pickTakeshiWindBladeAxis({}, makeRng([0.9])), 'vert');
+
+    // 4. All 4 Special Attacks mark isTakeshiSpecial on every move
+    for (const spId of TAKESHI_SPECIAL_IDS) {
+      assert.ok(
+        TAKESHI_SPECIALS[spId].moves.every((mv) => mv.isTakeshiSpecial === true),
+        `${spId} must mark all moves with isTakeshiSpecial`
+      );
+    }
+
+    // 5. Perilous minimum cooldown gap (>= 0.7s) & Mikiri / Smoke / Opener constants
+    assert.equal(TAKESHI_PERIL_MIN_GAP, 0.7);
+    assert.equal(TAKESHI_PHASE2_MIKIRI_PO_BONUS, 15);
+    assert.equal(TAKESHI_OPENER_FEINT_DELAY, 0.25);
+    assert.equal(TAKESHI_SMOKE_BLIND_DUR, 1.5);
+    assert.equal(selectTakeshiPerilous(1, false, false, true, 0, 2.0, 2.35, makeRng([0.0]), 0.5), null);
+    assert.ok(selectTakeshiPerilous(1, false, false, true, 0, 2.0, 2.35, makeRng([0.0]), 0));
+
+    // 6. Empty-sheath feint (max 1/3 combos, never back-to-back, never with perilous)
+    assert.equal(shouldTakeshiFakeSheath(0, false, false, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiFakeSheath(1, false, false, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiFakeSheath(3, true, false, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiFakeSheath(3, false, true, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiFakeSheath(2, false, false, makeRng([0.1])), true);
+    assert.equal(shouldTakeshiFakeSheath(2, false, false, makeRng([0.99])), false);
+
+    // 7. Delayed opener (never with perilous or back-to-back feint)
+    assert.equal(shouldTakeshiDelayOpener(true, false, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiDelayOpener(false, true, makeRng([0.0])), false);
+    assert.equal(shouldTakeshiDelayOpener(false, false, makeRng([0.1])), true);
+    assert.equal(shouldTakeshiDelayOpener(false, false, makeRng([0.99])), false);
+
+    // 8. Shared Phase 2 Wind Piercer bridge & double prosthetic tool pursuit
+    assert.equal(getTakeshiWindPiercerBridge(2.35).id, 'takeshi_p1_wind_piercer');
+    assert.equal(getTakeshiDoubleToolPursuit(1, 2.35).id, 'takeshi_p1_wind_piercer');
+    assert.equal(getTakeshiDoubleToolPursuit(2, 2.35).id, 'takeshi_p2_scarlet_pursuit');
+
+    // 9. Perilous-ending conditional branches on long combos (without altering base move counts)
+    const mog = comboById('takeshi_p1_master_of_gale');
+    assert.equal(mog.moves.length, 4);
+    assert.ok(mog.branches?.some((b) => b.nextMoves?.some((m) => m.peril === 2)));
+    const cd = comboById('takeshi_p2_crimson_dance');
+    assert.equal(cd.moves.length, 4);
+    assert.ok(cd.branches?.some((b) => b.nextMoves?.some((m) => m.peril === 2)));
+
+    // 10. SaveState stays free of ephemeral Takeshi protocol fields
+    const sv = defaultSave();
+    writeSlotSave(0, sv);
+    const hydrated = hydrateSave(JSON.stringify(readSlotSave(0)));
+    const rec = hydrated as unknown as Record<string, unknown>;
+    for (const k of [
+      'takeshiPerilCd',
+      'takeshiCombosSinceFeint',
+      'takeshiLastHadFeint',
+      'takeshiFirecrackerPhase',
+      'takeshiSmokePhase',
+      'takeshiSmokeBlindT',
+      'takeshiConsecTools',
+      'takeshiDoubleThrustMikiri',
+    ]) {
+      assert.equal(k in rec, false, `SaveState must not contain ephemeral field ${k}`);
+    }
   });
 });

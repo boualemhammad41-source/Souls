@@ -6,7 +6,7 @@ import { BLOODSMOKE_DUR, BLOODSMOKE_RAD, SmokeZoneBounds } from './ninjutsu';
 import { disposeOwned } from './engineHelpers';
 
 export interface FoeShot {
-  kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'wind_blade' | 'wind_wave' | 'ground_wave';
+  kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'wind_blade' | 'wind_wave' | 'ground_wave' | 'pistol';
   m: T.Object3D;
   v: T.Vector3;
   life: number;
@@ -17,6 +17,16 @@ export interface FoeShot {
 }
 
 export interface VenomZone {
+  m: T.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  rad: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface EmberZone {
   m: T.Mesh;
   x: number;
   y: number;
@@ -86,6 +96,7 @@ export interface SpecialHazardsContext {
   sound: (f: number, d: number) => void;
   say: (t: string, d?: number) => void;
   dmg: (f: FoeMesh, hp: number, po: number, stop_: boolean) => void;
+  addFoePo?: (f: FoeMesh, amount: number) => void;
   addPlayerPo: (n: number) => void;
   inflictPlayerStatus: (kind: StatusKind, amount: number) => void;
   inflictFoeStatus: (f: FoeMesh, kind: StatusKind, amount: number) => void;
@@ -93,7 +104,7 @@ export interface SpecialHazardsContext {
   catchLightning: (f: FoeMesh, a: { k: MoveKey; done?: boolean }) => void;
   onIncomingHit?: (
     src: FoeMesh | null,
-    kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave',
+    kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave' | 'pistol',
     pt: T.Vector3,
     dmgVal: number
   ) => 'reflect' | 'absorb' | 'evade' | 'none';
@@ -123,6 +134,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     sound,
     say,
     dmg,
+    addFoePo,
     addPlayerPo,
     inflictPlayerStatus,
     inflictFoeStatus,
@@ -135,6 +147,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
 
   const foeShots: FoeShot[] = [];
   const venomZones: VenomZone[] = [];
+  const emberZones: EmberZone[] = [];
   const smokeZones: SmokeZone[] = [];
   const boltStrikes: BoltStrike[] = [];
   const foeWaves: FoeWave[] = [];
@@ -147,6 +160,11 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     }
     while (venomZones.length) {
       const z = venomZones.pop()!;
+      S.remove(z.m);
+      disposeOwned(z.m);
+    }
+    while (emberZones.length) {
+      const z = emberZones.pop()!;
       S.remove(z.m);
       disposeOwned(z.m);
     }
@@ -167,7 +185,16 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     }
   }
 
-  function spawnFoeShot(kind: FoeShot['kind'], src: FoeMesh, from: T.Vector3, vel: T.Vector3, dmgVal: number, life = 3.2, grav = 0) {
+  function spawnFoeShot(
+    kind: FoeShot['kind'],
+    src: FoeMesh,
+    from: T.Vector3,
+    vel: T.Vector3,
+    dmgVal: number,
+    life = 3.2,
+    grav = 0,
+    opts?: { axis?: 'horiz' | 'vert' }
+  ) {
     let m: T.Object3D;
     if (kind === 'arrow') {
       const grpA = new T.Group();
@@ -199,10 +226,11 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     } else if (kind === 'wind_blade' || kind === 'wind_wave') {
       const grpW = new T.Group();
       const isWide = kind === 'wind_wave';
+      const isHayateGust = isWide && src?.u.type === 'mboss_yukitsume' && dmgVal === 0;
       const arcR = isWide ? 1.45 : 1.05;
       const tubeR = isWide ? 0.14 : 0.085;
       const arcMat = new T.MeshBasicMaterial({
-        color: isWide ? 0xff9ab6 : 0xff6e96,
+        color: isHayateGust ? 0x82f0ff : isWide ? 0xff9ab6 : 0xff6e96,
         transparent: true,
         opacity: isWide ? 0.8 : 0.9,
         side: T.DoubleSide,
@@ -223,7 +251,10 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       coreMat.userData.ownedMat = true;
       const core = new T.Mesh(new T.BoxGeometry(arcR * 1.45, 0.06, 0.24), coreMat);
       core.position.z = arcR * 0.65;
-      grpW.add(core);
+      const bladePivot = new T.Group();
+      if (opts?.axis === 'vert') bladePivot.rotation.z = Math.PI / 2;
+      bladePivot.add(arc, core);
+      grpW.add(bladePivot);
       grpW.position.copy(from);
       grpW.lookAt(from.clone().add(vel));
       S.add(grpW);
@@ -258,6 +289,22 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       grpG.lookAt(from.clone().add(vel));
       S.add(grpG);
       m = grpG;
+    } else if (kind === 'pistol') {
+      // Crisp fast flintlock bullet tracer — strictly non-homing, individually Perfect-Deflectable
+      const grpP = new T.Group();
+      const slugMat = new T.MeshBasicMaterial({ color: 0xffd27a });
+      slugMat.userData.ownedMat = true;
+      const slug = new T.Mesh(new T.SphereGeometry(0.1, 6, 5), slugMat);
+      grpP.add(slug);
+      const tailMat = new T.MeshBasicMaterial({ color: 0xff7020, transparent: true, opacity: 0.78 });
+      tailMat.userData.ownedMat = true;
+      const tail = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.95), tailMat);
+      tail.position.z = -0.45;
+      grpP.add(tail);
+      grpP.position.copy(from);
+      grpP.lookAt(from.clone().add(vel));
+      S.add(grpP);
+      m = grpP;
     } else {
       const mat = new T.MeshStandardMaterial({ color: 0x4cff78, emissive: 0x168830, emissiveIntensity: 1.2 });
       mat.userData.ownedMat = true;
@@ -278,6 +325,18 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     S.add(m);
     venomZones.push({ m, x, y, z, rad, life: maxLife, maxLife });
     burst(V(x, y + 0.35, z), 260, 0.05, 0x4cff78);
+  }
+
+  function spawnEmberZone(x: number, y: number, z: number, rad = 2.65, maxLife = 4.0) {
+    const geo = new T.CircleGeometry(rad, 20);
+    const mat = new T.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false });
+    mat.userData.ownedMat = true;
+    const m = new T.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.15, z);
+    S.add(m);
+    emberZones.push({ m, x, y, z, rad, life: maxLife, maxLife });
+    burst(V(x, y + 0.35, z), 240, 0.07, 0xff6620);
   }
 
   function spawnSmokeZone(x: number, y: number, z: number, rad = BLOODSMOKE_RAD, maxLife = BLOODSMOKE_DUR) {
@@ -348,23 +407,35 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       const s = foeShots[i];
       s.life -= dt;
       if (s.kind === 'orb' && !s.reflected && !me.dead) {
-        const want = V(p.x - s.m.position.x, p.y + 1.15 - s.m.position.y, p.z - s.m.position.z).normalize();
-        const spd = s.v.length() || 7.2;
-        s.v.lerp(want.multiplyScalar(spd), Math.min(1, dt * 3.0)).setLength(spd);
+        const isSuigetsuOrb = s.src?.u.type === 'mboss_kasumi';
+        const isOboroOrb = s.src?.u.type === 'mboss_kokuen';
+        const targetPt = V(p.x, p.y + 1.15, p.z);
+        const distToPlayer = s.m.position.distanceTo(targetPt);
+        if (isOboroOrb) {
+          // Protocol §7.4 & §7.7: Curved trajectory with gentle tracking toward player (can be Perfect-Deflected)
+          const want = targetPt.sub(s.m.position).normalize();
+          const spd = s.v.length() || 7.4;
+          const curveRate = distToPlayer > 3.0 ? 2.25 : 0.8;
+          s.v.lerp(want.multiplyScalar(spd), Math.min(1, dt * curveRate)).setLength(spd);
+        } else if (!isSuigetsuOrb || distToPlayer > 3.2) {
+          const want = targetPt.sub(s.m.position).normalize();
+          const spd = s.v.length() || 7.2;
+          s.v.lerp(want.multiplyScalar(spd), Math.min(1, dt * (isSuigetsuOrb ? 1.9 : 3.0))).setLength(spd);
+        }
         s.m.rotation.y += dt * 4;
       }
       if (s.grav) s.v.y -= s.grav * dt;
       s.m.position.addScaledVector(s.v, dt);
-      if (s.kind === 'arrow' || s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') s.m.lookAt(s.m.position.clone().add(s.v));
+      if (s.kind === 'arrow' || s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave' || s.kind === 'pistol') s.m.lookAt(s.m.position.clone().add(s.v));
       let done = s.life <= 0;
 
-      // Non-homing wind blades, wind waves & ground waves strictly respect walls/obstacles
+      // Non-homing wind blades, wind waves, ground waves & pistol bullets strictly respect walls/obstacles
       if (
-        (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') &&
+        (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave' || s.kind === 'pistol') &&
         !done &&
-        isBlocked?.(s.m.position.x, s.m.position.z, 0.35, s.m.position.y)
+        isBlocked?.(s.m.position.x, s.m.position.z, s.kind === 'pistol' ? 0.16 : 0.35, s.m.position.y)
       ) {
-        burst(s.m.position, s.kind === 'ground_wave' ? 220 : 920, 0.08, s.kind === 'ground_wave' ? 0xff8a30 : 0xff85a8);
+        burst(s.m.position, s.kind === 'pistol' ? 1100 : s.kind === 'ground_wave' ? 220 : 920, 0.07, s.kind === 'pistol' ? 0xffc864 : s.kind === 'ground_wave' ? 0xff8a30 : 0xff85a8);
         done = true;
       }
 
@@ -377,6 +448,10 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         spawnSlashWave(V(s.m.position.x, fy + 0.15, s.m.position.z), 2.5, 0xff6218, 0.8);
         burst(V(s.m.position.x, fy + 0.4, s.m.position.z), 210, 0.09, 0xff6218);
         sound(140, 0.22);
+        if (s.src?.u.type === 'mboss_kagaribi') {
+          // Homura §7.7: Ember shell leaves a blazing fire patch on ground impact
+          spawnEmberZone(s.m.position.x, fy, s.m.position.z, 2.25, 3.6);
+        }
         if (!me.dead && Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 2.6 && Math.abs(p.y - fy) < 2.1) {
           if (!(roll > 0.08 && roll < 0.65) && h < 0.4) {
             const cInt = onIncomingHit ? onIncomingHit(s.src, 'cannon', s.m.position, s.dmg * 0.72) : 'none';
@@ -411,7 +486,8 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         if (intercept === 'evade') {
           done = true;
         } else if (intercept === 'reflect') {
-          if (s.kind === 'ground_wave') {
+          if (s.kind === 'ground_wave' || s.kind === 'pistol') {
+            // Deflecting pistol shots or ground waves dissipates cleanly — NEVER raises Kurogane's posture!
             done = true;
           } else {
             s.reflected = true;
@@ -423,20 +499,47 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           done = true;
         } else if (roll > 0.05 && roll < 0.72) {
           // dodged cleanly
-        } else if (me.block && me.stun <= 0 && (h <= 0.12 || hasSkill('mid_air_deflect'))) {
+        } else if (
+          me.block &&
+          me.stun <= 0 &&
+          (h <= 0.12 || hasSkill('mid_air_deflect')) &&
+          !(s.kind === 'ground_wave' && s.src?.u.type === 'oni')
+        ) {
           const airShotDeflect = h > 0.12;
           if (me.since < me.win) {
             // Deflect projectile back/dissipate cleanly and advance Deflect Chain!
-            const ch = registerDeflectChain(s.m.position, airShotDeflect ? 1980 : 1920);
+            const ch = registerDeflectChain(s.m.position, airShotDeflect ? 1980 : s.kind === 'pistol' ? 2040 : 1920);
             if (airShotDeflect) setVy(Math.max(getVy(), 2.0));
-            if (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave') {
-              // Wind blade/wave & ground shockwave dissipate cleanly on perfect deflect instead of becoming homing
-              burst(s.m.position, s.kind === 'ground_wave' ? 320 : 1500, 0.09, s.kind === 'ground_wave' ? 0xff9a44 : 0xff9ab6);
+            if (s.kind === 'flask') {
+              // Shinobu protocol §7.5: Blocking/deflecting a venom flask shatters it in mid-air with faint residual poison
+              inflictPlayerStatus('poison', 6);
+              addPlayerPo(3);
+              burst(s.m.position, 820, 0.08, 0x52e86a);
+              sound(1240, 0.09);
+              say((airShotDeflect ? 'صدّ جوي: ' : '') + 'قطعت قارورة السم — رذاذ خفيف!' + (ch >= 2 ? ` ×${ch}` : ''), 0.85);
+              done = true;
+            } else if (s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave' || s.kind === 'pistol') {
+              // Pistol bullets, wind blades/waves & ground shockwaves dissipate cleanly on perfect deflect
+              // CRITICAL RULE: Perfect-deflecting Kurogane's pistol shots NEVER raises Kurogane's posture!
+              // Takeshi's wind blades/waves raise his posture slightly on Perfect Deflect (protocol §7.5).
+              if ((s.kind === 'wind_blade' || s.kind === 'wind_wave') && addFoePo && s.src && !s.src.u.dead) {
+                addFoePo(s.src, s.kind === 'wind_wave' ? 14 : 10);
+              }
+              burst(
+                s.m.position,
+                s.kind === 'pistol' ? 1750 : s.kind === 'ground_wave' ? 320 : 1500,
+                0.09,
+                s.kind === 'pistol' ? 0xffe488 : s.kind === 'ground_wave' ? 0xff9a44 : 0xff9ab6
+              );
               say(
                 (airShotDeflect ? 'صدّ جوي: ' : '') +
-                  (s.kind === 'ground_wave' ? 'صددت موجة الصدمة بصدّ مثالي!' : 'قطعت شفرة الرياح بصدّ مثالي!') +
+                  (s.kind === 'pistol'
+                    ? 'صددت الطلقة بصدّ مثالي!'
+                    : s.kind === 'ground_wave'
+                      ? 'صددت موجة الصدمة بصدّ مثالي!'
+                      : 'قطعت شفرة الرياح بصدّ مثالي!') +
                   (ch >= 2 ? ` ×${ch}` : ''),
-                0.9
+                0.85
               );
               done = true;
             } else {
@@ -451,18 +554,62 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
                 0.95
               );
             }
+          } else if (s.kind === 'wind_wave' && s.src?.u.type === 'mboss_yukitsume' && s.dmg === 0) {
+            // Hayate §6.3 Fan Gust: normal block gives light pushback + zero HP damage
+            addPlayerPo(12);
+            const dirLen = Math.hypot(s.v.x, s.v.z) || 1;
+            const nx = p.x + (s.v.x / dirLen) * 0.85;
+            const nz = p.z + (s.v.z / dirLen) * 0.85;
+            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(groundY(nx, nz) - p.y) < 1.8) {
+              p.x = nx;
+              p.z = nz;
+            }
+            burst(s.m.position, 960, 0.06, 0x82f0ff);
+            say('صددت هبّة المروحة!', 0.75);
+            done = true;
           } else {
-            addPlayerPo(s.kind === 'ground_wave' ? 22 : s.kind === 'cannon' ? 22 : s.kind === 'wind_wave' ? 18 : s.kind === 'wind_blade' ? 14 : s.kind === 'orb' ? 16 : 12);
+            addPlayerPo(s.kind === 'pistol' ? 15 : s.kind === 'ground_wave' ? 22 : s.kind === 'cannon' ? 22 : s.kind === 'wind_wave' ? 18 : s.kind === 'wind_blade' ? 14 : s.kind === 'orb' ? 16 : 12);
             if (s.kind === 'orb') inflictPlayerStatus('terror', 16);
             else if (s.kind === 'cannon') inflictPlayerStatus('burn', 12);
-            burst(s.m.position, s.kind === 'ground_wave' ? 260 : 800, 0.05, s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff85a8 : undefined);
+            else if (s.kind === 'pistol') inflictPlayerStatus('burn', 10);
+            else if (s.kind === 'flask') {
+              inflictPlayerStatus('poison', 16);
+              say('انكسرت قارورة السم على نصلك! (تسمّم خفيف)', 0.8);
+            }
+            burst(
+              s.m.position,
+              s.kind === 'pistol' ? 980 : s.kind === 'ground_wave' ? 260 : 800,
+              0.05,
+              s.kind === 'flask' ? 0x52e86a : s.kind === 'pistol' ? 0xffb858 : s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff85a8 : undefined
+            );
             done = true;
           }
+        } else if (s.kind === 'wind_wave' && s.src?.u.type === 'mboss_yukitsume' && s.dmg === 0) {
+          // Hayate §6.3 Fan Gust: pushes player back to control spacing with zero HP damage
+          addPlayerPo(15);
+          me.stun = Math.max(me.stun, 0.24);
+          const dirLen = Math.hypot(s.v.x, s.v.z) || 1;
+          const ux = s.v.x / dirLen;
+          const uz = s.v.z / dirLen;
+          for (let step = 0; step < 4; step++) {
+            const nx = p.x + ux * 0.65;
+            const nz = p.z + uz * 0.65;
+            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(groundY(nx, nz) - p.y) < 1.8) {
+              p.x = nx;
+              p.z = nz;
+            } else {
+              break;
+            }
+          }
+          burst(V(p.x, p.y + 1.0, p.z), 980, 0.08, 0x82f0ff);
+          say('🌪 هبّة المروحة دفعتك للخلف لتغيير المسافة!', 0.95);
+          done = true;
         } else {
           me.hp -= s.dmg * (me.buffD > 0 ? 0.7 : 1);
-          me.stun = Math.max(me.stun, s.kind === 'cannon' ? 0.42 : s.kind === 'ground_wave' ? 0.4 : s.kind === 'wind_wave' ? 0.34 : 0.28);
+          me.stun = Math.max(me.stun, s.kind === 'cannon' ? 0.42 : s.kind === 'ground_wave' ? 0.4 : s.kind === 'wind_wave' ? 0.34 : s.kind === 'pistol' ? 0.24 : 0.28);
           if (s.kind === 'orb') inflictPlayerStatus('terror', 38);
           else if (s.kind === 'cannon') inflictPlayerStatus('burn', 48);
+          else if (s.kind === 'pistol') inflictPlayerStatus('burn', 18);
           else if (s.kind === 'ground_wave') {
             addPlayerPo(22);
             say('موجة صدمة أرضية! اقفز فوقها!', 0.9);
@@ -470,7 +617,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             inflictPlayerStatus('poison', 45);
             spawnVenomZone(s.m.position.x, groundY(s.m.position.x, s.m.position.z), s.m.position.z);
           }
-          burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.08, s.kind === 'orb' ? 0xcc64ff : s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff78a2 : 0xff6230);
+          burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.08, s.kind === 'orb' ? 0xcc64ff : s.kind === 'pistol' ? 0xffb848 : s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff78a2 : 0xff6230);
           if (me.hp <= 0) die();
           done = true;
         }
@@ -497,6 +644,31 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         S.remove(z.m);
         disposeOwned(z.m);
         venomZones.splice(i, 1);
+      }
+    }
+
+    // Homura Scorching Ember Floor Patches (Ground Eruption & Cannon Shell Trail)
+    for (let i = emberZones.length - 1; i >= 0; i--) {
+      const z = emberZones[i];
+      z.life -= dt;
+      const mat = z.m.material as T.MeshBasicMaterial;
+      mat.opacity = Math.max(0, (z.life / z.maxLife) * 0.5);
+      const pulse = 1 + Math.sin(performance.now() * 0.008 + i * 1.7) * 0.06;
+      z.m.scale.setScalar(pulse);
+      if (Math.random() < dt * 5) {
+        const ang = Math.random() * Math.PI * 2;
+        const rr = Math.random() * z.rad * 0.72;
+        burst(V(z.x + Math.cos(ang) * rr, z.y + 0.35, z.z + Math.sin(ang) * rr), 180, 0.04, 0xff6218);
+      }
+      if (!me.dead && h < 0.45 && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
+        inflictPlayerStatus('burn', 32 * dt);
+        me.hp -= 4.5 * dt * (me.buffD > 0 ? 0.7 : 1);
+        if (me.hp <= 0) die();
+      }
+      if (z.life <= 0) {
+        S.remove(z.m);
+        disposeOwned(z.m);
+        emberZones.splice(i, 1);
       }
     }
 
@@ -626,9 +798,11 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     foeShots,
     smokeZones,
     venomZones,
+    emberZones,
     clearSpecialHazards,
     spawnFoeShot,
     spawnVenomZone,
+    spawnEmberZone,
     spawnSmokeZone,
     spawnBoltStrike,
     spawnFoeWave,

@@ -4,6 +4,15 @@ import type { BossComboDef, BossDecisionContext, BossPhaseTuning } from './bossC
 export const GORO_ID = 'oni';
 export const GORO_PHASE_TRANSITION_DUR = 2.4;
 export const GORO_WRATH_COMBO_COOLDOWN = 8.4;
+export const GORO_KANABO_EMBED_DUR = 0.8;
+export const GORO_PERIL_MIN_GAP = 0.7;
+export const GORO_SMOKE_BLIND_DUR = 1.5;
+export const GORO_OPENER_FEINT_DELAY = 0.25;
+export const GORO_SPECIAL_LINK_MIN_GAP = 0.5;
+export const GORO_P1_FIRECRACKER_BEAST_MUL = 1.65;
+export const GORO_P1_FIRECRACKER_PO_MUL = 1.0;
+export const GORO_P2_FIRECRACKER_BEAST_MUL = 1.1;
+export const GORO_P2_FIRECRACKER_PO_MUL = 0.6;
 
 // ─── Reusable 5-DOF Poses tuned for Goro's Stone Spiked Kanabo ───────────────
 // Phase 1 uses two-handed grips throughout. Phase 2 mixes fast 1H swings (oneHand: true)
@@ -85,6 +94,7 @@ export const GORO_SPECIALS: Record<GoroSpecialId, GoroSpecialDef> = {
         heavy: true,
         peril: 1,
         groundWave: 'circular',
+        isGoroSpecial: true,
         label: 'sp_mountainfall_slam',
       }),
     ],
@@ -104,6 +114,7 @@ export const GORO_SPECIALS: Record<GoroSpecialId, GoroSpecialDef> = {
         heavy: true,
         lunge: 9.2,
         lockedCharge: true,
+        isGoroSpecial: true,
         label: 'sp_colossus_charge_strike',
       }),
     ],
@@ -121,11 +132,13 @@ export const GORO_SPECIALS: Record<GoroSpecialId, GoroSpecialDef> = {
       mkMove(0.46, 0.14, 0.18, P_HORIZ_R_START, P_HORIZ_R_END, 26, 22, {
         oneHand: true,
         lunge: 3.4,
+        isGoroSpecial: true,
         label: 'sp_wrath_1h_r',
       }),
       mkMove(0.28, 0.14, 0.22, P_HORIZ_L_START, P_HORIZ_L_END, 26, 22, {
         oneHand: true,
         lunge: 2.4,
+        isGoroSpecial: true,
         label: 'sp_wrath_1h_rev',
       }),
       mkMove(0.78, 0.2, 1.06, P_SLAM_HI, P_SLAM_LO, 48, 42, {
@@ -133,6 +146,7 @@ export const GORO_SPECIALS: Record<GoroSpecialId, GoroSpecialDef> = {
         feintPause: 0.24,
         lunge: 3.2,
         groundWave: 'short',
+        isGoroSpecial: true,
         label: 'sp_wrath_2h_devastating_slam',
       }),
     ],
@@ -398,6 +412,18 @@ export function buildGoroCombosAndPhases(reach: number): {
       phases: [2],
       weight: 1.34,
       recoveryMul: 1.1,
+      branches: [
+        {
+          // Protocol §15.5 & Appendix: occasional pause/stop after first sweep in Awakened Fury
+          id: 'goro_af_pause_stop',
+          afterStep: 0,
+          onOutcome: 'blocked',
+          chance: 0.35,
+          endCombo: true,
+          reposition: true,
+          endRecoveryMul: 1.05,
+        },
+      ],
     },
     {
       id: 'goro_p2_onis_judgment',
@@ -477,6 +503,23 @@ export function buildGoroCombosAndPhases(reach: number): {
       phases: [2],
       weight: 1.08,
       recoveryMul: 1.2,
+      branches: [
+        {
+          // Appendix: conditional 4-hit extended combo variation ending with perilous 2H slam
+          id: 'goro_cp_4th_slam',
+          afterStep: 2,
+          onOutcome: 'blocked',
+          distance: 'close',
+          chance: 0.28,
+          nextMoves: [
+            {
+              ...GORO_PERILOUS.phase2Slam.moves[0],
+              from: GORO_PERILOUS.phase2Slam.moves[0].from.slice(),
+              to: GORO_PERILOUS.phase2Slam.moves[0].to.slice(),
+            },
+          ],
+        },
+      ],
     },
     {
       id: 'goro_p2_earthshaker',
@@ -698,9 +741,11 @@ export function selectGoroPerilous(
   jumpObsCount: number,
   distance: number,
   reach: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  perilCd = 0
 ): { id: string; name: string; moves: MoveKey[] } | null {
   if (lastWasPerilous) return null; // Never chain perilous attacks back-to-back
+  if (perilCd > 0) return null; // Protocol §14.7 & §20.3: >= 0.7s gap between perilous attacks
   if (distance > reach + 3.0) return null;
 
   const chance = playerGuarding ? 0.3 : jumpObsCount >= 3 ? 0.24 : 0.16;
@@ -779,4 +824,33 @@ export function computeGoroRecoveryScale(
   if (hadWhiff) scale += 0.3;
   if (poRatio >= 0.72) scale += 0.16; // Exhausted high posture recovers slower (no free reset)
   return Math.min(1.95, Math.round(scale * 1000) / 1000);
+}
+
+// ─── Helper: Signature «ثقل الكانابو» Ground-Slam Detection ──────────────────
+export function isGoroGroundSlamMove(move: Pick<MoveKey, 'groundWave' | 'peril'>): boolean {
+  return !!move.groundWave || move.peril === 1;
+}
+
+// ─── Helper: Double Prosthetic Tool Pursuit Combo (§19.5) ────────────────────
+export function getGoroDoubleToolPursuit(phase: number, reach: number): BossComboDef {
+  const { combos } = buildGoroCombosAndPhases(reach);
+  const id = phase >= 2 ? 'goro_p2_crushing_pursuit' : 'goro_p1_stone_avalanche';
+  return combos.find((c) => c.id === id)!;
+}
+
+// ─── Helper: Conditional Opener Feint Delay (§15.8 & Appendix) ───────────────
+export function shouldGoroDelayOpener(
+  hasPerilous: boolean,
+  lastHadFeint: boolean,
+  rng: () => number = Math.random
+): boolean {
+  if (hasPerilous || lastHadFeint) return false;
+  return rng() < 0.17;
+}
+
+// ─── Helper: Phase-Aware Firecracker Resistance (§16.9) ──────────────────────
+export function getGoroFirecrackerMultipliers(phase: number): { beastMul: number; poMul: number } {
+  return phase >= 2
+    ? { beastMul: GORO_P2_FIRECRACKER_BEAST_MUL, poMul: GORO_P2_FIRECRACKER_PO_MUL }
+    : { beastMul: GORO_P1_FIRECRACKER_BEAST_MUL, poMul: GORO_P1_FIRECRACKER_PO_MUL };
 }

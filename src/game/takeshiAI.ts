@@ -3,6 +3,10 @@ import type { BossComboDef, BossDecisionContext, BossPhaseTuning } from './bossC
 
 export const TAKESHI_ID = 'mboss_aokiba';
 export const TAKESHI_PHASE_TRANSITION_DUR = 2.25;
+export const TAKESHI_PERIL_MIN_GAP = 0.7;
+export const TAKESHI_PHASE2_MIKIRI_PO_BONUS = 15;
+export const TAKESHI_OPENER_FEINT_DELAY = 0.25;
+export const TAKESHI_SMOKE_BLIND_DUR = 1.5;
 
 // ─── Reusable 5-DOF Poses tuned for Iaido Katana & Dual Blades ──────────────
 const P_IAIDO_READY: Pose = [-0.22, 1.02, 0.2, -1.95, 0.08];
@@ -82,6 +86,8 @@ export const TAKESHI_SPECIALS: Record<TakeshiSpecialId, TakeshiSpecialDef> = {
       mkMove(0.56, 0.16, 0.62, P_DIAG_HI, P_HORIZ_R_END, 19, 18, {
         m: 0,
         windBlade: true,
+        windBladeAxis: 'horiz',
+        isTakeshiSpecial: true,
         label: 'wind_blade_release',
       }),
     ],
@@ -96,8 +102,18 @@ export const TAKESHI_SPECIALS: Record<TakeshiSpecialId, TakeshiSpecialDef> = {
     requiresLOS: true,
     recoveryMul: 1.24,
     moves: [
-      mkMove(0.48, 0.2, 0.26, P_SPIN_A, P_SPIN_B, 17, 17, { m: 2, lunge: 3.2, label: 'cyclone_spin_1' }),
-      mkMove(0.28, 0.22, 0.64, P_SPIN_B, P_SPIN_A, 20, 20, { m: 2, windWave: 'short', label: 'cyclone_wind_wave' }),
+      mkMove(0.48, 0.2, 0.26, P_SPIN_A, P_SPIN_B, 17, 17, {
+        m: 2,
+        lunge: 3.2,
+        isTakeshiSpecial: true,
+        label: 'cyclone_spin_1',
+      }),
+      mkMove(0.28, 0.22, 0.64, P_SPIN_B, P_SPIN_A, 20, 20, {
+        m: 2,
+        windWave: 'short',
+        isTakeshiSpecial: true,
+        label: 'cyclone_wind_wave',
+      }),
     ],
   },
   sp_falling_tempest: {
@@ -117,11 +133,13 @@ export const TAKESHI_SPECIALS: Record<TakeshiSpecialId, TakeshiSpecialDef> = {
         hopUp: 5.4,
         lunge: 6.8,
         windWave: 'ground',
+        isTakeshiSpecial: true,
         label: 'falling_tempest_slam',
       }),
       mkMove(0.26, 0.14, 0.72, P_DIAG_HI, P_DUAL_CROSS_B, 18, 18, {
         m: 2,
         lunge: 2.2,
+        isTakeshiSpecial: true,
         label: 'falling_tempest_follow',
       }),
     ],
@@ -136,9 +154,25 @@ export const TAKESHI_SPECIALS: Record<TakeshiSpecialId, TakeshiSpecialDef> = {
     requiresLOS: true,
     recoveryMul: 1.18,
     moves: [
-      mkMove(0.42, 0.13, 0.2, P_DIAG_HI, P_DIAG_LO, 16, 15, { m: 0, lunge: 6.4, label: 'crimson_cross_1' }),
-      mkMove(0.24, 0.13, 0.2, P_HORIZ_L_START, P_HORIZ_L_END, 16, 15, { m: 1, lunge: 3.4, label: 'crimson_cross_2' }),
-      mkMove(0.32, 0.16, 0.6, P_DUAL_CROSS_A, P_DUAL_CROSS_B, 25, 25, { m: 2, heavy: true, lunge: 3.6, label: 'crimson_cross_twin' }),
+      mkMove(0.42, 0.13, 0.2, P_DIAG_HI, P_DIAG_LO, 16, 15, {
+        m: 0,
+        lunge: 6.4,
+        isTakeshiSpecial: true,
+        label: 'crimson_cross_1',
+      }),
+      mkMove(0.24, 0.13, 0.2, P_HORIZ_L_START, P_HORIZ_L_END, 16, 15, {
+        m: 1,
+        lunge: 3.4,
+        isTakeshiSpecial: true,
+        label: 'crimson_cross_2',
+      }),
+      mkMove(0.32, 0.16, 0.6, P_DUAL_CROSS_A, P_DUAL_CROSS_B, 25, 25, {
+        m: 2,
+        heavy: true,
+        lunge: 3.6,
+        isTakeshiSpecial: true,
+        label: 'crimson_cross_twin',
+      }),
     ],
   },
 };
@@ -151,7 +185,12 @@ export const TAKESHI_COUNTERS: Record<'phase1' | 'phase2', BossComboDef> = {
     id: 'takeshi_ctr_iaido_punish',
     name: 'عقوبة الإيايدو',
     moves: [
-      mkMove(0.3, 0.12, 0.48, P_IAIDO_READY, P_HORIZ_R_END, 20, 20, { m: 0, lunge: 4.8, label: 'iaido_punishment' }),
+      mkMove(0.3, 0.12, 0.48, P_IAIDO_READY, P_HORIZ_R_END, 20, 20, {
+        m: 0,
+        lunge: 4.8,
+        sheathDraw: true,
+        label: 'iaido_punishment',
+      }),
     ],
     tags: ['counter', 'solo', 'punish', 'horizontal'],
     minRange: 0,
@@ -217,6 +256,7 @@ export const TAKESHI_PERILOUS = {
       mkMove(0.42, 0.16, 0.72, P_THRUST_COIL, P_THRUST_OUT, 26, 26, {
         m: 1,
         peril: 3,
+        secondThrust: true,
         lunge: 7.4,
         label: 'p2_peril_thrust_2',
       }),
@@ -252,6 +292,7 @@ export function buildTakeshiCombosAndPhases(reach: number): {
         mkMove(0.46, 0.13, 0.56, P_IAIDO_READY, P_HORIZ_R_END, 18, 16, {
           m: 0,
           lunge: 4.8,
+          sheathDraw: true,
           label: 'silent_draw_slash',
         }),
       ],
@@ -357,6 +398,7 @@ export function buildTakeshiCombosAndPhases(reach: number): {
           m: 0,
           stepBack: 1.8,
           windBlade: true,
+          windBladeAxis: 'horiz',
           label: 'cwb_release',
         }),
       ],
@@ -400,6 +442,17 @@ export function buildTakeshiCombosAndPhases(reach: number): {
       phases: [1],
       weight: 0.78, // Low-Medium priority
       recoveryMul: 1.32, // Long combo -> clear long punish window
+      branches: [
+        {
+          id: 'tp1_mog_peril_end',
+          afterStep: 3,
+          onOutcome: 'blocked',
+          distance: 'close',
+          chance: 0.34,
+          nextMoves: TAKESHI_PERILOUS.phase1Sweep.moves.slice(),
+          endRecoveryMul: 1.28,
+        },
+      ],
     },
   ];
 
@@ -448,16 +501,32 @@ export function buildTakeshiCombosAndPhases(reach: number): {
       phases: [2],
       weight: 1.32, // High priority
       recoveryMul: 1.08,
+      branches: [
+        {
+          id: 'tp2_cd_peril_end',
+          afterStep: 3,
+          onOutcome: 'blocked',
+          distance: 'close',
+          chance: 0.32,
+          nextMoves: TAKESHI_PERILOUS.phase2Sweep.moves.slice(),
+          endRecoveryMul: 1.26,
+        },
+      ],
     },
     {
       id: 'takeshi_p2_gale_breaker',
       name: 'كاسر العاصفة',
-      // Simultaneous strong dual -> vertical right -> rising left -> forward wind blade (3 melee + wind blade)
+      // Simultaneous strong dual -> vertical right -> rising left -> forward vertical wind blade (3 melee + wind blade)
       moves: [
         mkMove(0.42, 0.14, 0.18, P_DUAL_CROSS_A, P_DUAL_CROSS_B, 21, 22, { m: 2, heavy: true, lunge: 4.0, label: 'gale_breaker_1_twin' }),
         mkMove(0.28, 0.13, 0.18, P_VERT_HI, P_VERT_LO, 17, 17, { m: 0, label: 'gale_breaker_2_vert_r' }),
         mkMove(0.26, 0.13, 0.2, P_RISING_A, P_RISING_B, 17, 17, { m: 1, label: 'gale_breaker_3_rise_l' }),
-        mkMove(0.44, 0.16, 0.68, P_DIAG_HI, P_HORIZ_R_END, 19, 19, { m: 2, windBlade: true, label: 'gale_breaker_4_wind' }),
+        mkMove(0.44, 0.16, 0.68, P_DIAG_HI, P_HORIZ_R_END, 19, 19, {
+          m: 2,
+          windBlade: true,
+          windBladeAxis: 'vert',
+          label: 'gale_breaker_4_wind',
+        }),
       ],
       tags: ['vertical', 'anti_air', 'gap_close', 'multi_hit'],
       minRange: 0.4,
@@ -673,9 +742,10 @@ export function selectTakeshiPerilous(
   jumpObsCount: number,
   distance: number,
   reach: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  perilCd = 0
 ): { id: string; name: string; moves: MoveKey[] } | null {
-  if (lastWasPerilous) return null; // Never chain unanswerable perilous attacks back-to-back
+  if (lastWasPerilous || perilCd > 0) return null; // Never chain unanswerable perilous attacks back-to-back or within 0.7s
   if (distance > reach + 3.0) return null;
 
   const chance = playerGuarding ? 0.34 : jumpObsCount >= 3 ? 0.28 : 0.16;
@@ -754,4 +824,50 @@ export function computeTakeshiRecoveryScale(
   if (hadWhiff) scale += 0.28;
   if (poRatio >= 0.72) scale += 0.15; // Exhausted high posture recovers slightly slower (no free advantage)
   return Math.min(1.9, Math.round(scale * 1000) / 1000);
+}
+
+// ─── Protocol ★ Signature & Interaction Helpers ──────────────────────────────
+export function computeTakeshiSheathDeflectPoMul(move: Pick<MoveKey, 'sheathDraw'>): number {
+  return move.sheathDraw ? 2 : 1;
+}
+
+export function pickTakeshiWindBladeAxis(
+  move: Pick<MoveKey, 'windBladeAxis'>,
+  rng: () => number = Math.random
+): 'horiz' | 'vert' {
+  if (move.windBladeAxis === 'horiz' || move.windBladeAxis === 'vert') {
+    return move.windBladeAxis;
+  }
+  return rng() < 0.5 ? 'horiz' : 'vert';
+}
+
+export function getTakeshiWindPiercerBridge(reach: number): BossComboDef {
+  const { combos } = buildTakeshiCombosAndPhases(reach);
+  return combos.find((c) => c.id === 'takeshi_p1_wind_piercer')!;
+}
+
+export function getTakeshiDoubleToolPursuit(phase: number, reach: number): BossComboDef {
+  const { combos } = buildTakeshiCombosAndPhases(reach);
+  const id = phase >= 2 ? 'takeshi_p2_scarlet_pursuit' : 'takeshi_p1_wind_piercer';
+  return combos.find((c) => c.id === id)!;
+}
+
+export function shouldTakeshiFakeSheath(
+  combosSinceFeint: number,
+  lastHadFeint: boolean,
+  isPerilous: boolean,
+  rng: () => number = Math.random
+): boolean {
+  // Never back-to-back feints, never combined with a perilous attack, max 1 per 3 combos
+  if (lastHadFeint || isPerilous || combosSinceFeint < 2) return false;
+  return rng() < 0.34;
+}
+
+export function shouldTakeshiDelayOpener(
+  hasPerilous: boolean,
+  lastHadFeint: boolean,
+  rng: () => number = Math.random
+): boolean {
+  if (hasPerilous || lastHadFeint) return false;
+  return rng() < 0.22;
 }
