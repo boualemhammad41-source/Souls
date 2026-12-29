@@ -4,6 +4,7 @@ import { FoeMesh, MoveKey } from './combat';
 import { StatusKind } from './statusEffects';
 import { BLOODSMOKE_DUR, BLOODSMOKE_RAD, SmokeZoneBounds } from './ninjutsu';
 import { disposeOwned } from './engineHelpers';
+import { resolveAbductionProjectileAction } from './combatIntegrity';
 
 export interface FoeShot {
   kind: 'arrow' | 'orb' | 'flask' | 'cannon' | 'wind_blade' | 'wind_wave' | 'ground_wave' | 'pistol';
@@ -14,6 +15,7 @@ export interface FoeShot {
   grav?: number;
   dmg: number;
   reflected?: boolean;
+  visual?: 'tessen';
 }
 
 export interface VenomZone {
@@ -151,6 +153,9 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
   const smokeZones: SmokeZone[] = [];
   const boltStrikes: BoltStrike[] = [];
   const foeWaves: FoeWave[] = [];
+  // Reusable scratch vectors to avoid per-frame allocations in hot projectile loops
+  const _v1 = new T.Vector3();
+  const _v2 = new T.Vector3();
 
   function clearSpecialHazards() {
     while (foeShots.length) {
@@ -193,7 +198,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     dmgVal: number,
     life = 3.2,
     grav = 0,
-    opts?: { axis?: 'horiz' | 'vert' }
+    opts?: { axis?: 'horiz' | 'vert'; visual?: 'tessen' }
   ) {
     let m: T.Object3D;
     if (kind === 'arrow') {
@@ -204,9 +209,39 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       tip.position.z = 0.62;
       grpA.add(shaft, tip);
       grpA.position.copy(from);
-      grpA.lookAt(from.clone().add(vel));
+      grpA.lookAt(_v1.copy(from).add(vel));
       S.add(grpA);
       m = grpA;
+    } else if (kind === 'orb' && opts?.visual === 'tessen') {
+      // War-fan (Tessen) visual silhouette keeping identical projectile physics/timing/damage rules
+      const grpF = new T.Group();
+      const bladeMat = new T.MeshStandardMaterial({
+        color: 0x5c2068,
+        emissive: 0x2c0e38,
+        emissiveIntensity: 0.9,
+        side: T.DoubleSide,
+      });
+      bladeMat.userData.ownedMat = true;
+      const fanBlade = new T.Mesh(new T.CircleGeometry(0.38, 12, 0, Math.PI), bladeMat);
+      fanBlade.rotation.x = -Math.PI / 2;
+      fanBlade.position.y = 0;
+      const rimMat = new T.MeshBasicMaterial({ color: 0xd8a84a, side: T.DoubleSide });
+      rimMat.userData.ownedMat = true;
+      const rim = new T.Mesh(new T.TorusGeometry(0.38, 0.025, 6, 16, Math.PI), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      grpF.add(fanBlade, rim);
+      for (const ribAng of [-0.55, 0, 0.55]) {
+        const rib = new T.Mesh(new T.BoxGeometry(0.022, 0.022, 0.38), rimMat);
+        rib.rotation.y = ribAng;
+        rib.position.set(Math.sin(ribAng) * 0.19, 0.01, -Math.cos(ribAng) * 0.19);
+        grpF.add(rib);
+      }
+      const hub = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.04, 8), rimMat);
+      grpF.add(hub);
+      grpF.position.copy(from);
+      grpF.lookAt(_v1.copy(from).add(vel));
+      S.add(grpF);
+      m = grpF;
     } else if (kind === 'orb') {
       const mat = new T.MeshStandardMaterial({ color: 0xcc64ff, emissive: 0x8e1de8, emissiveIntensity: 1.8, transparent: true, opacity: 0.9 });
       mat.userData.ownedMat = true;
@@ -256,7 +291,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       bladePivot.add(arc, core);
       grpW.add(bladePivot);
       grpW.position.copy(from);
-      grpW.lookAt(from.clone().add(vel));
+      grpW.lookAt(_v1.copy(from).add(vel));
       S.add(grpW);
       m = grpW;
     } else if (kind === 'ground_wave') {
@@ -286,7 +321,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       ridge.position.set(0, 0.14, 0.88);
       grpG.add(ridge);
       grpG.position.copy(from);
-      grpG.lookAt(from.clone().add(vel));
+      grpG.lookAt(_v1.copy(from).add(vel));
       S.add(grpG);
       m = grpG;
     } else if (kind === 'pistol') {
@@ -302,7 +337,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       tail.position.z = -0.45;
       grpP.add(tail);
       grpP.position.copy(from);
-      grpP.lookAt(from.clone().add(vel));
+      grpP.lookAt(_v1.copy(from).add(vel));
       S.add(grpP);
       m = grpP;
     } else {
@@ -312,7 +347,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       m.position.copy(from);
       S.add(m);
     }
-    foeShots.push({ kind, m, v: vel.clone(), life, src, grav, dmg: dmgVal });
+    foeShots.push({ kind, m, v: vel.clone(), life, src, grav, dmg: dmgVal, visual: opts?.visual });
   }
 
   function spawnVenomZone(x: number, y: number, z: number, rad = 3.1, maxLife = 4.5) {
@@ -409,7 +444,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       if (s.kind === 'orb' && !s.reflected && !me.dead) {
         const isSuigetsuOrb = s.src?.u.type === 'mboss_kasumi';
         const isOboroOrb = s.src?.u.type === 'mboss_kokuen';
-        const targetPt = V(p.x, p.y + 1.15, p.z);
+        const targetPt = _v1.set(p.x, p.y + 1.15, p.z);
         const distToPlayer = s.m.position.distanceTo(targetPt);
         if (isOboroOrb) {
           // Protocol §7.4 & §7.7: Curved trajectory with gentle tracking toward player (can be Perfect-Deflected)
@@ -422,11 +457,13 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           const spd = s.v.length() || 7.2;
           s.v.lerp(want.multiplyScalar(spd), Math.min(1, dt * (isSuigetsuOrb ? 1.9 : 3.0))).setLength(spd);
         }
-        s.m.rotation.y += dt * 4;
+        s.m.rotation.y += dt * (s.visual === 'tessen' ? 12 : 4);
       }
       if (s.grav) s.v.y -= s.grav * dt;
       s.m.position.addScaledVector(s.v, dt);
-      if (s.kind === 'arrow' || s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave' || s.kind === 'pistol') s.m.lookAt(s.m.position.clone().add(s.v));
+      if (s.kind === 'arrow' || s.kind === 'wind_blade' || s.kind === 'wind_wave' || s.kind === 'ground_wave' || s.kind === 'pistol') {
+        s.m.lookAt(_v2.copy(s.m.position).add(s.v));
+      }
       let done = s.life <= 0;
 
       // Non-homing wind blades, wind waves, ground waves & pistol bullets strictly respect walls/obstacles
@@ -465,13 +502,23 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         }
         done = true;
       } else if (s.reflected) {
-        const hitF = foes.find((f) => !f.u.dead && !(f.u.ally && f.u.ally > 0) && f.position.distanceTo(s.m.position) < 1.2 * f.scale.y);
-        if (hitF) {
-          dmg(hitF, s.dmg * (s.kind === 'cannon' ? 2.4 : 2.2), s.kind === 'cannon' ? 50 : 42, true);
-          if (s.kind === 'orb') inflictFoeStatus(hitF, 'terror', 55);
-          else if (s.kind === 'cannon') inflictFoeStatus(hitF, 'burn', 58);
-          burst(s.m.position, 1500, 0.09, s.kind === 'orb' ? 0xcc64ff : s.kind === 'cannon' ? 0xff6218 : 0xffd27a);
+        if (resolveAbductionProjectileAction(s.kind) === 'dissipate') {
           done = true;
+        } else {
+          // Check reflected projectile against enemy torso center (y + 1.15 * scale.y) instead of ground feet origin
+          const hitF = foes.find((f) => {
+            if (f.u.dead || (f.u.ally && f.u.ally > 0)) return false;
+            const sc = f.scale.y || 1;
+            _v1.set(f.position.x, f.position.y + 1.15 * sc, f.position.z);
+            return _v1.distanceTo(s.m.position) < 1.2 * sc;
+          });
+          if (hitF) {
+            dmg(hitF, s.dmg * (s.kind === 'cannon' ? 2.4 : 2.2), s.kind === 'cannon' ? 50 : 42, true);
+            if (s.kind === 'orb') inflictFoeStatus(hitF, 'terror', 55);
+            else if (s.kind === 'cannon') inflictFoeStatus(hitF, 'burn', 58);
+            burst(s.m.position, 1500, 0.09, s.kind === 'orb' ? 0xcc64ff : s.kind === 'cannon' ? 0xff6218 : 0xffd27a);
+            done = true;
+          }
         }
       } else if (
         !me.dead &&
@@ -479,7 +526,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           ? h < 0.35 &&
             Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 1.55 &&
             Math.abs(p.y - s.m.position.y) < 1.6
-          : s.m.position.distanceTo(V(p.x, p.y + 1.1, p.z)) <
+          : s.m.position.distanceTo(_v1.set(p.x, p.y + 1.1, p.z)) <
             (s.kind === 'wind_wave' ? 1.38 : s.kind === 'wind_blade' ? 1.05 : s.kind === 'orb' || s.kind === 'cannon' ? 0.9 : 0.72))
       ) {
         const intercept = onIncomingHit ? onIncomingHit(s.src, s.kind, s.m.position, s.dmg) : 'none';
@@ -492,7 +539,10 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           } else {
             s.reflected = true;
             s.life = 2.0;
-            const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+            const backTarget =
+              s.src && !s.src.u.dead
+                ? _v2.set(s.src.position.x, s.src.position.y + 1.2 * (s.src.scale.y || 1), s.src.position.z)
+                : _v2.copy(s.m.position).addScaledVector(fwd(), 8);
             s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 18 : 14));
           }
         } else if (intercept === 'absorb') {
@@ -545,11 +595,20 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             } else {
               s.reflected = true;
               s.life = 2.0;
-              const backTarget = s.src && !s.src.u.dead ? s.src.position.clone().setY(s.src.position.y + 1.2) : s.m.position.clone().addScaledVector(fwd(), 8);
+              const backTarget =
+                s.src && !s.src.u.dead
+                  ? _v2.set(s.src.position.x, s.src.position.y + 1.2 * (s.src.scale.y || 1), s.src.position.z)
+                  : _v2.copy(s.m.position).addScaledVector(fwd(), 8);
               s.v.copy(backTarget.sub(s.m.position).normalize().multiplyScalar(s.kind === 'arrow' ? 26 : s.kind === 'cannon' ? 22 : 14));
               say(
                 (airShotDeflect ? 'صدّ جوي: ' : '') +
-                  (s.kind === 'orb' ? 'صدّيت كرة الرعب وأعدتها!' : s.kind === 'cannon' ? 'صدّيت قذيفة المدفع وأعدتها!' : 'صدّيت السهم وأعدته!') +
+                  (s.kind === 'orb'
+                    ? s.visual === 'tessen'
+                      ? 'صدّيت مروحة الحرب وأعدتها!'
+                      : 'صدّيت كرة الرعب وأعدتها!'
+                    : s.kind === 'cannon'
+                      ? 'صدّيت قذيفة المدفع وأعدتها!'
+                      : 'صدّيت السهم وأعدته!') +
                   (ch >= 2 ? ` ×${ch}` : ''),
                 0.95
               );

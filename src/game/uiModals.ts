@@ -14,6 +14,7 @@ import { EMBLEM_BANK_CAP, EMBLEM_PACK_PRICE, EMBLEM_PACK_SIZE, EMBLEM_UNIT_PRICE
 import { IDOL_DEFS, GRAPPLE_POINTS, SECRET_QUEST_SPOTS, REGION_EXPLORATION } from './exploration';
 import { EndingId, ENDINGS, KINGDOM_FACTIONS, REGION_LORE_ROLES, checkSecretEndingProgress } from './storyData';
 import { MAIN_BOSS_MAP, countRegionalSeals } from './mainBosses';
+import { escapeHtml } from './engineHelpers';
 import {
   TOOL_QUEST_IDS,
   ToolQuestId,
@@ -908,23 +909,23 @@ export function createNarrativeUI(ctx: GameUIBridge) {
         const resultText = sv.qResult[q.id];
         const stagesHtml =
           st === 0
-            ? `<small>ابدأ المهمة بالتحدث إلى: ${q.giver} (${q.region})</small>`
+            ? `<small>ابدأ المهمة بالتحدث إلى: ${escapeHtml(q.giver)} (${escapeHtml(q.region)})</small>`
             : `<ul class="qsteps">${q.stages
                 .map((s, idx) => {
                   const done = st === 2 || idx + 1 < stageIdx;
                   const cur = st === 1 && idx + 1 === stageIdx;
-                  return `<li class="${done ? 'done' : cur ? 'cur' : ''}">${done ? '✓' : cur ? '◆' : '○'} <b>${s.title}</b> — ${s.desc}</li>`;
+                  return `<li class="${done ? 'done' : cur ? 'cur' : ''}">${done ? '✓' : cur ? '◆' : '○'} <b>${escapeHtml(s.title)}</b> — ${escapeHtml(s.desc)}</li>`;
                 })
                 .join('')}</ul>`;
 
         return `<article class="qcard ${st === 2 ? 'got' : ''}">
-          <div class="qhead"><b>${q.name}</b><span>${statusLabel}</span></div>
-          <small class="qmeta">${q.giver} · ${q.region}</small>
-          <p class="qdesc">${q.summary}</p>
-          ${st === 1 ? `<div class="qgoal">الهدف الحالي: ${goalText}</div>` : ''}
-          ${resultText ? `<div class="qres">النتيجة والقرار: ${resultText}</div>` : ''}
+          <div class="qhead"><b>${escapeHtml(q.name)}</b><span>${escapeHtml(statusLabel)}</span></div>
+          <small class="qmeta">${escapeHtml(q.giver)} · ${escapeHtml(q.region)}</small>
+          <p class="qdesc">${escapeHtml(q.summary)}</p>
+          ${st === 1 ? `<div class="qgoal">الهدف الحالي: ${escapeHtml(goalText)}</div>` : ''}
+          ${resultText ? `<div class="qres">النتيجة والقرار: ${escapeHtml(resultText)}</div>` : ''}
           ${stagesHtml}
-          ${st === 1 ? `<div class="qact"><button data-track="${q.id}">تتبّع على البوصلة</button></div>` : ''}
+          ${st === 1 ? `<div class="qact"><button data-track="${escapeHtml(q.id)}">تتبّع على البوصلة</button></div>` : ''}
         </article>`;
       })
       .join('');
@@ -1017,14 +1018,14 @@ export function createNarrativeUI(ctx: GameUIBridge) {
     if (loreTab === 'events') {
       const endId = (sv.endingReached || sv.choices?.main_end) as EndingId | undefined;
       const endBanner = endId && ENDINGS[endId]
-        ? `<div class="qres" style="margin-bottom:10px">النهاية المحقّقة: <b>${ENDINGS[endId].title}</b></div>`
+        ? `<div class="qres" style="margin-bottom:10px">النهاية المحقّقة: <b>${escapeHtml(ENDINGS[endId].title)}</b></div>`
         : '';
       const sec = checkSecretEndingProgress(sv);
       const secLine = `<div class="qgoal" style="margin-bottom:10px">حالة النهاية السرية: ${sec.unlocked ? 'مفتوحة الآن عند الراهب إنشين ★' : `أختام ${sec.seals}/${sec.sealsReq} · ألواح ${sec.tabletsFound.length}/3 · جرس كاسومي: ${sec.bellPurified ? 'مطهّر ✓' : 'غير مطهّر'}`}</div>`;
       const choicesList = Object.entries(sv.choices);
       const choiceHtml = choicesList.length
         ? `<div class="qres" style="margin-bottom:10px">القرارات المسجلة: ${choicesList
-            .map(([k, v]) => `${QUESTS[k]?.name || k}: ${v}`)
+            .map(([k, v]) => `${escapeHtml(QUESTS[k]?.name || k)}: ${escapeHtml(v)}`)
             .join(' · ')}</div>`
         : '';
       if (!sv.events.length) {
@@ -1038,8 +1039,8 @@ export function createNarrativeUI(ctx: GameUIBridge) {
         sv.events
           .map(
             (ev) => `<article class="qcard got">
-            <div class="qhead"><b>${ev.title}</b><span>${ev.time}</span></div>
-            <p class="qdesc">${ev.detail}</p>
+            <div class="qhead"><b>${escapeHtml(ev.title)}</b><span>${escapeHtml(ev.time)}</span></div>
+            <p class="qdesc">${escapeHtml(ev.detail)}</p>
           </article>`
           )
           .join('');
@@ -1049,7 +1050,7 @@ export function createNarrativeUI(ctx: GameUIBridge) {
     const list = LORE_ENTRIES.filter((l) => l.cat === loreTab);
     const factionsCard =
       loreTab === 'world'
-        ? `<article class="qcard got"><div class="qhead"><b>قوى مملكة كاغيتسورو الثلاث</b><span>الأختام: ${countRegionalSeals(sv.keys || [])}/9</span></div><div class="qdesc" style="display:grid;gap:6px">${KINGDOM_FACTIONS.map((f) => `<span><b>${f.name}</b> (${f.role}) — ${f.summary}</span>`).join('')}</div></article>`
+        ? `<article class="qcard got"><div class="qhead"><b>قوى مملكة كاغيتسورو الثلاث</b><span>الأختام: ${countRegionalSeals(sv.keys || [])}/9</span></div><div class="qdesc" style="display:grid;gap:6px">${KINGDOM_FACTIONS.map((f) => `<span><b>${escapeHtml(f.name)}</b> (${escapeHtml(f.role)}) — ${escapeHtml(f.summary)}</span>`).join('')}</div></article>`
         : '';
     body.innerHTML =
       factionsCard +
@@ -1057,8 +1058,8 @@ export function createNarrativeUI(ctx: GameUIBridge) {
         .map((l) => {
           const open = sv.lore.includes(l.id);
           return `<article class="qcard ${open ? 'got' : ''}">
-          <div class="qhead"><b>${open ? l.title : 'سجل مغلق ؟'}</b><span>${open ? l.subtitle : 'مقفل'}</span></div>
-          <p class="qdesc">${open ? l.text : `تلميح الاكتشاف: ${l.unlockHint}`}</p>
+          <div class="qhead"><b>${open ? escapeHtml(l.title) : 'سجل مغلق ؟'}</b><span>${open ? escapeHtml(l.subtitle) : 'مقفل'}</span></div>
+          <p class="qdesc">${open ? escapeHtml(l.text) : `تلميح الاكتشاف: ${escapeHtml(l.unlockHint)}`}</p>
         </article>`;
         })
         .join('');

@@ -952,6 +952,11 @@ export function syncPostBossProgression(sv: SaveState): { newlyUnlocked: string[
     if (prevDefeated.has(pb.id) || claimedSet.has(pb.id)) {
       nextDefeated.push(pb.id);
       if (!prevDefeated.has(pb.id)) newlyDefeated.push(pb.id);
+      if (!claimedSet.has(pb.id)) {
+        claimedSet.add(pb.id);
+        if (!Array.isArray(sv.claimed)) sv.claimed = [];
+        sv.claimed.push(pb.id);
+      }
     }
   }
 

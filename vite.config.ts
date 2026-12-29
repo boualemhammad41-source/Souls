@@ -27,6 +27,21 @@ export default defineConfig(() => {
           }
         },
       },
+      // Keep original protocol/design docs intact in public/assets/aistudio/,
+      // but exclude the 2.9 MB dev-only docs directory from production dist/ bundles.
+      {
+        name: 'exclude-dev-docs-from-dist',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDocsDir = path.resolve(import.meta.dirname, 'dist/assets/aistudio');
+          if (fs.existsSync(distDocsDir)) {
+            fs.rmSync(distDocsDir, {recursive: true, force: true});
+          }
+        },
+      },
     ],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.

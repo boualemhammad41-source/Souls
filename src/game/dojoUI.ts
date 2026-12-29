@@ -12,6 +12,7 @@ import {
   formatArenaTime,
   gradeForTime,
 } from './training';
+import { escapeHtml } from './engineHelpers';
 
 export type DojoTab = 'training' | 'rematch' | 'gauntlet' | 'records';
 
@@ -102,12 +103,12 @@ export function createDojoUI(ctx: DojoUIBridge) {
         const card = document.createElement('article');
         card.className = `dojo-card ${done ? 'done' : ''}`;
         card.innerHTML = `
-          <div class="dojo-icon">${drill.icon}</div>
+          <div class="dojo-icon">${escapeHtml(drill.icon)}</div>
           <div class="dojo-info">
-            <h3>${drill.name} <span class="dojo-badge">${done ? 'مكتمل ✓' : drill.tag}</span></h3>
-            <p>${drill.desc}</p>
-            <small class="dojo-hint">${drill.hint}</small>
-            <small class="dojo-rew">المكافأة: ${drill.reward.label}${done ? ' (تم الاستلام)' : ''}${best !== undefined ? ` · أفضل زمن: ${formatArenaTime(best)} (${gradeForTime(best, drill.targetSec)})` : ''}</small>
+            <h3>${escapeHtml(drill.name)} <span class="dojo-badge">${done ? 'مكتمل ✓' : escapeHtml(drill.tag)}</span></h3>
+            <p>${escapeHtml(drill.desc)}</p>
+            <small class="dojo-hint">${escapeHtml(drill.hint)}</small>
+            <small class="dojo-rew">المكافأة: ${escapeHtml(drill.reward.label)}${done ? ' (تم الاستلام)' : ''}${best !== undefined ? ` · أفضل زمن: ${escapeHtml(formatArenaTime(best))} (${escapeHtml(gradeForTime(best, drill.targetSec))})` : ''}</small>
           </div>
         `;
         const btn = document.createElement('button');
@@ -133,14 +134,14 @@ export function createDojoUI(ctx: DojoUIBridge) {
         const card = document.createElement('article');
         card.className = 'dojo-card';
         card.innerHTML = `
-          <div class="dojo-icon">${boss.icon}</div>
+          <div class="dojo-icon">${escapeHtml(boss.icon)}</div>
           <div class="dojo-info">
-            <h3>${boss.name} <span class="dojo-badge">${wins > 0 ? `انتصارات: ${wins}` : 'متاح للتجربة'}</span></h3>
-            <p>${boss.title}</p>
+            <h3>${escapeHtml(boss.name)} <span class="dojo-badge">${wins > 0 ? `انتصارات: ${wins}` : 'متاح للتجربة'}</span></h3>
+            <p>${escapeHtml(boss.title)}</p>
             <small class="dojo-rew">${
               best !== undefined
-                ? `أفضل زمن: ${formatArenaTime(best)} · التقييم: ${gradeForTime(best, boss.targetSec)}`
-                : `الزمن القياسي للتقييم S: أقل من ${formatArenaTime(boss.targetSec * 0.78)} · بدون تأثير على القصة`
+                ? `أفضل زمن: ${escapeHtml(formatArenaTime(best))} · التقييم: ${escapeHtml(gradeForTime(best, boss.targetSec))}`
+                : `الزمن القياسي للتقييم S: أقل من ${escapeHtml(formatArenaTime(boss.targetSec * 0.78))} · بدون تأثير على القصة`
             }</small>
           </div>
         `;
@@ -170,18 +171,18 @@ export function createDojoUI(ctx: DojoUIBridge) {
           .map((id) => {
             const def = REMATCH_BOSSES.find((b) => b.id === id);
             const ok = isBossUnlockedForRematch(sv, id);
-            return `${ok ? '✓' : '🔒'} ${def?.name || id}`;
+            return `${ok ? '✓' : '🔒'} ${escapeHtml(def?.name || id)}`;
           })
           .join(' ← ');
         const card = document.createElement('article');
         card.className = `dojo-card ${done ? 'done' : unlocked ? '' : 'locked'}`;
         card.innerHTML = `
-          <div class="dojo-icon">${g.icon}</div>
+          <div class="dojo-icon">${escapeHtml(g.icon)}</div>
           <div class="dojo-info">
-            <h3>${g.name} <span class="dojo-badge">${done ? `مكتملة (${wins})` : unlocked ? 'متاحة' : 'مقفلة'}</span></h3>
-            <p>${g.subtitle}</p>
+            <h3>${escapeHtml(g.name)} <span class="dojo-badge">${done ? `مكتملة (${wins})` : unlocked ? 'متاحة' : 'مقفلة'}</span></h3>
+            <p>${escapeHtml(g.subtitle)}</p>
             <small class="dojo-hint">الترتيب: ${bossNames}</small>
-            <small class="dojo-rew">المكافأة: ${g.reward.label}${done ? ' (تم الاستلام)' : ''}${best !== undefined ? ` · أفضل زمن: ${formatArenaTime(best)} (${gradeForTime(best, g.targetSec)})` : ''}</small>
+            <small class="dojo-rew">المكافأة: ${escapeHtml(g.reward.label)}${done ? ' (تم الاستلام)' : ''}${best !== undefined ? ` · أفضل زمن: ${escapeHtml(formatArenaTime(best))} (${escapeHtml(gradeForTime(best, g.targetSec))})` : ''}</small>
           </div>
         `;
         const btn = document.createElement('button');
@@ -227,7 +228,7 @@ export function createDojoUI(ctx: DojoUIBridge) {
           anyRecord = true;
           const row = document.createElement('div');
           row.className = 'dojo-rec-row';
-          row.innerHTML = `<span><b>سلسلة:</b> ${g.name}</span><em>${formatArenaTime(best)} · تقييم ${gradeForTime(best, g.targetSec)}</em>`;
+          row.innerHTML = `<span><b>سلسلة:</b> ${escapeHtml(g.name)}</span><em>${escapeHtml(formatArenaTime(best))} · تقييم ${escapeHtml(gradeForTime(best, g.targetSec))}</em>`;
           body.append(row);
         }
       }
@@ -237,7 +238,7 @@ export function createDojoUI(ctx: DojoUIBridge) {
           anyRecord = true;
           const row = document.createElement('div');
           row.className = 'dojo-rec-row';
-          row.innerHTML = `<span>${b.name}</span><em>${formatArenaTime(best)} · تقييم ${gradeForTime(best, b.targetSec)}</em>`;
+          row.innerHTML = `<span>${escapeHtml(b.name)}</span><em>${escapeHtml(formatArenaTime(best))} · تقييم ${escapeHtml(gradeForTime(best, b.targetSec))}</em>`;
           body.append(row);
         }
       }
@@ -247,7 +248,7 @@ export function createDojoUI(ctx: DojoUIBridge) {
           anyRecord = true;
           const row = document.createElement('div');
           row.className = 'dojo-rec-row';
-          row.innerHTML = `<span><b>تدريب:</b> ${d.name}</span><em>${formatArenaTime(best)} · تقييم ${gradeForTime(best, d.targetSec)}</em>`;
+          row.innerHTML = `<span><b>تدريب:</b> ${escapeHtml(d.name)}</span><em>${escapeHtml(formatArenaTime(best))} · تقييم ${escapeHtml(gradeForTime(best, d.targetSec))}</em>`;
           body.append(row);
         }
       }

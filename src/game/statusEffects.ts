@@ -144,7 +144,7 @@ export const ENEMY_RESIST: Record<string, ResistProfile> = {
   mb_temple: { burn: 1.0, poison: 0.85, terror: 0.4, lightning: 0.15 },
 
   // Main Boss: balanced high resistance
-  boss: { burn: 0.7, poison: 0.65, terror: 0.4, lightning: 0.65 },
+  boss: { burn: 0.7, poison: 0.65, terror: 0.35, lightning: 0.6 },
 
   // Underwater / Aquatic: fire nearly useless submerged, lightning devastating in water!
   uw_kelpie: { burn: 0.15, poison: 1.2, terror: 0.9, lightning: 1.75 },
@@ -206,7 +206,7 @@ export function applyStatusBuildup(
 
   s.buildup = Math.min(100, s.buildup + delta);
   if (s.buildup >= 100) {
-    s.buildup = kind === 'terror' ? 0 : 0;
+    s.buildup = 0;
     const bossDurMul = opts?.isBoss ? 0.75 : 1;
     const d = STATUS_META[kind].activeDur * (opts?.durMul ?? 1) * bossDurMul;
     s.dur = d;
@@ -232,9 +232,14 @@ export function getEnemyAttackStatus(
   perilKind?: number,
   phase = 1
 ): { kind: StatusKind; amount: number } | null {
-  if (perilKind === 4) return { kind: 'lightning', amount: 85 };
   const mainAtk = MAIN_BOSS_MAP[enemyType]?.atkStatus;
   if (mainAtk) {
+    if (perilKind === 4) {
+      if (phase >= 3 && mainAtk.phase3?.kind === 'lightning') return mainAtk.phase3;
+      if (phase >= 2 && mainAtk.phase2?.kind === 'lightning') return mainAtk.phase2;
+      if (mainAtk.peril?.kind === 'lightning') return mainAtk.peril;
+      return { kind: 'lightning', amount: 85 };
+    }
     if (phase >= 3 && mainAtk.phase3) return mainAtk.phase3;
     if (phase >= 2 && mainAtk.phase2) return mainAtk.phase2;
     if (perilKind && mainAtk.peril) return mainAtk.peril;
@@ -244,6 +249,10 @@ export function getEnemyAttackStatus(
   }
   const mbAtk = MINI_BOSS_MAP[enemyType]?.atkStatus;
   if (mbAtk) {
+    if (perilKind === 4) {
+      if (mbAtk.peril?.kind === 'lightning') return mbAtk.peril;
+      return { kind: 'lightning', amount: 85 };
+    }
     if (perilKind && mbAtk.peril) return mbAtk.peril;
     if (!perilKind && mbAtk.normal) return mbAtk.normal;
     if (perilKind && mbAtk.normal) return { kind: mbAtk.normal.kind, amount: Math.round(mbAtk.normal.amount * 1.4) };
@@ -252,29 +261,29 @@ export function getEnemyAttackStatus(
   switch (enemyType) {
     case 'rare_ruins':
     case 'mb_gate':
-      return { kind: 'burn', amount: perilKind ? 55 : 28 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'burn', amount: perilKind ? 55 : 28 };
     case 'oni':
     case 'rare_oni_hollow':
-      return perilKind === 1 ? { kind: 'burn', amount: 42 } : { kind: 'poison', amount: 26 };
+      return perilKind === 4
+        ? { kind: 'lightning', amount: 85 }
+        : perilKind === 1
+          ? { kind: 'burn', amount: 42 }
+          : { kind: 'poison', amount: 26 };
     case 'dual':
     case 'mb_bamboo':
     case 'rare_bamboo_shrine':
     case 'uw_kelpie':
-      return { kind: 'poison', amount: perilKind ? 48 : 24 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'poison', amount: perilKind ? 48 : 24 };
     case 'mnk':
     case 'rare_crypt':
     case 'uw_spirit':
-      return { kind: 'terror', amount: perilKind ? 46 : 24 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'terror', amount: perilKind ? 46 : 24 };
     case 'rare_grotto':
-      return perilKind === 2 ? { kind: 'poison', amount: 36 } : { kind: 'terror', amount: 34 };
-    case 'boss':
       return perilKind === 4
-        ? { kind: 'lightning', amount: 90 }
-        : perilKind === 1
-          ? { kind: 'burn', amount: 48 }
-          : perilKind === 2
-            ? { kind: 'terror', amount: 30 }
-            : null;
+        ? { kind: 'lightning', amount: 85 }
+        : perilKind === 2
+          ? { kind: 'poison', amount: 36 }
+          : { kind: 'terror', amount: 34 };
     case 'mb_temple':
       return perilKind === 4
         ? { kind: 'lightning', amount: 95 }
@@ -282,19 +291,19 @@ export function getEnemyAttackStatus(
           ? { kind: 'lightning', amount: 38 }
           : null;
     case 'rare_mist_peak':
-      return { kind: 'terror', amount: perilKind ? 42 : 22 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'terror', amount: perilKind ? 42 : 22 };
     case 'venom_viper':
-      return { kind: 'poison', amount: perilKind ? 58 : 34 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'poison', amount: perilKind ? 58 : 34 };
     case 'terror_wraith':
-      return { kind: 'terror', amount: perilKind ? 55 : 32 };
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : { kind: 'terror', amount: perilKind ? 55 : 32 };
     case 'storm_caller':
       return { kind: 'lightning', amount: perilKind === 4 ? 95 : 44 };
     case 'colossus_golem':
-      return perilKind === 1 ? { kind: 'burn', amount: 46 } : null;
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : perilKind === 1 ? { kind: 'burn', amount: 46 } : null;
     case 'iron_dancer':
-      return perilKind === 2 ? { kind: 'poison', amount: 28 } : null;
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : perilKind === 2 ? { kind: 'poison', amount: 28 } : null;
     default:
-      return null;
+      return perilKind === 4 ? { kind: 'lightning', amount: 85 } : null;
   }
 }
 

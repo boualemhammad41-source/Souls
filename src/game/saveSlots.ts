@@ -9,7 +9,7 @@ export const SAVE_SLOT_COUNT = 3;
 const LEGACY_KEY = 'yami';
 const SLOT_KEY_PREFIX = 'yami_slot_';
 const ACTIVE_SLOT_KEY = 'yami_active_slot';
-const TOTAL_MAIN_BOSSES = Array.from(
+const ALL_TRACKED_BOSSES = Array.from(
   new Set([
     'mb_gate',
     'mb_bamboo',
@@ -197,7 +197,7 @@ export function summarizeSave(slot: number, sv: SaveState | null): SaveSlotSumma
       bossDefeated: false,
       ending: null,
       bossesCount: 0,
-      totalBosses: TOTAL_MAIN_BOSSES.length,
+      totalBosses: ALL_TRACKED_BOSSES.length,
       questsDone: 0,
       totalQuests,
       regionsCount: 0,
@@ -208,8 +208,13 @@ export function summarizeSave(slot: number, sv: SaveState | null): SaveSlotSumma
       killsTotal: 0,
     };
   }
-  const bossesCount = TOTAL_MAIN_BOSSES.filter(
-    (id) => sv.claimed.includes(id) || (id === 'boss' && sv.boss) || (id === 'oni' && sv.oni)
+  const bossesCount = ALL_TRACKED_BOSSES.filter(
+    (id) =>
+      sv.claimed.includes(id) ||
+      (id === 'boss' && sv.boss) ||
+      (id === 'oni' && sv.oni) ||
+      Boolean(sv.defeatedMainBosses?.includes(id)) ||
+      Boolean(sv.defeatedPostBosses?.includes(id))
   ).length;
   const questsDone = Object.keys(QUESTS).filter((id) => (sv.q[id] || 0) === 2).length;
   const regionsCount = Math.min(totalRegions, new Set(sv.seen || []).size);
@@ -219,7 +224,7 @@ export function summarizeSave(slot: number, sv: SaveState | null): SaveSlotSumma
       ? endKey
       : null;
 
-  const bossWeight = (bossesCount / TOTAL_MAIN_BOSSES.length) * 50;
+  const bossWeight = (bossesCount / ALL_TRACKED_BOSSES.length) * 50;
   const questWeight = (questsDone / Math.max(1, totalQuests)) * 30;
   const regionWeight = (regionsCount / Math.max(1, totalRegions)) * 20;
   const progressPct = Math.min(100, Math.round(bossWeight + questWeight + regionWeight));
@@ -237,7 +242,7 @@ export function summarizeSave(slot: number, sv: SaveState | null): SaveSlotSumma
     bossDefeated: Boolean(sv.boss),
     ending,
     bossesCount,
-    totalBosses: TOTAL_MAIN_BOSSES.length,
+    totalBosses: ALL_TRACKED_BOSSES.length,
     questsDone,
     totalQuests,
     regionsCount,

@@ -1,5 +1,13 @@
 import * as T from 'three';
 import {
+  applyFoeHpDamageCore,
+  ApplyFoeHpDamageOptions,
+  tryRegisterSweepJump,
+  resetSweepTracker,
+  SimTimerScheduler,
+  resolveAbductionProjectileAction,
+} from './combatIntegrity';
+import {
   SaveState,
   defaultSave,
   syncNarrativeMigration,
@@ -109,6 +117,8 @@ import {
   POST_BOSS_MINI_BOSSES,
   POST_BOSS_MAP,
   isPostBossMiniBoss,
+  isMainBossDefeated,
+  isPostBossEncounterDefeated,
   canPostBossEncounterSpawn,
   recordMainBossDefeated,
   markPostBossDefeated,
@@ -117,6 +127,7 @@ import {
   BossObservedAction,
   BossDecisionContext,
   getBossAIProfile,
+  getBossPhaseTuning,
   createBossCombatState,
   resetBossCombatState,
   tickBossCombatState,
@@ -129,6 +140,7 @@ import {
   chooseBossCombo,
   chooseBossComboBranch,
   computeBossRecoveryCooldown,
+  canFireLegacyBossRanged,
 } from './bossCombatAI';
 import {
   TAKESHI_ID,
@@ -355,7 +367,7 @@ import {
   checkSecretNinjutsuProgress,
   getNinjutsuUIStatus,
 } from './ninjutsuUnlocks';
-import { createDomHelpers, disposeOwned } from './engineHelpers';
+import { createDomHelpers, disposeOwned, escapeHtml } from './engineHelpers';
 import { createSpecialHazardsController, SmokeZone } from './specialHazards';
 import { createUpgradePanelsController } from './upgradePanels';
 import {
@@ -388,6 +400,7 @@ import {
   getActiveSlot,
   readSlotSave,
   writeSlotSave,
+  deleteSlotSave,
   summarizeSave,
   SaveSlotSummary,
 } from './saveSlots';
@@ -575,7 +588,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let ac: AudioContext | null = null;
 
   const sound = (f: number, d: number) => {
-    if (!ac || soundVol <= 0.005) return;
+    if (!ac || (typeof document !== 'undefined' && document.hidden) || soundVol <= 0.005) return;
+    if (ac.state === 'suspended') {
+      ac.resume().catch(() => {});
+    }
     const o = ac.createOscillator();
     const g = ac.createGain();
     o.type = 'square';
@@ -585,6 +601,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
     o.connect(g);
     g.connect(ac.destination);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
     o.start();
     o.stop(ac.currentTime + d);
   };
@@ -598,6 +618,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     pendingTimers.add(id);
     return id;
   };
+  const simTimers = new SimTimerScheduler();
+  const laterSim = (fn: () => void, delaySec: number, owner?: unknown) =>
+    simTimers.schedule(() => {
+      if (!destroyed) fn();
+    }, delaySec, owner);
 
 
   const emitParticles = (v: T.Vector3, col = 0xffd27a, speed = 4) => {
@@ -1050,7 +1075,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     step: 0,
     airStep: 0,
     airChain: 0,
-    lastSweepAtk: null as MoveKey | null,
+    lastSweepAtk: null as object | null,
     counter: 0,
     counterKind: 'parry' as CounterKind,
     cf: null as FoeMesh | null,
@@ -1643,6 +1668,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   function reset(g: FoeMesh) {
     const u = g.u;
+    simTimers.clearOwner(u);
     Object.assign(u, {
       hp: u.y.hp,
       po: 0,
@@ -2132,9 +2158,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       const col = k === 'burn' && s.azure ? '#62e8ff' : meta.color;
       htmlParts.push(
         `<div class="st-chip${active ? ' afflicted' : ''}${hasBuff ? ' buff' : ''}${canCure ? ' curable' : ''}" style="color:${col};background:${meta.bg}"${
-          isPlayer ? ` data-cure="${meta.cureItem}"` : ''
-        }><b>${meta.kanji}</b><small>${label}</small>${
-          canCure ? `<button type="button" data-cure="${meta.cureItem}">علاج ${qty(meta.cureItem)}</button>` : ''
+          isPlayer ? ` data-cure="${escapeHtml(meta.cureItem)}"` : ''
+        }><b>${escapeHtml(meta.kanji)}</b><small>${escapeHtml(label)}</small>${
+          canCure ? `<button type="button" data-cure="${escapeHtml(meta.cureItem)}">علاج ${qty(meta.cureItem)}</button>` : ''
         }<em><i style="width:${pct.toFixed(0)}%;background:${col}"></i></em></div>`
       );
     }
@@ -2232,10 +2258,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           broke(u);
           say(`怖 صدمة الرعب سحقت روح ${u.y.n}!`, 1.6);
         } else {
-          u.hp -= u.y.hp * (u.y.boss ? 0.18 : 0.35);
-          addPo(u, (u.y.boss ? 42 : 65) * u.y.pm);
-          u.hurt = Math.max(u.hurt, 1.1);
-          if (u.hp <= 0 || u.po >= 100) broke(u);
+          applyFoeHpDamage(f, u.y.hp * (u.y.boss ? 0.18 : 0.35), {
+            applyVuln: false,
+            allowBroken: true,
+            afterHpChange: () => {
+              addPo(u, (u.y.boss ? 42 : 65) * u.y.pm);
+              u.hurt = Math.max(u.hurt, 1.1);
+            },
+          });
           say(`怖 الرعب زلزل روح ${u.y.n}!`, 1.4);
         }
       } else if (kind === 'lightning') {
@@ -2490,7 +2520,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       reset(f);
       const bossDown =
         f.u.y.boss &&
-        (((sv as unknown as Record<string, boolean>)[f.u.type] || (f.u.y.mainBoss && sv.claimed.includes(f.u.type))) &&
+        (((sv as unknown as Record<string, boolean>)[f.u.type] ||
+          (f.u.y.mainBoss && isMainBossDefeated(sv, f.u.type))) &&
           !sv.revive.includes(f.u.type));
       const eliteDown = (f.u.y.elite || f.u.y.rare) && sv.claimed.includes(f.u.type);
       const postBossLocked = isPostBossMiniBoss(f.u.type) && !canPostBossEncounterSpawn(sv, f.u.type);
@@ -2501,6 +2532,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         if (ag) ag.visible = f.visible;
       }
     });
+    simTimers.clearAll();
     clearSpecialHazards();
     clearArtWaves();
     lock(null);
@@ -2531,9 +2563,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     cd = dist;
     updateRegionStreaming(s.x, s.z);
     w.applyAtmosphere(sv.boss, sv.choices.main_end === 'seal_light' || sv.choices.main_end === 'dragon_severance', false, regionAt(s.x, s.z).id);
+    simTimers.clearAll();
     me.stun = 0;
     me.actAnim = null;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.lightning = null;
     me.artSeq = null;
     me.artCharge = null;
@@ -2882,6 +2916,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   const removeArenaFoe = () => {
     if (!arenaSession?.foe) return;
     const af = arenaSession.foe;
+    simTimers.clearOwner(af.u);
     const idx = foes.indexOf(af);
     if (idx >= 0) foes.splice(idx, 1);
     if (af.u.aimLine) S.remove(af.u.aimLine);
@@ -3054,9 +3089,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         f.u.sign.visible = false;
       }
     });
+    simTimers.clearAll();
     me.flameBlade = 0;
     me.flameAzure = false;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.lightning = null;
     me.counter = 0;
     me.deflectChain = 0;
@@ -3121,6 +3158,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     const snap = arenaSession.snapshot;
     removeArenaFoe();
+    simTimers.clearAll();
     clearSpecialHazards();
     clearArtWaves();
     arenaSession = null;
@@ -3159,6 +3197,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.flameBlade = 0;
     me.flameAzure = false;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.lightning = null;
     me.counter = 0;
     me.deflectChain = 0;
@@ -3453,6 +3492,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   }
 
   function broke(u: FoeMesh['u'], silent = false) {
+    simTimers.clearOwner(u);
     u.po = 100;
     u.hp = Math.max(1, u.hp);
     u.broken = 3;
@@ -3470,6 +3510,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const u = f.u;
     const mb = MINI_BOSS_MAP[u.type];
     if (!mb || u.phase > 1 || u.phase2Trig || u.dead || u.hp <= 0) return;
+    simTimers.clearOwner(u);
     u.phase = 2;
     u.phase2Trig = true;
     setPhase(f);
@@ -3501,6 +3542,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const u = f.u;
     const mb = MAIN_BOSS_MAP[u.type];
     if (!mb || u.phase !== 2 || u.phase3Trig || u.dead || u.hp <= 0) return;
+    simTimers.clearOwner(u);
     u.phase = 3;
     u.phase3Trig = true;
     setPhase(f);
@@ -3590,52 +3632,55 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
   }
 
+  function applyFoeHpDamage(f: FoeMesh, rawHp: number, opts?: Omit<ApplyFoeHpDamageOptions, 'onPhase2' | 'onPhase3' | 'onBreak' | 'onAllyKill'>) {
+    const u = f.u;
+    const fromAlly = !!opts?.fromAlly;
+    return applyFoeHpDamageCore(u, rawHp, {
+      ...opts,
+      onPhase2: () => triggerMiniBossPhase2(f),
+      onPhase3: () => triggerMainBossPhase3(f),
+      onAllyKill: () => deathblow(f, false, true),
+      onBreak: () => broke(u, fromAlly && f.position.distanceTo(P.position) > 4.5),
+    });
+  }
+
   function dmg(f: FoeMesh, hp: number, po: number, stop_: boolean, opts?: { fromAlly?: boolean; allowBroken?: boolean }) {
     const u = f.u;
     const fromAlly = !!opts?.fromAlly;
     const allowBroken = !!opts?.allowBroken;
     if (u.dead || (u.broken > 0 && !fromAlly && !allowBroken)) return;
     if (u.type === 'dual' && !fromAlly) sv.bladeStealthHit = true;
-    const vMul = ((u.vuln || 0) > 0 ? 1.35 : 1) * (fromAlly && u.broken > 0 ? 1.45 : 1);
-    if (u.broken > 0 && allowBroken && !fromAlly) {
-      u.hp = Math.max(1, u.hp - hp * vMul);
-      u.broken = Math.max(u.broken, 2.6);
-      return;
-    }
-    u.hp -= hp * vMul;
-    if (u.y.phase2HpPct && u.phase === 1 && !u.phase2Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase2HpPct) {
-      triggerMiniBossPhase2(f);
-    } else if (u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase3HpPct) {
-      triggerMainBossPhase3(f);
-    }
-    if (u.broken <= 0) addPo(u, po * u.y.pm * vMul);
-    if (stop_ && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.6);
-      if (u.aiVision && interruptCallout(u.aiVision)) {
-        say('قطعت نداء الاستنفار!', 1.1);
-      }
-    }
-    if (!fromAlly && u.st !== 'chase' && !u.y.boss) {
-      u.st = 'search';
-      u.seek = 7;
-      u.alert = 0.8;
-      u.lx = P.position.x;
-      u.lz = P.position.z;
-      if (u.aiVision) {
-        u.aiVision.alertState = 'searching';
-        u.aiVision.suspicion = Math.max(u.aiVision.suspicion, 0.8);
-        u.aiVision.investigateTimer = 7;
-        u.aiVision.srcX = P.position.x;
-        u.aiVision.srcZ = P.position.z;
-      }
-    }
-    if (fromAlly && u.hp <= 0) {
-      deathblow(f, false, true);
-    } else if (u.hp <= 0 || (u.broken <= 0 && u.po >= 100)) {
-      broke(u, fromAlly && f.position.distanceTo(P.position) > 4.5);
-    }
+    let computedVMul = 1;
+    applyFoeHpDamage(f, hp, {
+      fromAlly,
+      allowBroken,
+      afterHpChange: () => {
+        computedVMul = ((u.vuln || 0) > 0 ? 1.35 : 1) * (fromAlly && u.broken > 0 ? 1.45 : 1);
+        if (u.broken <= 0) addPo(u, po * u.y.pm * computedVMul);
+        if (stop_ && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
+          u.a = null;
+          u.queue = [];
+          u.hurt = Math.max(u.hurt, 0.6);
+          if (u.aiVision && interruptCallout(u.aiVision)) {
+            say('قطعت نداء الاستنفار!', 1.1);
+          }
+        }
+        if (!fromAlly && u.st !== 'chase' && !u.y.boss) {
+          u.st = 'search';
+          u.seek = 7;
+          u.alert = 0.8;
+          u.lx = P.position.x;
+          u.lz = P.position.z;
+          if (u.aiVision) {
+            u.aiVision.alertState = 'searching';
+            u.aiVision.suspicion = Math.max(u.aiVision.suspicion, 0.8);
+            u.aiVision.investigateTimer = 7;
+            u.aiVision.srcX = P.position.x;
+            u.aiVision.srcZ = P.position.z;
+          }
+        }
+      },
+    });
   }
 
   // Panels: Loot, Relics, Idol, Death, Skill Tree, Bag
@@ -3646,7 +3691,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     el.hidden = false;
     el.querySelector('h2')!.textContent = title;
     el.querySelector('div')!.innerHTML = cards
-      .map(([ic, n, d], i) => `<article style="animation-delay:${i * 0.35}s"><i>${ic}</i><b>${n}</b><span>${d}</span></article>`)
+      .map(([ic, n, d], i) => `<article style="animation-delay:${i * 0.35}s"><i>${escapeHtml(ic)}</i><b>${escapeHtml(n)}</b><span>${escapeHtml(d)}</span></article>`)
       .join('');
     const nav = el.querySelector('nav')!;
     nav.innerHTML = '';
@@ -3733,7 +3778,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       triggerRegionCheck();
       return;
     }
-    const first = !sv.claimed.includes(u.type);
+    const first = !sv.claimed.includes(u.type) && !isPostBossEncounterDefeated(sv, u.type);
     const sen = first ? r.sen : Math.round(r.sen * 0.3);
     const iron = first ? r.iron : 1;
     const cards: [string, string, string][] = [];
@@ -3834,7 +3879,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     apply();
     persist();
     triggerRegionCheck();
-    later(() => {
+    laterSim(() => {
       if (me.dead || arenaSession) return;
       if (MAJOR_BOSS_IDS.has(u.type) && options.onBossWin) {
         const mbWin = MINI_BOSS_MAP[u.type];
@@ -3881,7 +3926,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       panel((first ? 'غنائم ' : 'غنائم متكررة: ') + u.y.n, cards, []);
       cards.forEach((_, i) => later(() => sound(700 + i * 180, 0.25), i * 350));
-    }, 1250);
+    }, 1.25);
   }
 
   function death(title: string, text: string, btns: [string, () => void, boolean?][]) {
@@ -3934,6 +3979,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         return;
       }
       arenaSession.ended = true;
+      simTimers.clearAll();
+      resetSweepTracker(me);
       me.dead = Infinity;
       me.hp = 0;
       guardUp();
@@ -3952,10 +3999,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       );
       return;
     }
+    simTimers.clearAll();
     me.hp = 0;
     me.a = null;
     me.actAnim = null;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.lightning = null;
     me.artSeq = null;
     me.artCharge = null;
@@ -4428,6 +4477,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   const doSweepKick = (f: FoeMesh) => {
     if (!f || f.u.dead || me.dead) return false;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.a = null;
     me.artSeq = null;
     roll = -1;
@@ -4503,6 +4553,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     roll = -1;
     me.artSeq = null;
     me.sweepReady = null;
+    resetSweepTracker(me);
     me.shadowFallReady = null;
     face2(v);
     v.u.a = null;
@@ -4730,9 +4781,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             o.u.kaienSmokeBlindT = KAIEN_SMOKE_BLIND_DUR;
             o.u.a = null;
             o.u.queue = [];
-            say('الدخان حجب رؤية كايين لثانية ونصف!', 1.2);
+            say('الدخان حجب رؤية أميرال المدّ كايين لثانية ونصف!', 1.2);
           } else {
-            say('كايين يرى من خلال الدخان في هذه المرحلة!', 1.0);
+            say('أميرال المدّ كايين يرى من خلال الدخان في هذه المرحلة!', 1.0);
           }
           return;
         }
@@ -6035,6 +6086,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       return;
     }
+    simTimers.clearOwner(u);
     u.dead = true;
     u.hp = 0;
     u.broken = 0;
@@ -6251,7 +6303,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       if (newlyUnlockedPost.length > 0) {
         syncWorldPostBossSpawns(new Set(newlyUnlockedPost.map((pb) => pb.id)));
-        later(() => say(newlyUnlockedPost[0].awakeningBanner, 4.2), 1800);
+        laterSim(() => say(newlyUnlockedPost[0].awakeningBanner, 4.2), 1.8);
       }
     }
 
@@ -6464,8 +6516,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (roll > 0.08 && roll < 0.7 && k.peril !== 4 && !((u.type === TAKESHI_ID || u.type === GORO_ID || u.type === KUROGANE_ID || u.type === SUIGETSU_ID || u.type === KAIEN_ID || u.type === SHINOBU_ID || u.type === HOMURA_ID || u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID) && k.peril === 2)) return;
     if (k.peril === 2 && h > 0.25) {
       a.done = true;
-      if (me.lastSweepAtk !== k) {
-        me.lastSweepAtk = k;
+      if (tryRegisterSweepJump(me, a)) {
         me.sweepReady = { f, t: 0.9 };
         addPo(u, 18 * u.y.pm);
         say('قفزة موفقة! اضغط قفز أو هجوم للركل', 0.85);
@@ -6605,7 +6656,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       me.stun = 0.85 * lmRes;
       spawnLightningBolt(f.position.clone().setY(f.position.y + 1.6), pt, 0x5ce8ff);
       burst(pt, 240, 0.12, 0x6af0ff);
-      inflictPlayerStatus('lightning', 85 * lmRes);
+      const lightningAmt = atkStatus?.kind === 'lightning' ? atkStatus.amount : 85;
+      inflictPlayerStatus('lightning', lightningAmt * lmRes);
       say('⚡ صاعقة! اقفز واقطع في الجو لإعادتها!', 1.2);
     } else {
       me.hp -= k.dm * foePoisonWeak * playerVulnMul * (has('def2') ? 0.85 : 1) * (hasRelic('mb_gate') ? 0.92 : 1) * (me.buffD > 0 ? 0.7 : 1);
@@ -6649,7 +6701,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           if (!blocked(nx, nz, 0.35, P.position.y)) {
             P.position.x = nx;
             P.position.z = nz;
-            say('⚓ سحبتك سلسلة المرساة نحو كايين!', 0.95);
+            say('⚓ سحبتك سلسلة المرساة نحو أميرال المدّ كايين!', 0.95);
           }
         }
       }
@@ -6739,14 +6791,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Iron Fortress (Phase 1): blocks light strikes firmly; heavy strikes / Axe shatter stance & expose flank!
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.06;
-        addPo(u, Math.max(2, k.po * y.pm * 0.12));
-        addPo(me, 16);
-        u.flinch = 0.04;
-        burst(pt, 1900, 0.05, 0xd8e2ee);
-        sound(420, 0.08);
-        say('🛡 الحصن الحديدي صدّ الضربة الخفيفة — اضرب بهجوم ثقيل أو التفّ خلفه!', 1.0);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.06, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, Math.max(2, k.po * y.pm * 0.12));
+            addPo(me, 16);
+            u.flinch = 0.04;
+            burst(pt, 1900, 0.05, 0xd8e2ee);
+            sound(420, 0.08);
+            say('🛡 الحصن الحديدي صدّ الضربة الخفيفة — اضرب بهجوم ثقيل أو التفّ خلفه!', 1.0);
+          },
+        });
         return;
       }
       u.kuroganeIronFortress = 0;
@@ -6773,11 +6828,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xff9ab6);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xff9ab6);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6802,11 +6860,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xffaa44);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xffaa44);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6832,11 +6893,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xff8030);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xff8030);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6861,11 +6925,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xb858ff);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xb858ff);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6890,11 +6957,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0x42e0c4);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0x42e0c4);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6919,11 +6989,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks her windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0x52e86a);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفها أو اضرب بثقيل لمقاطعتها!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0x52e86a);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفها أو اضرب بثقيل لمقاطعتها!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6948,11 +7021,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xff6218);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xff6218);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -6977,11 +7053,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0x7ae8ff);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0x7ae8ff);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -7006,11 +7085,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xc864ff);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xc864ff);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -7035,11 +7117,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
       const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
       if (!isHeavyBreaker) {
-        u.hp -= k.dm * power() * 0.45 * vulnMul * flameHitBonus;
-        addPo(u, k.po * y.pm * power() * 0.4);
-        burst(pt, 1450, 0.05, 0xff4238);
-        say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * 0.4);
+            burst(pt, 1450, 0.05, 0xff4238);
+            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
+          },
+        });
         return;
       }
       u.a = null;
@@ -7059,14 +7144,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.shock <= 0 &&
       u.broken <= 0
     ) {
-      u.hp -= k.dm * power() * 0.1;
-      addPo(u, k.po * y.pm * 0.14);
-      u.guards = 0;
-      u.flinch = 0.06;
-      addPo(me, 12);
-      burst(pt, 1800, 0.04, 0xcad6e6);
-      say('🛡 درع حديدي! حطّمه بالفأس أو الصعق أو ميكيري!', 1.0);
-      if (u.hp <= 0 || u.po >= 100) broke(u);
+      applyFoeHpDamage(f, k.dm * power() * 0.1, {
+        applyVuln: false,
+        afterHpChange: () => {
+          addPo(u, k.po * y.pm * 0.14);
+          u.guards = 0;
+          u.flinch = 0.06;
+          addPo(me, 12);
+          burst(pt, 1800, 0.04, 0xcad6e6);
+          say('🛡 درع حديدي! حطّمه بالفأس أو الصعق أو ميكيري!', 1.0);
+        },
+      });
       return;
     }
     let archMul = 1;
@@ -7173,7 +7261,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.goroBlockOneHand = u.phase >= 2 && !k.heavy && !a.artId;
         }
         // Distinct Normal Block: negates normal damage (small chip on piercing arts), mutual posture exchange (player rises + boss rises slightly — never zero!)
-        if (bDef.dmgMul > 0) u.hp -= k.dm * power() * bDef.dmgMul * vulnMul * flameHitBonus * archMul;
+        const chipPhaseChanged =
+          bDef.dmgMul > 0 &&
+          applyFoeHpDamage(f, k.dm * power() * bDef.dmgMul * vulnMul * flameHitBonus * archMul, {
+            applyVuln: false,
+            checkBreak: false,
+          }).triggeredPhase !== null;
         addPo(me, bDef.playerPostureDelta);
         addPo(u, bDef.enemyPostureDelta);
         u.flinch = 0.11;
@@ -7188,7 +7281,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         burst(pt, 980, 0.06, 0xb8d4f0);
         sound(540, 0.08);
         say('صدّ الخصم', 0.55);
-        if (bDef.counterComboId && !u.a && u.po < 100) {
+        if (bDef.counterComboId && !u.a && u.po < 100 && !chipPhaseChanged) {
           if (u.type === KUROGANE_ID) u.kuroganeLastCounterId = bDef.counterComboId;
           if (u.type === SHINOBU_ID) {
             u.shinobuLastCounterId = bDef.counterComboId;
@@ -7212,7 +7305,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.a = startAtk(ctrChoice.firstMove);
           u.queue = ctrChoice.queuedMoves;
           u.cd = 0;
-        } else if (bDef.reposition && !u.a && u.po < 100) {
+        } else if (bDef.reposition && !u.a && u.po < 100 && !chipPhaseChanged) {
           u.hop = 0.24;
         }
         if (me.po >= 100) {
@@ -7221,12 +7314,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           guardUp();
           say('انكسر توازنك');
         }
-        if (u.y.phase2HpPct && u.phase === 1 && !u.phase2Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase2HpPct) {
-          triggerMiniBossPhase2(f);
-        } else if (u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase3HpPct) {
-          triggerMainBossPhase3(f);
-        }
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        if (u.hp <= 0 || (u.broken <= 0 && u.po >= 100)) broke(u);
         return;
       }
       // Valid hit landed — observe past attack pattern on boss AI (never input reading)
@@ -7268,17 +7356,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (!isBossTier && !open && !(u.type === 'spear' && close) && !exposedFromBehind) {
       if (a.noBounce) {
         const pierceRatio = Math.min(1, (a.pierce ?? 0.35) + (hasRelic('armored_knight') ? 0.12 : 0));
-        u.hp -= k.dm * power() * pierceRatio * vulnMul * flameHitBonus * archMul;
-        addPo(u, k.po * y.pm * power() * (pierceRatio + 0.2) * vulnMul * archMul);
-        u.flinch = 0.15;
-        u.side = 1;
-        burst(pt, 1200, 0.05, a.artId ? COMBAT_ART_MAP[a.artId]?.color || 0xffc855 : me.flameBlade > 0 ? (me.flameAzure ? 0x62e8ff : 0xff7a1a) : 0xffc855);
-        if (u.y.phase2HpPct && u.phase === 1 && !u.phase2Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase2HpPct) {
-          triggerMiniBossPhase2(f);
-        } else if (u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase3HpPct) {
-          triggerMainBossPhase3(f);
-        }
-        if (u.hp <= 0 || u.po >= 100) broke(u);
+        applyFoeHpDamage(f, k.dm * power() * pierceRatio * vulnMul * flameHitBonus * archMul, {
+          applyVuln: false,
+          afterHpChange: () => {
+            addPo(u, k.po * y.pm * power() * (pierceRatio + 0.2) * vulnMul * archMul);
+            u.flinch = 0.15;
+            u.side = 1;
+            burst(pt, 1200, 0.05, a.artId ? COMBAT_ART_MAP[a.artId]?.color || 0xffc855 : me.flameBlade > 0 ? (me.flameAzure ? 0x62e8ff : 0xff7a1a) : 0xffc855);
+          },
+        });
         return;
       }
       u.guards++;
@@ -7302,73 +7388,74 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
       } else burst(pt, 800, 0.04);
     } else {
-      u.hp -= k.dm * power() * bonus * vulnMul * flameHitBonus * archMul;
-      addPo(u, k.po * y.pm * power() * bonus * vulnMul * archMul);
-      u.flinch = k.heavy ? 0.45 : 0.22;
-      u.side = Math.random() < 0.5 ? -1 : 1;
-      if (sweepPunish) {
-        addPo(u, 28 * y.pm * power());
-        u.a = null;
-        u.queue = [];
-        u.hurt = Math.max(u.hurt, 0.9);
-        u.staggerKind = 'sweep';
-        recordDrillEvent('sweep');
-        say('ركلة سينبو كسرت المسح الخطير!', 0.9);
-      } else if (whiff) say('ثغرة!', 0.5);
-      else if (k.counterKind === 'mikiri') say('طعنة ميكيري مضادة!', 0.7);
-      else if (k.counterKind === 'sweep') say('شق كاسح مضاد!', 0.7);
-      u.guards = 0;
-      if (u.aiVision && (k.heavy || k.counter || a.artId) && !u.y.boss && interruptCallout(u.aiVision)) {
-        say('قطعت نداء الاستنفار!', 1.1);
-      }
-      if (!u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem) {
-        if (!isFrontHit) observeCombatPattern('backstab', f);
-        else if (a.artId) observeCombatPattern('combat_art', f, { moveKey: a.artId });
-        else if (k.heavy) observeCombatPattern('heavy', f, { moveKey: 'heavy' });
-        else observeCombatPattern('attack', f, { moveKey: k.peril ? `p${k.peril}` : 'slash' });
-      }
-      if (!u.y.boss && !(u.y.miniBoss && u.a?.k.peril) && u.aiProfile) {
-        const stResp = computeStaggerResponse(
-          u.aiProfile,
-          k.counterKind === 'mikiri' ? 'mikiri' : k.counter ? 'counter' : k.heavy ? 'heavy' : 'light'
-        );
-        if (stResp.interruptAttack) {
-          u.a = null;
-          u.queue = [];
-        }
-        if (stResp.duration > 0) {
-          u.hurt = Math.max(u.hurt, stResp.duration);
-        }
-        if (stResp.knockback > 0) {
-          stepFoe(f, angToPlayer + Math.PI, stResp.knockback);
-        }
-      } else if (k.heavy && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
-        u.a = null;
-        u.queue = [];
-        u.hurt = Math.max(u.hurt, 0.4);
-      }
-      const burstCol = a.artId
-        ? COMBAT_ART_MAP[a.artId]?.color || 0xffd27a
-        : k.counterKind === 'lightning'
-          ? 0x6af0ff
-          : k.counter
-            ? 0xffc040
-            : me.flameBlade > 0
-              ? me.flameAzure
-                ? 0x62e8ff
-                : 0xff7a1a
-              : archMul > 1.5
-                ? 0xff6218
-                : 0xffd27a;
-      burst(pt, a.artId || k.counter || me.flameBlade > 0 ? 1600 : 140, k.counter || a.artId ? 0.09 : 0.06, burstCol);
+      applyFoeHpDamage(f, k.dm * power() * bonus * vulnMul * flameHitBonus * archMul, {
+        applyVuln: false,
+        afterHpChange: () => {
+          addPo(u, k.po * y.pm * power() * bonus * vulnMul * archMul);
+          u.flinch = k.heavy ? 0.45 : 0.22;
+          u.side = Math.random() < 0.5 ? -1 : 1;
+          if (sweepPunish) {
+            addPo(u, 28 * y.pm * power());
+            u.a = null;
+            u.queue = [];
+            u.hurt = Math.max(u.hurt, 0.9);
+            u.staggerKind = 'sweep';
+            recordDrillEvent('sweep');
+            say('ركلة سينبو كسرت المسح الخطير!', 0.9);
+          } else if (whiff) say('ثغرة!', 0.5);
+          else if (k.counterKind === 'mikiri') say('طعنة ميكيري مضادة!', 0.7);
+          else if (k.counterKind === 'sweep') say('شق كاسح مضاد!', 0.7);
+          u.guards = 0;
+          if (u.aiVision && (k.heavy || k.counter || a.artId) && !u.y.boss && interruptCallout(u.aiVision)) {
+            say('قطعت نداء الاستنفار!', 1.1);
+          }
+          if (!u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem) {
+            if (!isFrontHit) observeCombatPattern('backstab', f);
+            else if (a.artId) observeCombatPattern('combat_art', f, { moveKey: a.artId });
+            else if (k.heavy) observeCombatPattern('heavy', f, { moveKey: 'heavy' });
+            else observeCombatPattern('attack', f, { moveKey: k.peril ? `p${k.peril}` : 'slash' });
+          }
+          if (!u.y.boss && !(u.y.miniBoss && u.a?.k.peril) && u.aiProfile) {
+            const stResp = computeStaggerResponse(
+              u.aiProfile,
+              k.counterKind === 'mikiri' ? 'mikiri' : k.counter ? 'counter' : k.heavy ? 'heavy' : 'light'
+            );
+            if (stResp.interruptAttack) {
+              u.a = null;
+              u.queue = [];
+            }
+            if (stResp.duration > 0) {
+              u.hurt = Math.max(u.hurt, stResp.duration);
+            }
+            if (stResp.knockback > 0) {
+              stepFoe(f, angToPlayer + Math.PI, stResp.knockback);
+            }
+          } else if (k.heavy && !u.y.boss && !(u.y.miniBoss && u.a?.k.peril)) {
+            u.a = null;
+            u.queue = [];
+            u.hurt = Math.max(u.hurt, 0.4);
+          }
+          const burstCol = a.artId
+            ? COMBAT_ART_MAP[a.artId]?.color || 0xffd27a
+            : k.counterKind === 'lightning'
+              ? 0x6af0ff
+              : k.counter
+                ? 0xffc040
+                : me.flameBlade > 0
+                  ? me.flameAzure
+                    ? 0x62e8ff
+                    : 0xff7a1a
+                  : archMul > 1.5
+                    ? 0xff6218
+                    : 0xffd27a;
+          burst(pt, a.artId || k.counter || me.flameBlade > 0 ? 1600 : 140, k.counter || a.artId ? 0.09 : 0.06, burstCol);
+          if (a.artId && f === arenaSession?.foe) recordDrillEvent('art');
+        },
+      });
+      return;
     }
     if (a.artId && f === arenaSession?.foe) recordDrillEvent('art');
-    if (u.y.phase2HpPct && u.phase === 1 && !u.phase2Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase2HpPct) {
-      triggerMiniBossPhase2(f);
-    } else if (u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig && u.hp > 0 && u.hp <= u.y.hp * u.y.phase3HpPct) {
-      triggerMainBossPhase3(f);
-    }
-    if (u.hp <= 0 || u.po >= 100) broke(u);
+    if (u.hp <= 0 || (u.broken <= 0 && u.po >= 100)) broke(u);
   }
 
   const startAtk = (k: MoveKey) => ({ k, t: 0, prev: 0 });
@@ -8158,12 +8245,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           spawnSlashWave(V(fp.x, fp.y + 0.2, fp.z), 8.2, 0x42e0c4, 0.9);
           burst(V(fp.x, fp.y + 0.6, fp.z), 520, 0.12, 0x4ce2f0);
           sound(118, 0.42);
-          say('🌊 ارتفع المدّ! موجات كايين أوسع الآن!', 1.6);
+          say('🌊 ارتفع المدّ! موجات أميرال المدّ كايين أوسع الآن!', 1.6);
         } else if (tide.enteredExhaust) {
           u.hurt = Math.max(u.hurt, 0.78);
           if (u.bossAI) u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 2.2);
           burst(V(fp.x, fp.y + 1.2 * y.sc, fp.z), 360, 0.08, 0x8ad8e4);
-          say('كايين يلهث بعد انحسار المدّ — دفاعه أضعف!', 1.4);
+          say('أميرال المدّ كايين يلهث بعد انحسار المدّ — دفاعه أضعف!', 1.4);
         }
         if ((u.kaienTideExhaustT || 0) > 0 && u.bossAI) {
           u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 0.65);
@@ -8373,6 +8460,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      if (u.type === GORO_ID && (u.phaseTransition || (u.goroKanaboEmbedT || 0) > 0)) {
+        u.b.rotation.x = 0;
+        fp.y = u.homeY;
+        u.goroChargeYaw = undefined;
+      }
       u.phaseTransition = undefined;
       u.kuroganeIronFortress = 0;
       u.goroKanaboEmbedT = 0;
@@ -8388,6 +8480,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.a = null;
       u.aimKind = undefined;
       u.queue = [];
+      if (u.type === GORO_ID && (u.phaseTransition || (u.goroKanaboEmbedT || 0) > 0)) {
+        u.b.rotation.x = 0;
+        fp.y = u.homeY;
+        u.goroChargeYaw = undefined;
+      }
       u.phaseTransition = undefined;
       u.kuroganeIronFortress = 0;
       u.goroKanaboEmbedT = 0;
@@ -8469,7 +8566,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             const baseYaw = Math.atan2(aimVec.x, aimVec.z);
             [-0.14, 0.14].forEach((off) => {
               const sv = V(Math.sin(baseYaw + off), aimVec.y / (d || 1) * 0.4, Math.cos(baseYaw + off)).normalize().multiplyScalar(12.5);
-              spawnFoeShot('orb', f, from.clone(), sv, 13, 3.4, 0);
+              spawnFoeShot('orb', f, from.clone(), sv, 13, 3.4, 0, { visual: 'tessen' });
             });
             sound(480, 0.18);
             u.specialCd = mbCd ? cdBase : 3.4 + Math.random() * 1.2;
@@ -8494,13 +8591,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   spawnFoeShot('orb', f, from.clone(), curvedDir, 15, 4.2, 0);
                   sound(310, 0.2);
                 } else {
-                  later(() => {
+                  laterSim(() => {
                     if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
                       const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
                       spawnFoeShot('orb', f, curFrom, curvedDir, 15, 4.2, 0);
                       sound(310 + oi * 25, 0.18);
                     }
-                  }, delayMs);
+                  }, delayMs / 1000, u);
                 }
               }
               u.specialCd = mbCd ? cdBase : 4.0 + Math.random() * 1.2;
@@ -8523,13 +8620,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   spawnFoeShot('orb', f, from.clone(), spreadDir, 15, 4.2, 0);
                   sound(310, 0.2);
                 } else {
-                  later(() => {
+                  laterSim(() => {
                     if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
                       const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
                       spawnFoeShot('orb', f, curFrom, spreadDir, 15, 4.2, 0);
                       sound(310 + oi * 25, 0.18);
                     }
-                  }, delayMs);
+                  }, delayMs / 1000, u);
                 }
               }
               u.specialCd = mbCd ? cdBase : 4.2 + Math.random() * 1.2;
@@ -8786,11 +8883,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           recordDrillEvent('mikiri');
           if (u.po >= 100) broke(u);
         }
-        // 2: Sweep -> Jump clearance & Sweep Kick Counter window (deduplicated per MoveKey)
+        // 2: Sweep -> Jump clearance & Sweep Kick Counter window (deduplicated per attack instance)
         else if (!activeAtk.done && k.peril === 2 && h > 0.26 && activeAtk.t >= k.w - 0.14 && activeAtk.t <= k.w + k.a + 0.2 && d < u.reach + 1.45) {
           activeAtk.done = true;
-          if (me.lastSweepAtk !== k) {
-            me.lastSweepAtk = k;
+          if (tryRegisterSweepJump(me, activeAtk)) {
             me.sweepReady = { f, t: 0.9 };
             addPo(u, 18 * y.pm);
             say('تجنبت المسح! اضغط قفز أو هجوم في الجو للركل', 0.9);
@@ -8830,7 +8926,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                 stepFoe(f, to + Math.PI, isArtPower ? 0.42 : 0.28);
                 spawnSlashWave(clashPt, 1.85, 0xfff0b0, 0.05);
                 burst(clashPt, 2150, isArtPower ? 0.085 : 0.1, 0xfff2b8);
-                later(() => sound(1480, 0.08), 38);
+                laterSim(() => sound(1480, 0.08), 0.038, u);
                 if (u.po >= 100) broke(u);
                 return;
               }
@@ -8986,6 +9082,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               }
               u.queue = [];
               u.a = null;
+              if (u.bossAI) {
+                u.bossAI.activeComboId = null;
+                u.bossAI.activeBranchId = null;
+                u.bossAI.stepIdx = 0;
+              }
               const recMul =
                 u.type === TAKESHI_ID
                   ? Math.max(brRes.recoveryMul, computeTakeshiRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
@@ -9253,19 +9354,16 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           }
           u.blinkCd = bRange[0] + Math.random() * (bRange[1] - bRange[0]);
         } else if (
-          u.type !== TAKESHI_ID &&
-          u.type !== KUROGANE_ID &&
-          !(u.type === SUIGETSU_ID && (u.a?.k.peril || u.queue.some((m) => !!m.peril) || (u.suigetsuPostBlinkCd || 0) > 0)) &&
-          !(u.type === KAIEN_ID && (u.a || u.queue.length > 0)) &&
-          !(u.type === SHINOBU_ID && (u.a || u.queue.length > 0)) &&
-          !(u.type === HOMURA_ID && (u.a || u.queue.length > 0)) &&
-          !(u.type === HAYATE_ID && (u.a || u.queue.length > 0)) &&
-          !(u.type === OBORO_ID && (u.a || u.queue.length > 0)) &&
-          !(u.type === KAGE_ID && (u.a || u.queue.length > 0)) &&
-          mbTac?.rangedKind &&
-          (u.specialCd || 0) <= 0 &&
-          d >= (mbTac.rangedMinDist ?? 4.5) &&
-          d <= (mbTac.rangedMaxDist ?? 20)
+          canFireLegacyBossRanged(u.type, mbTac?.rangedKind, {
+            phase: u.phase,
+            hasActiveAttack: !!u.a,
+            queuedCount: u.queue.length,
+            recoveryTimer: u.bossAI?.recoveryTimer || 0,
+            specialCd: u.specialCd || 0,
+            postBlinkCd: u.suigetsuPostBlinkCd || 0,
+          }) &&
+          d >= (mbTac?.rangedMinDist ?? 4.5) &&
+          d <= (mbTac?.rangedMaxDist ?? 20)
         ) {
           if (u.type === SHINOBU_ID) u.shinobuLastBlinked = false;
           u.aimKind = mbTac.rangedKind;
@@ -9417,12 +9515,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                     u.a = startAtk(bridge.moves[0]);
                     u.queue = bridge.moves.slice(1);
                   } else {
-                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    // Gate Crimson Tempest signature combo behind its own cooldown
-                    if (chosen.combo.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns.crimson_tempest || 0) > 0) {
-                      u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest';
-                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    }
+                    const chosen = chooseBossCombo(
+                      bossProfSel,
+                      u.bossAI,
+                      bCtx,
+                      Math.random,
+                      undefined,
+                      (c) => !(c.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns!.crimson_tempest || 0) > 0)
+                    );
                     if (chosen.combo.id === 'takeshi_p2_crimson_tempest') {
                       u.specialCooldowns.crimson_tempest = TAKESHI_CRIMSON_TEMPEST_COOLDOWN;
                     }
@@ -9531,12 +9631,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                       say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
                     }
                   } else {
-                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    // Gate signature Combo 6 behind its own cooldown (distinct from Special 6.3!)
-                    if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns.goro_wrath_combo || 0) > 0) {
-                      u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant';
-                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    }
+                    const chosen = chooseBossCombo(
+                      bossProfSel,
+                      u.bossAI,
+                      bCtx,
+                      Math.random,
+                      undefined,
+                      (c) => !(c.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns!.goro_wrath_combo || 0) > 0)
+                    );
                     if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant') {
                       u.specialCooldowns.goro_wrath_combo = GORO_WRATH_COMBO_COOLDOWN;
                     }
@@ -9653,17 +9755,30 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   say('🛡 كوروغانيه يتخذ وقفة الحصن الحديدي!', 1.0);
                 }
               } else {
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
                 const wavePistolBlocked = (u.kuroganeWavePistolCd || 0) > 0;
-                const comboHasPistol =
-                  !!chosen.firstMove.pistolShot || chosen.queuedMoves.some((m) => !!m.pistolShot);
-                if (
-                  (chosen.combo.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns.kurogane_fivefold || 0) > 0) ||
-                  (wavePistolBlocked && comboHasPistol)
-                ) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const phaseTuneKuro = getBossPhaseTuning(bossProfSel, u.bossAI.phase);
+                const phaseHasNonPistol = bossProfSel.combos.some(
+                  (c) =>
+                    phaseTuneKuro.comboIds.includes(c.id) &&
+                    !(c.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns!.kurogane_fivefold || 0) > 0) &&
+                    !c.moves.some((m) => !!m.pistolShot)
+                );
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (c) => {
+                    if (c.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns!.kurogane_fivefold || 0) > 0) {
+                      return false;
+                    }
+                    if (wavePistolBlocked && phaseHasNonPistol && c.moves.some((m) => !!m.pistolShot)) {
+                      return false;
+                    }
+                    return true;
+                  }
+                );
                 if (chosen.combo.id === 'kurogane_p3_fivefold_gunfire') {
                   u.specialCooldowns.kurogane_fivefold = KUROGANE_FIVEFOLD_COMBO_COOLDOWN;
                 }
@@ -9700,10 +9815,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                 const chimes = getSuigetsuBellChimeCount(pursuit);
                 if (chimes > 0) {
                   for (let ci = 0; ci < chimes; ci++) {
-                    later(() => {
+                    laterSim(() => {
                       sound(740, 0.14);
                       sound(1480, 0.08);
-                    }, ci * 115);
+                    }, (ci * 115) / 1000, u);
                   }
                   burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
                   say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
@@ -9746,13 +9861,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                     u.suigetsuPostBlinkCd = SUIGETSU_POST_BLINK_SAFETY;
                     u.cd = Math.max(u.cd, SUIGETSU_POST_BLINK_SAFETY + 0.05);
                     say('⚠ انتقال آني!', 0.95);
-                    later(() => {
+                    laterSim(() => {
                       if (!u.dead && u.st === 'chase' && u.hurt <= 0 && u.broken <= 0 && u.shock <= 0 && !u.a) {
                         u.a = startAtk(spPicked.moves[0]);
                         u.queue = spPicked.moves.slice(1);
                         say('طعنة خطيرة: اندفع نحوها (ميكيري)!', 0.95);
                       }
-                    }, SUIGETSU_POST_BLINK_SAFETY * 1000);
+                    }, SUIGETSU_POST_BLINK_SAFETY, u);
                   } else {
                     u.a = startAtk(spPicked.moves[0]);
                     u.queue = spPicked.moves.slice(1);
@@ -9761,11 +9876,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                     }
                   }
                 } else {
-                  let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  if ((u.suigetsuPerilCd || 0) > 0 && chosen.firstMove.peril) {
-                    u.bossAI.lastComboId = chosen.combo.id;
-                    chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  }
+                  const chosen = chooseBossCombo(
+                    bossProfSel,
+                    u.bossAI,
+                    bCtx,
+                    Math.random,
+                    undefined,
+                    (u.suigetsuPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                  );
                   const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                   const hasBolt = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
                   const delayOpener = shouldSuigetsuDelayOpener(hasPeril, hasBolt, !!u.suigetsuLastHadFeint);
@@ -9776,10 +9894,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   const chimes = getSuigetsuBellChimeCount(chosen.combo);
                   if (chimes > 0) {
                     for (let ci = 0; ci < chimes; ci++) {
-                      later(() => {
+                      laterSim(() => {
                         sound(740, 0.14);
                         sound(1480, 0.08);
-                      }, ci * 115);
+                      }, (ci * 115) / 1000, u);
                     }
                     burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
                     say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
@@ -9806,7 +9924,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
               u.a = startAtk(pursuit.moves[0]);
               u.queue = pursuit.moves.slice(1);
-              say('كايين يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
+              say('أميرال المدّ كايين يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
             } else {
               const trySpecial =
                 (u.kaienPostComboSpecialCd || 0) <= 0 &&
@@ -9834,11 +9952,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   }
                 }
               } else {
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                if ((u.kaienPerilCd || 0) > 0 && chosen.firstMove.peril) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (u.kaienPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                );
                 const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                 const combosSince = u.kaienCombosSinceFeint || 0;
                 const delayOpener = shouldKaienDelayOpener(hasPeril, combosSince);
@@ -9941,7 +10062,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   u.shinobuLastBlinked = false;
                   spawnShinobuShadowClones(fp.x, fp.y, fp.z, P.position.x, P.position.z);
                   sound(320, 0.08);
-                  later(() => sound(240, 0.07), 115);
+                  laterSim(() => sound(240, 0.07), 0.115, u);
                   burst(fp.clone().setY(fp.y + 1.25 * y.sc), 480, 0.08, 0x3cff80);
                   say('👣 رقصة الألف ظل! اتبع صوت الخطوات لكشف شينوبو الحقيقية!', 1.25);
                   u.a = startAtk(spPicked.moves[0]);
@@ -9949,11 +10070,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                 }
               } else {
                 u.shinobuLastBlinked = false;
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                if ((u.shinobuPerilCd || 0) > 0 && chosen.firstMove.peril) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (u.shinobuPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                );
                 const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                 const delayOpener = shouldShinobuDelayOpener(hasPeril, !!u.shinobuLastHadFeint);
                 u.shinobuLastHadFeint = delayOpener;
@@ -10011,11 +10135,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   }
                 }
               } else {
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                if ((u.homuraPerilCd || 0) > 0 && chosen.firstMove.peril) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (u.homuraPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                );
                 const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                 const delayOpener = shouldHomuraDelayOpener(hasPeril, !!u.homuraLastHadFeint);
                 u.homuraLastHadFeint = delayOpener;
@@ -10065,11 +10192,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   say(['', 'خطر: ابتعد واقفز فوق موجة السحق!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السيف: اقفز واقطع في الجو لردّها!'][spPicked.moves[0].peril], 0.95);
                 }
               } else {
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                if ((u.hayatePerilCd || 0) > 0 && chosen.firstMove.peril) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (u.hayatePerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                );
                 const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                 const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
                 const delayOpener = shouldHayateDelayOpener(hasPeril, hasLightning, !!u.hayateLastHadFeint);
@@ -10141,11 +10271,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                   say(['', 'خطر: ابتعد واقفز فوق موجة الرعب!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][spPicked.moves[0].peril], 0.95);
                 }
               } else {
-                let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                if ((u.oboroPerilCd || 0) > 0 && chosen.firstMove.peril) {
-                  u.bossAI.lastComboId = chosen.combo.id;
-                  chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                }
+                const chosen = chooseBossCombo(
+                  bossProfSel,
+                  u.bossAI,
+                  bCtx,
+                  Math.random,
+                  undefined,
+                  (u.oboroPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                );
                 const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                 const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
                 const delayOpener = shouldOboroDelayOpener(hasPeril, hasLightning, !!u.oboroLastHadFeint);
@@ -10225,11 +10358,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
                       say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ برق الخسوف: اقفز في الجو لردّه!'][spPicked.moves[0].peril], 0.95);
                     }
                   } else {
-                    let chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    if ((u.kagePerilCd || 0) > 0 && chosen.firstMove.peril) {
-                      u.bossAI.lastComboId = chosen.combo.id;
-                      chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                    }
+                    const chosen = chooseBossCombo(
+                      bossProfSel,
+                      u.bossAI,
+                      bCtx,
+                      Math.random,
+                      undefined,
+                      (u.kagePerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
+                    );
                     const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
                     const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
                     const delayOpener = shouldKageDelayOpener(hasPeril, hasLightning, !!u.kageLastHadFeint);
@@ -10682,10 +10818,26 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         if (u.aimLine) u.aimLine.visible = false;
         u.queue = [];
         u.guards = 0;
+        simTimers.clearOwner(u);
+        if (u.bossAI) onBossInterrupt(u.bossAI, 'firecracker');
+        if (u.type === TAKESHI_ID) {
+          u.takeshiPendingFakeSheath = 0;
+        } else if (u.type === GORO_ID) {
+          u.goroChargeYaw = undefined;
+          if ((u.goroKanaboEmbedT || 0) > 0) {
+            u.goroKanaboEmbedT = 0;
+            u.b.rotation.x = 0;
+            f.position.y = u.homeY;
+          }
+        } else if (u.type === KUROGANE_ID) {
+          u.kuroganeIronFortress = 0;
+        } else if (u.type === SHINOBU_ID) {
+          clearShinobuShadowClones();
+        }
         if (kuroganeReloadInterrupt) say('💥 المفرقعات قطعت تلقيم كوروغانيه!', 1.2);
         else if (kaienReloadInterrupt) {
           addPo(u, 16 * u.y.pm);
-          say('💥 المفرقعات قطعت تلقيم مدفع كايين!', 1.2);
+          say('💥 المفرقعات قطعت تلقيم مدفع أميرال المدّ كايين!', 1.2);
         } else if (homuraReloadInterrupt) {
           addPo(u, 18 * u.y.pm);
           say('💥 المفرقعات قطعت تلقيم مدفع هومورا!', 1.2);
@@ -10759,9 +10911,16 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       for (let si = foeShots.length - 1; si >= 0; si--) {
         const sh = foeShots[si];
         if (!sh.reflected && sh.m.position.distanceTo(p) < rad + 1.5) {
-          sh.reflected = true;
-          sh.v.negate().multiplyScalar(1.3);
-          sh.life = 1.6;
+          if (resolveAbductionProjectileAction(sh.kind) === 'dissipate') {
+            burst(sh.m.position, sh.kind === 'pistol' ? 1400 : 320, 0.06, sh.kind === 'pistol' ? 0xffe488 : 0xff9a44);
+            S.remove(sh.m);
+            disposeOwned(sh.m);
+            foeShots.splice(si, 1);
+          } else {
+            sh.reflected = true;
+            sh.v.negate().multiplyScalar(1.3);
+            sh.life = 1.6;
+          }
         }
       }
       let turnedAny = false;
@@ -10831,7 +10990,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       spawnSlashWave(soundOrigin.clone().setY(p.y + 0.35), isMalcontent ? 6.5 : 4.2, col, 0.95);
       burst(soundOrigin.clone().setY(p.y + 1.25), 1480, 0.08, col);
       sound(isMalcontent ? 660 : 1280, 0.24);
-      later(() => sound(isMalcontent ? 520 : 1520, 0.18), 95);
+      laterSim(() => sound(isMalcontent ? 520 : 1520, 0.18), 0.095);
       let lured = 0;
       let frenzied = 0;
       let malStunned = 0;
@@ -10918,9 +11077,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         if (isLapis) u.guards = Math.max(0, u.guards - 1);
         const prevGuards = u.guards;
         dmg(f, dmgVal, poVal, true);
-        if (isImp && prevGuards > 0) {
-          // Piercing partial damage & poison through guard
-          u.hp -= dmgVal * (isLapis ? 0.5 : 0.32);
+        if (isImp && prevGuards > 0 && !u.dead) {
+          // Piercing partial damage & poison through guard via centralized damage path
+          dmg(f, dmgVal * (isLapis ? 0.5 : 0.32), 0, false);
         }
         const wasPoisoned = u.statuses.poison.active > 0;
         inflictFoeStatus(f, 'poison', poisonBuild);
@@ -11601,7 +11760,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const b = $(id);
     let activePid: number | null = null;
     const release = (e: PointerEvent) => {
-      if (activePid !== null && e.pointerId !== activePid) return;
+      if (activePid === null || e.pointerId !== activePid) return;
       activePid = null;
       b.classList.remove('pressed');
       if (up) up();
@@ -11610,6 +11769,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       e.preventDefault();
       e.stopPropagation();
       if (paused || externalPause || titleMode) return;
+      if (activePid !== null && activePid !== e.pointerId) return;
       activePid = e.pointerId;
       try {
         b.setPointerCapture(e.pointerId);
@@ -11624,7 +11784,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   cvs.onpointerdown = (e) => {
     if (paused || externalPause || titleMode) return;
-    cvs.setPointerCapture(e.pointerId);
+    try {
+      cvs.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore pointer capture issues on synthetic events or unsupported WebViews
+    }
     $('hint').style.display = 'none';
     $('panel').hidden = true;
     if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && mid === null) {
@@ -11833,7 +11997,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         wipeBtn.textContent = 'اضغط ثانية للتأكيد';
         return;
       }
-      localStorage.removeItem(`yami_slot_${activeSlot}`);
+      deleteSlotSave(activeSlot);
       options.onReturnTitle?.();
     };
   }
@@ -11892,7 +12056,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   };
 
   // Event listeners with clean teardown
-  const onWheel = (e: WheelEvent) => (dist = clamp(dist + e.deltaY * 0.005, 3, 10));
+  const onWheel = (e: WheelEvent) => {
+    if (paused || externalPause || titleMode || hasAnyModalOpen() || !$('panel').hidden) return;
+    dist = clamp(dist + e.deltaY * 0.005, 3, 10);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (titleMode) return;
     if (!e.repeat && e.code === 'Escape') {
@@ -11905,7 +12072,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return;
     }
     if (externalPause) return;
-    if (!e.repeat) {
+    if (!e.repeat && !me.dead) {
       if (e.code === 'KeyB') {
         openTree(Boolean($('tree').hidden) || getTreeTab() !== 'التقنيات', 'التقنيات');
         return;
@@ -12026,7 +12193,19 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     clearTouchInput();
   };
   const onVisibilityChange = () => {
-    if (document.hidden) clearTouchInput();
+    if (document.hidden) {
+      clearTouchInput();
+      if (ac && ac.state === 'running') {
+        ac.suspend().catch(() => {});
+      }
+      if (!titleMode) {
+        persist();
+        if (!me.dead && !externalPause && !paused) {
+          if (options.onPauseRequest) options.onPauseRequest();
+          else setPaused(true);
+        }
+      }
+    }
   };
   const onPointerDownGlobal = () => {
     if (!ac) {
@@ -12035,6 +12214,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       } catch {
         // ignore
       }
+    } else if (ac.state === 'suspended') {
+      ac.resume().catch(() => {});
     }
   };
 
@@ -12135,6 +12316,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           const dropH = fallPeakY - base;
           fallPeakY = base;
           me.sweepReady = null;
+          resetSweepTracker(me);
           me.shadowFallReady = null;
           jumpStompDone = false;
           me.airStep = 0;
@@ -12624,6 +12806,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (me.sweepReady) {
       me.sweepReady.t -= dt;
       if (me.sweepReady.t <= 0 || h <= 0.05) me.sweepReady = null;
+    }
+    if (h <= 0.05 && !me.sweepReady && me.lastSweepAtk) {
+      resetSweepTracker(me);
     }
     if (me.lightning) {
       me.lightning.t += dt;
@@ -13670,7 +13855,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       const o = shots[i];
       o.life -= dt;
       if (o.homing && !o.homing.u.dead) {
-        const wantDir = V(
+        const wantDir = tmp.set(
           o.homing.position.x - o.m.position.x,
           o.homing.position.y + 1.15 * (o.homing.scale.y || 1) - o.m.position.y,
           o.homing.position.z - o.m.position.z
@@ -14485,6 +14670,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     pivot.position.y += ((roll >= 0 ? 0.55 : swim ? 0.72 + bob : 1 - crouch + bob) - pivot.position.y) * kAnim;
 
     fightTick(dt);
+    simTimers.step(dt, false);
     updateArtWaves(dt);
     updateSpecialFoes(dt);
     updateArena(dt);
@@ -14653,6 +14839,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     cancelAnimationFrame(rafId);
     pendingTimers.forEach((id) => clearTimeout(id));
     pendingTimers.clear();
+    simTimers.clearAll();
     clearSpecialHazards();
     clearArtWaves();
     while (shots.length) {
@@ -14677,6 +14864,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       mt.dispose();
     });
     pswBladeMat?.dispose();
+    if (moon.shadow.map) {
+      moon.shadow.map.dispose();
+      (moon.shadow as unknown as { map: T.WebGLRenderTarget | null }).map = null;
+    }
     if (ac) {
       ac.close().catch(() => {});
       ac = null;
@@ -14751,9 +14942,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       persist();
     },
     applySettings: (next: GameSettings) => {
+      const qualityChanged = next.quality !== settings.quality;
       settings = { ...next };
-      manual = true;
-      setQ(settings.quality);
+      if (qualityChanged) {
+        manual = true;
+        setQ(settings.quality);
+      }
       applyUiStyle();
     },
     getSummary: () => summarizeSave(activeSlot, sv),

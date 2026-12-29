@@ -1588,29 +1588,80 @@ function distBandOf(distance: number, reach: number): BossDistanceBand {
   return 'far';
 }
 
+const STRICT_ANTI_REPEAT_BOSS_IDS = new Set<string>([
+  TAKESHI_ID,
+  GORO_ID,
+  KUROGANE_ID,
+  SUIGETSU_ID,
+  KAIEN_ID,
+  SHINOBU_ID,
+  HOMURA_ID,
+  HAYATE_ID,
+  OBORO_ID,
+  KAGE_ID,
+]);
+
+export interface LegacyBossRangedState {
+  phase: number;
+  hasActiveAttack: boolean;
+  queuedCount: number;
+  recoveryTimer: number;
+  specialCd: number;
+  postBlinkCd?: number;
+}
+
+export function canFireLegacyBossRanged(
+  bossId: string,
+  rangedKind: string | undefined,
+  state: LegacyBossRangedState
+): boolean {
+  if (!rangedKind) return false;
+  if (bossId === TAKESHI_ID || bossId === GORO_ID || bossId === KUROGANE_ID) return false;
+  if (state.specialCd > 0) return false;
+  if (state.recoveryTimer > 0) return false;
+  if (state.hasActiveAttack || state.queuedCount > 0) return false;
+  if (bossId === SUIGETSU_ID && (state.postBlinkCd || 0) > 0) return false;
+  // Protocol 10 §16: Shogun Kage fights strictly with Iaido katana in Phase 1; lightning bolts unlock in Phase 2+
+  if (bossId === KAGE_ID && rangedKind === 'bolt' && state.phase < 2) return false;
+  return true;
+}
+
 export function chooseBossCombo(
   profile: BossAIProfile,
   st: BossCombatState,
   ctx: BossDecisionContext,
   rng: () => number = Math.random,
-  forcedComboId?: string | null
+  forcedComboId?: string | null,
+  comboFilter?: (combo: BossComboDef) => boolean
 ): BossComboChoice {
   const phaseTune = getBossPhaseTuning(profile, st.phase);
   const allowedSet = new Set(phaseTune.comboIds);
   const rawPool = profile.combos.filter((c) => allowedSet.has(c.id));
   const pool = rawPool.length ? rawPool : profile.combos;
-  // Takeshi, Goro, Kurogane, Hayate, Oboro & Kage strict rule: never repeat the exact same combo back-to-back
-  const fallbackPool =
-    (profile.id === TAKESHI_ID || profile.id === GORO_ID || profile.id === KUROGANE_ID || profile.id === HAYATE_ID || profile.id === OBORO_ID || profile.id === KAGE_ID) && pool.length > 1 && st.lastComboId
-      ? pool.filter((c) => c.id !== st.lastComboId)
-      : pool;
 
   if (forcedComboId) {
+    // Allow forced combos that belong to the current phase pool OR phase-valid counter combos
     const found = profile.combos.find((c) => c.id === forcedComboId);
-    if (found) {
+    const validForPhase =
+      !!found &&
+      (allowedSet.has(found.id) ||
+        (profile.counterComboIds.includes(found.id) &&
+          (!found.phases || found.phases.length === 0 || found.phases.includes(st.phase))));
+    if (found && validForPhase && (!comboFilter || comboFilter(found))) {
       return activateCombo(profile, st, found, phaseTune, ctx, 'forced_counter');
     }
   }
+
+  // Filter out condition-blocked combos (cooldowns, peril gap, pistol lock) before scoring or updating lastComboId
+  const filteredPool = comboFilter ? pool.filter(comboFilter) : pool;
+  const candidatePool = filteredPool.length > 0 ? filteredPool : pool;
+
+  // All 10 Main Bosses: never repeat the exact same combo back-to-back when an alternative valid combo exists
+  const fallbackPool =
+    STRICT_ANTI_REPEAT_BOSS_IDS.has(profile.id) && candidatePool.length > 1 && st.lastComboId
+      ? candidatePool.filter((c) => c.id !== st.lastComboId)
+      : candidatePool;
+  const safePool = fallbackPool.length > 0 ? fallbackPool : candidatePool;
 
   const observedEnough = st.obsTotal >= profile.minObservationCount;
   const deflectSpam = observedEnough ? clamp(st.obsDeflect / Math.max(1, st.obsTotal), 0, 1) : 0;
@@ -1619,12 +1670,12 @@ export function chooseBossCombo(
 
   // Score every combo fairly based on real combat context
   let totalScore = 0;
-  const scores: number[] = new Array(fallbackPool.length);
+  const scores: number[] = new Array(safePool.length);
   let bestIdx = 0;
   let bestScore = -1;
 
-  for (let i = 0; i < fallbackPool.length; i++) {
-    const c = fallbackPool[i];
+  for (let i = 0; i < safePool.length; i++) {
+    const c = safePool[i];
     let s = c.weight;
 
     // Range fit
@@ -1681,11 +1732,11 @@ export function chooseBossCombo(
   }
 
   let pick = rng() * totalScore;
-  let chosen = fallbackPool[bestIdx];
-  for (let i = 0; i < fallbackPool.length; i++) {
+  let chosen = safePool[bestIdx];
+  for (let i = 0; i < safePool.length; i++) {
     pick -= scores[i];
     if (pick <= 0) {
-      chosen = fallbackPool[i];
+      chosen = safePool[i];
       break;
     }
   }
@@ -1828,10 +1879,11 @@ export function computeBossRecoveryCooldown(
   rng: () => number = Math.random
 ): number {
   const phaseTune = getBossPhaseTuning(profile, st.phase);
-  const base = 0.56 * profile.defense.recoveryScale * phaseTune.recoveryMul * clamp(recoveryMul, 0.65, 1.55);
+  // Allow per-boss recovery scaling (Takeshi 1.90, Goro 1.95, Kurogane 2.05) without prematurely clipping it
+  const base = 0.56 * profile.defense.recoveryScale * phaseTune.recoveryMul * clamp(recoveryMul, 0.65, 2.15);
   const whiffBonus = outcome === 'whiff' ? 0.34 : outcome === 'deflected' ? 0.14 : 0;
   const cd = base + whiffBonus + rng() * 0.42;
-  st.recoveryTimer = round3(clamp(cd, 0.28, 1.75));
+  st.recoveryTimer = round3(clamp(cd, 0.28, 2.45));
   return st.recoveryTimer;
 }
 

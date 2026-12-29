@@ -1,6 +1,7 @@
 import { clamp, REG } from './world';
 import { SaveState, STORY_ITEMS, CHESTS, REGION_GOALS } from './narrative';
 import { BAG, LOOT, TREE, NAMES, RARE_WORLD_RELICS } from './economy';
+import { escapeHtml } from './engineHelpers';
 import {
   COMBAT_ARTS,
   COMBAT_ART_MAP,
@@ -389,16 +390,16 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
             : st.canPurchase
               ? `<button data-k="${id}" class="sk-buy-btn">شراء (${c} نقطة)</button>`
               : `<button type="button" data-skinfo="${id}" class="sk-lock-btn state-${st.state}">${st.buttonText}</button>`;
-          return `<article class="skill-card ${got ? 'got' : ''} state-${st.state}" ${got ? '' : `data-sklockcard="${id}"`}>
+          return `<article class="skill-card ${got ? 'got' : ''} state-${escapeHtml(st.state)}" ${got ? '' : `data-sklockcard="${escapeHtml(id)}"`}>
             <div>
-              <b>${got ? n : `🔒 ${n}`} <span class="skill-badge state-${st.state}">${st.badgeText}</span></b>
-              <small>${d}${reqName ? ` · تتطلب: ${reqName}` : ''} · (${c} نقطة)</small>
+              <b>${got ? escapeHtml(n) : `🔒 ${escapeHtml(n)}`} <span class="skill-badge state-${escapeHtml(st.state)}">${escapeHtml(st.badgeText)}</span></b>
+              <small>${escapeHtml(d)}${reqName ? ` · تتطلب: ${escapeHtml(reqName)}` : ''} · (${c} نقطة)</small>
               ${
                 !got
-                  ? `<small class="art-cond-hint">${st.noticeCondition}</small>
+                  ? `<small class="art-cond-hint">${escapeHtml(st.noticeCondition)}</small>
                      ${
                        st.progress.hasProgress && (st.state === 'in_progress' || st.state === 'locked')
-                         ? `<div class="art-prog-wrap"><small>${st.noticeProgress}</small><div class="art-prog"><span style="width:${st.progress.pct}%"></span></div></div>`
+                         ? `<div class="art-prog-wrap"><small>${escapeHtml(st.noticeProgress)}</small><div class="art-prog"><span style="width:${st.progress.pct}%"></span></div></div>`
                          : ''
                      }`
                   : ''
@@ -458,7 +459,7 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
       .map((lbl, idx) => {
         const isLockedTab = idx > 0 && !isToolUnlocked(sv, idx - 1);
         const cls = `${prosthTab === idx ? 'on' : ''} ${isLockedTab ? 'p-tab-lock' : ''}`.trim();
-        return `<button data-ptab="${idx}" class="${cls}">${isLockedTab ? '🔒 ' : ''}${lbl}</button>`;
+        return `<button data-ptab="${idx}" class="${cls}">${isLockedTab ? '🔒 ' : ''}${escapeHtml(lbl)}</button>`;
       })
       .join('');
 
@@ -467,8 +468,8 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
       const note = getToolLockNote(sv, toolIdx);
       return `<div class="p-lock-note" id="prosthLockNote" role="status">
         <div>
-          <b>🔒 ${note.name} — ${note.statusAr} (${note.status})</b>
-          <small>${note.reason}</small>
+          <b>🔒 ${escapeHtml(note.name)} — ${escapeHtml(note.statusAr)} (${escapeHtml(note.status)})</b>
+          <small>${escapeHtml(note.reason)}</small>
         </div>
         <button type="button" data-pclosenote="1" aria-label="إغلاق الملاحظة">×</button>
       </div>`;
@@ -489,11 +490,11 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         return `<div class="p-tree-card p-locked" data-plockcard="${toolIdx}">
           <div class="p-tree-head">
             <div>
-              <b>🔒 ${def.name} <span class="p-lock-badge">مقفلة · Locked</span></b>
-              <span class="p-tree-meta">${def.role}</span>
+              <b>🔒 ${escapeHtml(def.name)} <span class="p-lock-badge">مقفلة · Locked</span></b>
+              <span class="p-tree-meta">${escapeHtml(def.role)}</span>
               <div class="p-costs">
-                <span class="p-cost">${lockSpec.shortTag}</span>
-                <span class="p-cost break">شرط الفتح: ${lockNote.reason}</span>
+                <span class="p-cost">${escapeHtml(lockSpec.shortTag)}</span>
+                <span class="p-cost break">شرط الفتح: ${escapeHtml(lockNote.reason)}</span>
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;min-width:130px">
@@ -512,7 +513,7 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
           const req = fm.unlockNeed;
           let actHtml = '';
           if (unlocked) {
-            actHtml = `<button data-puse="${toolIdx}:${fm.id}" ${isActive ? 'disabled' : ''}>${isActive ? 'مُفعّل حاليًا' : 'تفعيل هذا الشكل'}</button>`;
+            actHtml = `<button data-puse="${toolIdx}:${escapeHtml(fm.id)}" ${isActive ? 'disabled' : ''}>${isActive ? 'مُفعّل حاليًا' : 'تفعيل هذا الشكل'}</button>`;
           } else if (req) {
             const hasLv = lv >= req.toolLv;
             const hasReqForm = !req.reqForm || (sv.toolForms || []).includes(req.reqForm);
@@ -526,15 +527,15 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
                 ? `يتطلب ${reqName}`
                 : '';
             const label = reqNote || `فتح (${req.sp} نقطة، ${req.sen} Sen${matTxt})`;
-            actHtml = `<button data-punlock="${fm.id}" ${canUnlock ? '' : 'disabled'}>${label}</button>`;
+            actHtml = `<button data-punlock="${escapeHtml(fm.id)}" ${canUnlock ? '' : 'disabled'}>${escapeHtml(label)}</button>`;
           }
           return `<div class="p-node ${unlocked ? 'unlocked' : ''} ${isActive ? 'active' : ''}">
             <div>
-              <b>${fm.name}</b>
+              <b>${escapeHtml(fm.name)}</b>
               <div class="p-costs"><span class="p-cost">الاستخدام: ${uCost} أرواح</span></div>
-              <small>${fm.desc}</small>
-              <small style="color:#ffb8a8">كسر دفاع: ${fm.breakRole}</small>
-              <small style="color:#8ae6ff">في القفز: ${fm.airRole}</small>
+              <small>${escapeHtml(fm.desc)}</small>
+              <small style="color:#ffb8a8">كسر دفاع: ${escapeHtml(fm.breakRole)}</small>
+              <small style="color:#8ae6ff">في القفز: ${escapeHtml(fm.airRole)}</small>
             </div>
             ${actHtml}
           </div>`;
@@ -544,13 +545,13 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
       return `<div class="p-tree-card">
         <div class="p-tree-head">
           <div>
-            <b>${def.name} · مستوى ${lv}/4 (${activeForm.name})</b>
-            <span class="p-tree-meta">${def.role}</span>
+            <b>${escapeHtml(def.name)} · مستوى ${lv}/4 (${escapeHtml(activeForm.name)})</b>
+            <span class="p-tree-meta">${escapeHtml(def.role)}</span>
             <div class="p-costs">
               <span class="p-cost">تكلفة الاستخدام الحالي: ⚡${useCost} أرواح${has('arm2') && activeForm.cost > useCost ? ` (توفير من ${activeForm.cost})` : ''}</span>
-              <span class="p-cost">تكلفة الترقية: ${upCostLabel}</span>
-              <span class="p-cost break">فعّالة ضد: ${def.weakFoesLabel}</span>
-              <span class="p-cost combo">دمج الكاتانا (${def.katanaComboName}): ${def.katanaComboDesc}</span>
+              <span class="p-cost">تكلفة الترقية: ${escapeHtml(upCostLabel)}</span>
+              <span class="p-cost break">فعّالة ضد: ${escapeHtml(def.weakFoesLabel)}</span>
+              <span class="p-cost combo">دمج الكاتانا (${escapeHtml(def.katanaComboName)}): ${escapeHtml(def.katanaComboDesc)}</span>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;min-width:130px">
@@ -569,8 +570,8 @@ export function createUpgradePanelsController(ctx: UpgradePanelsContext) {
         const locked = !!(req && !has(req));
         const reqName = req ? PROSTHETIC_SKILLS.find((x) => x[0] === req)?.[1] || req : '';
         return `<div class="p-skill-row ${got ? 'got' : ''}">
-          <div><b>${n}</b><small>${d}${locked ? ` (يتطلب: ${reqName})` : ''}</small></div>
-          <button data-pskill="${id}" ${got || locked || sp < c ? 'disabled' : ''}>${got ? 'مكتسبة' : `${c} نقطة`}</button>
+          <div><b>${escapeHtml(n)}</b><small>${escapeHtml(d)}${locked ? ` (يتطلب: ${escapeHtml(reqName)})` : ''}</small></div>
+          <button data-pskill="${escapeHtml(id)}" ${got || locked || sp < c ? 'disabled' : ''}>${got ? 'مكتسبة' : `${c} نقطة`}</button>
         </div>`;
       }).join('');
       const overview = PROSTHETIC_TOOLS.map((t) => renderToolCard(t.idx)).join('');

@@ -1019,7 +1019,7 @@ export const MINI_BOSSES: MiniBossDef[] = [
       rangedMaxDist: 18,
       rangedCd: [2.8, 4.0],
       slamWave: true,
-      phase2Msg: 'كايين — المرحلة 2: جحيم الرماد المشتعل!',
+      phase2Msg: 'كايين (مشعل الرماد) — المرحلة 2: جحيم الرماد المشتعل!',
       phase2Color: 0xff5a18,
     },
     loot: {
