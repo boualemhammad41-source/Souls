@@ -54,6 +54,11 @@ export default function App() {
     null
   );
   const [backdropFailed, setBackdropFailed] = useState(false);
+  const [aokibaState, setAokibaState] = useState<{ active: boolean; loading: boolean; error?: string | null }>({
+    active: false,
+    loading: false,
+    error: null,
+  });
 
   const refreshSlots = useCallback(() => {
     setSlots(listSaveSlots());
@@ -127,8 +132,10 @@ export default function App() {
         setFsActive(active);
         if (blocked) showToast('قد يمنع المتصفح ملء الشاشة التلقائي هنا');
       },
+      onAokibaStateChange: (next) => setAokibaState(next),
     });
     gameRef.current = handle;
+    setAokibaState({ active: false, loading: false, error: null });
 
     if (pendingStartAfterMount === 'play') {
       handle.startPlay(true);
@@ -152,6 +159,7 @@ export default function App() {
     return () => {
       canvas?.removeEventListener('webglcontextlost', onLost);
       canvas?.removeEventListener('webglcontextrestored', onRestored);
+      setAokibaState({ active: false, loading: false, error: null });
       handle.dispose();
       if (gameRef.current === handle) gameRef.current = null;
     };
@@ -204,6 +212,15 @@ export default function App() {
     if (res.blocked) showToast('يمكنك تفعيل ملء الشاشة من قائمة المتصفح أو إضافة التطبيق للشاشة الرئيسية');
     setTimeout(() => gameRef.current?.resyncCamera(), 120);
   }, [showToast]);
+
+  const handleToggleAokiba = useCallback(async () => {
+    if (!gameRef.current || aokibaState.loading) return;
+    if (screen === 'paused') {
+      gameRef.current.setExternalPause(false);
+      setScreen('playing');
+    }
+    await gameRef.current.toggleAokibaMode();
+  }, [aokibaState.loading, screen]);
 
   const latestSlot = slots
     .filter((s) => s.exists)
@@ -519,6 +536,22 @@ export default function App() {
 
         {/* Clean Top-Right Utility Controls */}
         <div id="topUtils">
+          {import.meta.env.DEV && (
+            <button
+              id="aokibaTestBtn"
+              className={`util-btn ${aokibaState.active ? 'on' : ''}`}
+              type="button"
+              disabled={aokibaState.loading}
+              onClick={handleToggleAokiba}
+              title="تبديل تجريبي بين العالم الحالي ومنطقة Aokiba الجديدة (GLB/KTX2)"
+            >
+              {aokibaState.loading
+                ? 'تحميل Aokiba...'
+                : aokibaState.active
+                  ? 'العودة للعالم'
+                  : 'اختبار: Aokiba'}
+            </button>
+          )}
           <button id="fsBtn" className="util-btn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">
             {fsActive ? 'تصغير' : 'ملء الشاشة'}
           </button>
@@ -805,8 +838,22 @@ export default function App() {
                   setScreen('playing');
                 }}
               >
-                العودة إلى آخر تمثال
+                {aokibaState.active ? 'العودة لبداية Aokiba' : 'العودة إلى آخر تمثال'}
               </button>
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  className={`menu-btn ${aokibaState.active ? 'menu-btn-primary' : ''}`}
+                  disabled={aokibaState.loading}
+                  onClick={handleToggleAokiba}
+                >
+                  {aokibaState.loading
+                    ? 'جاري تحميل Aokiba...'
+                    : aokibaState.active
+                      ? 'العودة إلى العالم الحالي'
+                      : 'تبديل الاختبار: منطقة Aokiba الجديدة'}
+                </button>
+              )}
               <button type="button" className="menu-btn menu-btn-danger" onClick={returnToTitle}>
                 القائمة الرئيسية
               </button>

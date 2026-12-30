@@ -1,0 +1,209 @@
+{
+ "bounds_m": [
+  260,
+  75.3,
+  260
+ ],
+ "walk_distance_from_west_m": {
+  "east_exit": 257.4,
+  "south_exit": 250.2,
+  "idol_square": 113.8,
+  "idol_shrine": 251.6,
+  "shrine_hall_door": 259.4,
+  "terraces": 236.0,
+  "square_arena": 127.4,
+  "river_arena": 106.6
+ },
+ "measured": {
+  "doors": {
+   "house_minka_a": {
+    "clear_width_m": 1.58,
+    "clear_height_m": 2.48
+   },
+   "house_minka_b": {
+    "clear_width_m": 1.58,
+    "clear_height_m": 2.48
+   },
+   "house_kura": {
+    "clear_width_m": 1.58,
+    "clear_height_m": 2.48
+   },
+   "shrine_hall": {
+    "clear_width_m": 2.0,
+    "clear_height_m": 2.68
+   }
+  },
+  "hooks_height_m": {
+   "hook_watchtower": 8.33,
+   "hook_stair_1": 6.5,
+   "hook_stair_2": 6.5,
+   "hook_river": 6.77,
+   "hook_terrace": 6.5,
+   "hook_summit": 6.5
+  },
+  "trees_m": {
+   "sakura_old": [
+    7.5,
+    8.63
+   ],
+   "maple": [
+    9.1,
+    9.56
+   ],
+   "cedar_c": [
+    13.07,
+    17.71
+   ],
+   "cedar_a": [
+    8.3,
+    11.1
+   ],
+   "cedar_b": [
+    11.05,
+    14.92
+   ]
+  },
+  "props_height_m": {
+   "house_minka_a": 8.84,
+   "house_minka_b": 8.34,
+   "house_kura": 10.64,
+   "house_minka_a_lod1": 7.84,
+   "house_minka_b_lod1": 7.34,
+   "house_kura_lod1": 9.64,
+   "cedar_a": 9.78,
+   "cedar_a_lod1": 9.18,
+   "cedar_b": 12.84,
+   "cedar_b_lod1": 12.24,
+   "cedar_c": 15.08,
+   "cedar_c_lod1": 14.48,
+   "sakura_old": 8.0,
+   "maple": 9.6,
+   "grass_tuft": 0.65,
+   "rice_tuft": 0.6,
+   "stone_lantern": 2.06,
+   "fence_3m": 1.55,
+   "palisade_4m": 5.15,
+   "rice_rack": 2.13,
+   "hook_post": 7.9,
+   "rock_s_0": 1.48,
+   "rock_m_0": 0.75,
+   "rock_m_4": 1.29,
+   "boulder_0": 1.0,
+   "shrub_0": 1.69,
+   "shrub_1": 1.51,
+   "stump_0": 0.57,
+   "barrels_0": 0.95,
+   "rock_s_0_lod1": 1.5,
+   "rock_m_0_lod1": 0.72,
+   "rock_m_4_lod1": 1.33,
+   "boulder_0_lod1": 0.95,
+   "cedar_a_lod2": 9.18,
+   "cedar_b_lod2": 12.24,
+   "cedar_c_lod2": 14.48
+  },
+  "palisade_height_above_ground_m": 4.35,
+  "stairs": [
+   {
+    "width_m": 3.2,
+    "rise_m": 0.172,
+    "tread_m": 0.536,
+    "slope_deg": 17.8,
+    "height_m": 6.2
+   },
+   {
+    "width_m": 3.2,
+    "rise_m": 0.168,
+    "tread_m": 0.441,
+    "slope_deg": 20.9,
+    "height_m": 6.4
+   },
+   {
+    "width_m": 3.2,
+    "rise_m": 0.172,
+    "tread_m": 0.39,
+    "slope_deg": 23.8,
+    "height_m": 6.2
+   }
+  ],
+  "path_widths_m": {
+   "west_road": 4.0,
+   "east_road": 4.0,
+   "bridge_n": 3.6,
+   "south_road": 3.6,
+   "shrine_path": 3.0,
+   "field_path": 2.6,
+   "terrace_path": 2.6,
+   "bridge_main": 3.6,
+   "bridge_shortcut": 2.8,
+   "shrine_stairs": 3.2
+  }
+ },
+ "budget": {
+  "terrain_roads_water_tris": 69424,
+  "landmark_tris": 17659,
+  "collision_tris": 82746,
+  "nav_tris": 31282,
+  "materials": 11
+ },
+ "instances_total": 6471,
+ "checks": {
+  "floating_fixed": 1054,
+  "intersecting_removed": 0,
+  "floating_left": 0
+ },
+ "before_v2": {
+  "square_looking_NE": {
+   "triangles": 796397,
+   "draw_calls": 103
+  },
+  "bridge_looking_S": {
+   "triangles": 572398,
+   "draw_calls": 85
+  },
+  "west_gate_looking_E": {
+   "triangles": 992567,
+   "draw_calls": 153
+  },
+  "shrine_stairs_up": {
+   "triangles": 493452,
+   "draw_calls": 87
+  },
+  "terraces_looking_SW": {
+   "triangles": 539758,
+   "draw_calls": 79
+  }
+ },
+ "after_v3": {
+  "square_looking_NE": {
+   "triangles": 102084,
+   "draw_calls": 43
+  },
+  "bridge_looking_S": {
+   "triangles": 129197,
+   "draw_calls": 51
+  },
+  "west_gate_looking_E": {
+   "triangles": 135007,
+   "draw_calls": 59
+  },
+  "shrine_stairs_up": {
+   "triangles": 59794,
+   "draw_calls": 35
+  },
+  "terraces_looking_SW": {
+   "triangles": 95163,
+   "draw_calls": 44
+  }
+ },
+ "file_checks": {
+  "glb_validator_errors": {
+   "collision.glb": 0,
+   "landmarks.glb": 0,
+   "nav.glb": 0,
+   "props_library.glb": 0,
+   "region_base.glb": 0
+  },
+  "ktx2_validated_and_decoded": 22
+ },
+ "method": "Geometric estimate from exported GLBs + manifest: 100 deg horizontal cone, 180 m, LOD table applied, no occlusion or shadow passes; one instanced draw per visible prop node. Not measured on a device."
+}
