@@ -768,8 +768,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       tc.cueT = 1.45;
     }
   };
+  let simTime = 0;
   const tickOboroTorches = (dt: number) => {
-    const pulse = 0.88 + Math.sin(performance.now() * 0.014) * 0.16;
+    const pulse = 0.88 + Math.sin(simTime * 14) * 0.16;
     for (const tc of oboroTorches) {
       if (tc.lit) {
         tc.flame.visible = true;
@@ -4409,6 +4410,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       u.a = null;
       u.queue = [];
+      simTimers.clearOwner(u);
+      if (u.bossAI) onBossInterrupt(u.bossAI, 'lightning_reversal');
       u.st = 'chase';
       if (u.type === HAYATE_ID) {
         const ex = stepHayateThunderExchange(!!u.hayateThunderExchangePending, u.phase);
@@ -4420,7 +4423,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           dmg(aimFoe, 24 * power() * lmMul, 22 * lmMul, false, { allowBroken: true });
           const tx = P.position.x;
           const tz = P.position.z;
-          spawnBoltStrike(aimFoe, tx, groundY(tx, tz), tz, 2.85, 0.78);
+          spawnBoltStrike(aimFoe, tx, floorAt(tx, tz, P.position.y), tz, 2.85, 0.78);
           spawnLightningBolt(aimFoe.position.clone().setY(aimFoe.position.y + 1.6), P.position.clone().setY(P.position.y + 1.4), 0x80f6ff);
           opening(aimFoe, '⚡ هاياتي يردّ الصاعقة عليك بسرعة! اقفز ورُدّها ثانيةً!', 'lightning');
         } else {
@@ -4445,7 +4448,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           dmg(aimFoe, 24 * power() * lmMul, 24 * lmMul, false, { allowBroken: true });
           const tx = P.position.x;
           const tz = P.position.z;
-          spawnBoltStrike(aimFoe, tx, groundY(tx, tz), tz, 2.85, 0.78);
+          spawnBoltStrike(aimFoe, tx, floorAt(tx, tz, P.position.y), tz, 2.85, 0.78);
           spawnLightningBolt(aimFoe.position.clone().setY(aimFoe.position.y + 1.6), P.position.clone().setY(P.position.y + 1.4), 0xff5a68);
           opening(aimFoe, '⚡ خسوف الذكريات! كاغي يعكس صاعقة هاياتي عليك — اقفز ورُدّها ثانيةً!', 'lightning');
         } else {
@@ -5915,7 +5918,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       return;
     }
-      u.lives--;
+    if (u.lives === 1 && u.y.phase3HpPct && u.phase === 2 && !u.phase3Trig) {
+      // Prevent a Life-2 posture deathblow from skipping Phase 3 on 2-life bosses (Kurogane, Shinobu, Homura)
+      u.hp = Math.max(1, Math.round(u.y.hp * u.y.phase3HpPct));
+      u.po = 0;
+      u.broken = 0;
+      triggerMainBossPhase3(f);
+      return;
+    }
+    u.lives--;
     if (u.lives > 0) {
       u.hp = u.y.hp;
       u.po = 0;
@@ -6416,7 +6427,21 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const fId = umb.formId;
     const isLilac = fId === 'umbrella_lilac';
     const isMagnet = fId === 'umbrella_magnet';
-    // Sweep peril attacks (kind handled in hitPlayer) cannot be umbrella-blocked.
+    const deflecting = me.since < me.win;
+    const poMul = isMagnet ? 0.45 : isLilac ? 0.55 : 0.72;
+    const checkUmbrellaPostureBreak = () => {
+      if (me.po >= 100) {
+        closeUmbrella(false);
+        me.po = 55;
+        me.stun = 1.4;
+        guardUp();
+        say('انكسر توازنك');
+      }
+    };
+    // Perilous Slam/Sweep/Thrust attacks cannot be blocked by any umbrella; only Lilac absorbs lightning/terror.
+    if (kind === 'peril1' || kind === 'peril3') {
+      return 'none';
+    }
     if (kind === 'peril4' || kind === 'bolt') {
       if (!isLilac) return 'none';
       me.hp -= dmgVal * 0.16;
@@ -6425,13 +6450,27 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       burst(pt, 1650, 0.1, 0xc068ff);
       sound(1120, 0.16);
       say('مظلة الليلك امتصّت الصاعقة! (شحنة +1)', 0.9);
+      checkUmbrellaPostureBreak();
+      hud();
+      return 'absorb';
+    }
+    if (kind === 'terror' && !isLilac) {
+      return 'none';
+    }
+    if (kind === 'orb' && !isLilac) {
+      addPo(me, (deflecting ? 12 : 20) * poMul);
+      inflictPlayerStatus('terror', deflecting ? 18 : 30);
+      burst(pt, 780, 0.06, 0xa050d0);
+      sound(420, 0.09);
+      say('المظلة العادية لا تعكس الرعب — استخدم مظلة الليلك!', 0.9);
+      checkUmbrellaPostureBreak();
       hud();
       return 'absorb';
     }
     if ((kind === 'terror' || kind === 'orb') && isLilac) {
       umb.charges = Math.min(3, umb.charges + 1);
       burst(pt, 1520, 0.09, 0xc068ff);
-      if (me.since < me.win) {
+      if (deflecting) {
         const ch = registerDeflectChain(pt, 1980);
         say(`صدّ الليلك! عُكست طاقة الرعب ×${ch}`, 0.95);
         hud();
@@ -6441,29 +6480,24 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       hud();
       return 'absorb';
     }
-    const deflecting = me.since < me.win;
-    const poMul = isMagnet ? 0.45 : isLilac ? 0.55 : 0.72;
     if (deflecting) {
       const ch = registerDeflectChain(pt, isLilac ? 1960 : isMagnet ? 1920 : 1860);
       umb.charges = Math.min(3, umb.charges + 1);
       if (attacker && !attacker.u.dead) {
-        addPo(attacker.u, (kind === 'heavy' || kind === 'peril1' || kind === 'peril3' ? 36 : 24) * attacker.u.y.pm);
+        addPo(attacker.u, (kind === 'heavy' ? 36 : 24) * attacker.u.y.pm);
         if (attacker.u.po >= 100) broke(attacker.u);
       }
       say(`صدّ المظلة ×${ch}! (اضغط هجوم للقوة المُسقطة ★${umb.charges})`, 0.95);
       hud();
       return kind === 'arrow' || kind === 'orb' || kind === 'cannon' ? 'reflect' : 'absorb';
     }
-    const basePo = kind === 'peril1' || kind === 'slam' || kind === 'cannon' ? 28 : kind === 'heavy' || kind === 'peril3' ? 22 : kind === 'arrow' ? 10 : 14;
+    const basePo = kind === 'slam' || kind === 'cannon' ? 28 : kind === 'heavy' ? 22 : kind === 'arrow' ? 10 : 14;
     addPo(me, basePo * poMul);
-    me.po = Math.min(me.po, 99);
     umb.charges = Math.min(3, umb.charges + 1);
     if (kind === 'flask') inflictPlayerStatus('poison', 10);
     burst(pt, 780, 0.06, isLilac ? 0xc068ff : isMagnet ? 0x5aa8ff : 0xc0ccd8);
     sound(540, 0.09);
-    if (kind === 'peril1' || kind === 'peril3') {
-      say(`المظلة صدّت الهجوم الخطر! (★${umb.charges})`, 0.85);
-    }
+    checkUmbrellaPostureBreak();
     hud();
     return 'absorb';
   };
@@ -6477,14 +6511,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return;
     }
     const front = Math.cos(Math.atan2(f.position.x - P.position.x, f.position.z - P.position.z) - P.rotation.y) > 0.3;
-    if (me.umbrella && !k.oboroGrab && k.peril !== 2 && (front || me.umbrella.formId !== 'umbrella_base')) {
-      const uKind = k.peril === 4 ? 'peril4' : k.peril === 1 ? 'peril1' : k.peril === 3 ? 'peril3' : k.heavy ? 'heavy' : 'melee';
+    if (me.umbrella && !k.oboroGrab && (!k.peril || k.peril === 4) && (front || me.umbrella.formId !== 'umbrella_base')) {
+      const uKind = k.peril === 4 ? 'peril4' : k.heavy ? 'heavy' : 'melee';
       if (handleUmbrellaBlock(f, uKind, pt, k.dm) !== 'none') {
         a.done = true;
         return;
       }
     }
-    if (me.mistStance && !k.oboroGrab && k.peril !== 4) {
+    if (me.mistStance && !k.oboroGrab && !k.peril) {
       const lv = me.mistStance.lv;
       a.done = true;
       me.mistStance = null;
@@ -6493,6 +6527,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       addPo(u, (44 + lv * 10) * u.y.pm);
       u.a = null;
       u.queue = [];
+      simTimers.clearOwner(u);
+      if (u.bossAI) onBossInterrupt(u.bossAI, 'mist_stance');
       u.hurt = Math.max(u.hurt, 1.0);
       face2(f);
       spawnSlashWave(P.position, 2.5, 0xb6c8ff, 1.1);
@@ -6582,7 +6618,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
             u.a = null;
             u.queue = [];
-            if (u.bossAI) u.bossAI.activeComboId = null;
+            simTimers.clearOwner(u);
+            if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
             burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
             sound(118, 0.34);
             say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
@@ -6633,15 +6670,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
           u.a = null;
           u.queue = [];
-          if (u.bossAI) u.bossAI.activeComboId = null;
+          simTimers.clearOwner(u);
+          if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
           burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
           sound(118, 0.34);
           say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
         }
       }
       if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'blocked');
-      if (atkStatus && (atkStatus.kind === 'terror' || atkStatus.kind === 'lightning')) {
-        inflictPlayerStatus(atkStatus.kind, atkStatus.amount * 0.45);
+      if (atkStatus) {
+        const leakScale = atkStatus.kind === 'terror' || atkStatus.kind === 'lightning' ? 0.45 : 0.25;
+        inflictPlayerStatus(atkStatus.kind, atkStatus.amount * leakScale);
       }
       burst(pt, 700, 0.05);
     } else if (k.peril === 4) {
@@ -6809,332 +6848,68 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       u.kuroganeIronFortress = 0;
       u.a = null;
       u.queue = [];
+      simTimers.clearOwner(u);
+      if (u.bossAI) onBossInterrupt(u.bossAI, 'iron_fortress_break');
       u.hurt = Math.max(u.hurt, 0.85);
       addPo(u, 28 * y.pm);
       burst(pt, 1400, 0.12, 0xff9a38);
       sound(260, 0.22);
       say('⚔ حطّمت وقفة الحصن الحديدي!', 1.15);
     }
-    if (
-      u.type === TAKESHI_ID &&
-      u.a &&
-      u.a.k.isTakeshiSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Takeshi Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xff9ab6);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
+    if (u.a && u.a.t < u.a.k.w && !k.counter && !sweepPunish && u.shock <= 0 && u.broken <= 0) {
+      const ak = u.a.k;
+      const spCfg: { match: boolean; col: number; fem?: boolean } | null =
+        u.type === TAKESHI_ID && ak.isTakeshiSpecial
+          ? { match: true, col: 0xff9ab6 }
+          : u.type === GORO_ID && ak.isGoroSpecial
+            ? { match: true, col: 0xffaa44 }
+            : u.type === KUROGANE_ID && ak.isKuroganeSpecial
+              ? { match: true, col: 0xff8030 }
+              : u.type === SUIGETSU_ID && ak.isSuigetsuSpecial
+                ? { match: true, col: 0xb858ff }
+                : u.type === KAIEN_ID && ak.isKaienSpecial
+                  ? { match: true, col: 0x42e0c4 }
+                  : u.type === SHINOBU_ID && ak.isShinobuSpecial
+                    ? { match: true, col: 0x52e86a, fem: true }
+                    : u.type === HOMURA_ID && ak.isHomuraSpecial
+                      ? { match: true, col: 0xff6218 }
+                      : u.type === HAYATE_ID && ak.isHayateSpecial
+                        ? { match: true, col: 0x7ae8ff }
+                        : u.type === OBORO_ID && ak.isOboroSpecial
+                          ? { match: true, col: 0xc864ff }
+                          : u.type === KAGE_ID && ak.isKageSpecial
+                            ? { match: true, col: 0xff4238 }
+                            : null;
+      if (spCfg) {
+        // Protocol §6.9: During a boss Special windup, frontal light hits do NOT interrupt.
+        // Only a backstab (!isFrontHit), heavy/Art/noBounce breaker, or Firecracker breaks the windup.
+        const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
+        if (isFrontHit && !isHeavyBreaker) {
+          applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
+            applyVuln: false,
+            afterHpChange: () => {
+              addPo(u, k.po * y.pm * power() * 0.4);
+              burst(pt, 1450, 0.05, spCfg.col);
+              say(
+                spCfg.fem
+                  ? '⚔ تحضير هجمة خاصة! التفّ خلفها أو اضرب بثقيل لمقاطعتها!'
+                  : '⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!',
+                0.9
+              );
+            },
+          });
+          return;
+        }
+        u.a = null;
+        u.queue = [];
+        if (u.type === GORO_ID) u.goroChargeYaw = undefined;
+        simTimers.clearOwner(u);
+        if (u.bossAI) onBossInterrupt(u.bossAI, 'special_interrupt');
+        u.hurt = Math.max(u.hurt, 0.65);
+        addPo(u, 22 * y.pm);
+        burst(pt, 1750, 0.1, 0xffd258);
+        say('⚔ قاطعت الهجمة الخاصة!', 1.0);
       }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === GORO_ID &&
-      u.a &&
-      u.a.k.isGoroSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Goro Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xffaa44);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.goroChargeYaw = undefined;
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === KUROGANE_ID &&
-      u.a &&
-      u.a.k.isKuroganeSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Kurogane Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xff8030);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === SUIGETSU_ID &&
-      u.a &&
-      u.a.k.isSuigetsuSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Suigetsu Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xb858ff);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === KAIEN_ID &&
-      u.a &&
-      u.a.k.isKaienSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Kaien Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0x42e0c4);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === SHINOBU_ID &&
-      u.a &&
-      u.a.k.isShinobuSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Shinobu Special windup, frontal light hits do NOT interrupt her.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks her windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0x52e86a);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفها أو اضرب بثقيل لمقاطعتها!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === HOMURA_ID &&
-      u.a &&
-      u.a.k.isHomuraSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Homura Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xff6218);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === HAYATE_ID &&
-      u.a &&
-      u.a.k.isHayateSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Hayate Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0x7ae8ff);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === OBORO_ID &&
-      u.a &&
-      u.a.k.isOboroSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During an Oboro Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xc864ff);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
-    }
-    if (
-      u.type === KAGE_ID &&
-      u.a &&
-      u.a.k.isKageSpecial &&
-      u.a.t < u.a.k.w &&
-      isFrontHit &&
-      !k.counter &&
-      !sweepPunish &&
-      u.shock <= 0 &&
-      u.broken <= 0
-    ) {
-      // Protocol §6.9: During a Kage Special windup, frontal light hits do NOT interrupt him.
-      // Only a backstab (!isFrontHit), heavy/Axe breaker, or Firecracker breaks his windup.
-      const isHeavyBreaker = !!k.heavy || !!a.artId || !!a.noBounce;
-      if (!isHeavyBreaker) {
-        applyFoeHpDamage(f, k.dm * power() * 0.45 * vulnMul * flameHitBonus, {
-          applyVuln: false,
-          afterHpChange: () => {
-            addPo(u, k.po * y.pm * power() * 0.4);
-            burst(pt, 1450, 0.05, 0xff4238);
-            say('⚔ تحضير هجمة خاصة! التفّ خلفه أو اضرب بثقيل لمقاطعته!', 0.9);
-          },
-        });
-        return;
-      }
-      u.a = null;
-      u.queue = [];
-      u.hurt = Math.max(u.hurt, 0.65);
-      addPo(u, 22 * y.pm);
-      burst(pt, 1750, 0.1, 0xffd258);
-      say('⚔ قاطعت الهجمة الخاصة!', 1.0);
     }
     if (
       hasShieldFor(u) &&
@@ -7283,7 +7058,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         burst(pt, 980, 0.06, 0xb8d4f0);
         sound(540, 0.08);
         say('صدّ الخصم', 0.55);
-        if (bDef.counterComboId && !u.a && u.po < 100 && !chipPhaseChanged) {
+        if (bDef.counterComboId && !u.a && !inRecovery && !kanaboPunish && u.po < 100 && !chipPhaseChanged) {
           if (u.type === KUROGANE_ID) u.kuroganeLastCounterId = bDef.counterComboId;
           if (u.type === SHINOBU_ID) {
             u.shinobuLastCounterId = bDef.counterComboId;
@@ -7792,6 +7567,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return handleUmbrellaBlock(src, kind, pt, dmgVal);
     },
     isBlocked: (x, z, r, y) => blocked(x, z, r, y ?? 0),
+    getFloorY: (x, z, refY) => floorAt(x, z, refY ?? P.position.y),
     die,
   });
 
@@ -7905,7 +7681,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       }
       u.sign.visible = true;
       u.sign.material = ALLY_SIGN;
-      u.sign.scale.setScalar(0.85 + Math.sin(performance.now() * 0.01) * 0.08);
+      u.sign.scale.setScalar(0.85 + Math.sin(simTime * 10) * 0.08);
       u.ph += mvA * dt * (u.type === 'beast_wolf' ? 3.4 : 2.6);
       if (u.type === 'beast_wolf') {
         u.legs.forEach((l, i) => {
@@ -8200,8 +7976,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       } else if (kTier === 0) {
         u.kuroganeExhaustedTier = 0;
       }
-      // Enforce strict weapon separation: pistolMesh is ONLY visible during an active pistolShot in Phase 3
-      const firingPistolNow = !!(u.phase >= 3 && u.a && u.a.k.pistolShot && u.hurt <= 0 && u.broken <= 0 && u.shock <= 0);
+      // Enforce strict weapon separation: pistolMesh is ONLY visible during an active, unblocked pistolShot in Phase 3
+      const pistolWaveBlocked = (u.kuroganeWavePistolCd || 0) > 0;
+      const firingPistolNow = !!(
+        u.phase >= 3 &&
+        u.a &&
+        u.a.k.pistolShot &&
+        !pistolWaveBlocked &&
+        u.hurt <= 0 &&
+        u.broken <= 0 &&
+        u.shock <= 0
+      );
       if (u.pistolMesh && u.yari && u.phase >= 2) {
         u.pistolMesh.visible = firingPistolNow;
         u.yari.visible = !firingPistolNow;
@@ -8374,7 +8159,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       const mat = u.coreMesh.material as T.MeshStandardMaterial;
       if ((u.ventOpen || 0) > 0) {
         mat.emissive.setHex(0xff5a00);
-        mat.emissiveIntensity = 2.6 + Math.sin(performance.now() * 0.025) * 0.8;
+        mat.emissiveIntensity = 2.6 + Math.sin(simTime * 25) * 0.8;
       } else {
         mat.emissive.setHex(0x8a2200);
         mat.emissiveIntensity = 0.7;
@@ -8639,7 +8424,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             }
           } else if (kind === 'bolt') {
             const boltDur = u.type === HAYATE_ID && u.phase >= 3 ? HAYATE_P3_BOLT_DELAY_DUR : 0.95;
-            spawnBoltStrike(f, P.position.x, groundY(P.position.x, P.position.z), P.position.z, 2.75, boltDur);
+            spawnBoltStrike(f, P.position.x, floorAt(P.position.x, P.position.z, P.position.y), P.position.z, 2.75, boltDur);
             u.specialCd = mbCd ? cdBase : 4.4 + Math.random() * 1.5;
           }
         }
@@ -8677,7 +8462,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
         if (k.windWave && activeAtk.prev < k.w + 0.03 && activeAtk.t >= k.w + 0.03) {
           if (k.windWave === 'ground') {
-            spawnFoeWave(fp.x, fp.y, fp.z, 6.2, 7.6, 'wind_ground');
+            spawnFoeWave(fp.x, fp.y, fp.z, 6.2, 7.6, 'wind_ground', f);
             burst(V(fp.x, fp.y + 0.35, fp.z), 880, 0.12, 0xff78a2);
             sound(280, 0.22);
           } else {
@@ -8697,7 +8482,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           const effWave = k.groundWave === 'circular' && u.phase >= 2 ? 'circular_p2' : k.groundWave;
           if (effWave === 'circular' || effWave === 'circular_p2') {
             const isP2 = effWave === 'circular_p2';
-            spawnFoeWave(fp.x, fp.y, fp.z, isP2 ? 8.8 : 6.8, isP2 ? 8.6 : 7.4, isP2 ? 'slam_p2' : 'slam');
+            spawnFoeWave(fp.x, fp.y, fp.z, isP2 ? 8.8 : 6.8, isP2 ? 8.6 : 7.4, isP2 ? 'slam_p2' : 'slam', f);
             burst(V(fp.x, fp.y + 0.4, fp.z), isP2 ? 120 : 88, isP2 ? 0.22 : 0.17, isP2 ? 0xff4c18 : 0xff7020);
             shake = Math.max(shake, isP2 ? 0.36 : 0.26);
             sound(isP2 ? 128 : 155, 0.28);
@@ -8720,8 +8505,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         if (k.pistolShot && u.phase >= 3 && activeAtk.prev < k.w + 0.02 && activeAtk.t >= k.w + 0.02) {
           activeAtk.done = true;
           const waveBlocked = u.type === KUROGANE_ID && (u.kuroganeWavePistolCd || 0) > 0;
-          if (!lineCrossesSmoke(fp, P.position) && !waveBlocked) {
-            const fromP = V(fp.x, fp.y + 1.32 * y.sc, fp.z);
+          const smokeBlocked = lineCrossesSmoke(fp, P.position);
+          const fromP = V(fp.x, fp.y + 1.32 * y.sc, fp.z);
+          if (!smokeBlocked && !waveBlocked) {
             const aimP = V(P.position.x - fromP.x, P.position.y + 1.08 - fromP.y, P.position.z - fromP.z);
             const dP = Math.hypot(aimP.x, aimP.z) || 1;
             const dirP = V(aimP.x / dP, clamp(aimP.y / dP, -0.22, 0.22), aimP.z / dP).normalize();
@@ -8730,6 +8516,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             burst(fromP.clone().addScaledVector(dirP, 0.55), 1150, 0.08, 0xffd070);
             shake = Math.max(shake, 0.16);
             sound(185, 0.14);
+          } else if (smokeBlocked && !waveBlocked) {
+            // Visible smoke-blocked misfire cue instead of a silent blank shot
+            burst(fromP, 520, 0.05, 0x9aa4b0);
+            sound(680, 0.06);
           }
         }
         if (k.flameWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
@@ -8737,7 +8527,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             u.kuroganeWavePistolCd = KUROGANE_WAVE_PISTOL_MIN_GAP;
           }
           if (k.flameWave === 'circular') {
-            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 8.0, 'slam');
+            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 8.0, 'slam', f);
             burst(V(fp.x, fp.y + 0.4, fp.z), 120, 0.2, 0xff6e24);
             shake = Math.max(shake, 0.3);
             sound(145, 0.28);
@@ -8775,7 +8565,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
         // Colossus Golem & Mini-Boss Ground Slam / Terror Shockwaves
         if (u.type === 'colossus_golem' && k.peril === 1 && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          spawnFoeWave(fp.x, fp.y, fp.z, 9.5, 8.2, 'slam');
+          spawnFoeWave(fp.x, fp.y, fp.z, 9.5, 8.2, 'slam', f);
           burst(V(fp.x, fp.y + 0.4, fp.z), 90, 0.22, 0xff7020);
           shake = 0.36;
           u.ventOpen = 3.2;
@@ -8784,7 +8574,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           const isTideHigh = u.type === KAIEN_ID && (u.kaienTideActiveT || 0) > 0;
           const wRad = isTideHigh ? 8.8 * KAIEN_TIDE_WAVE_RAD_MUL : 8.8;
           const wSpd = isTideHigh ? 7.8 * KAIEN_TIDE_WAVE_SPD_MUL : 7.8;
-          spawnFoeWave(fp.x, fp.y, fp.z, wRad, wSpd, 'slam');
+          spawnFoeWave(fp.x, fp.y, fp.z, wRad, wSpd, 'slam', f);
           burst(V(fp.x, fp.y + 0.4, fp.z), isTideHigh ? 140 : 80, isTideHigh ? 0.22 : 0.18, isTideHigh ? 0x42e0c4 : 0xff7020);
           shake = Math.max(shake, isTideHigh ? 0.34 : 0.28);
           if (u.type === HOMURA_ID && k.homuraEruption) {
@@ -8796,12 +8586,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             ];
             for (const [ox, oz] of offsets) {
               const cp = clampHomuraArenaPoint(ox, oz, arenaSession ? undefined : u.y.arena, 2.0);
-              spawnEmberZone(cp.x, groundY(cp.x, cp.z), cp.z, HOMURA_EMBER_ZONE_RAD, HOMURA_EMBER_ZONE_DUR);
+              spawnEmberZone(cp.x, floorAt(cp.x, cp.z, fp.y), cp.z, HOMURA_EMBER_ZONE_RAD, HOMURA_EMBER_ZONE_DUR);
             }
             say('🌋 ثوران الأرض! تفادَ بقع الجمر المشتعلة!', 1.25);
           }
         } else if (bossTac(u.type)?.terrorWave && (k.peril === 1 || k.peril === 2) && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.8, 'terror');
+          spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.8, 'terror', f);
           burst(V(fp.x, fp.y + 0.5, fp.z), 180, 0.15, 0xb858ff);
           sound(220, 0.26);
         }
@@ -8809,7 +8599,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.kageBarrierActive = true;
           setKageBarrierVisual(true);
           clampPlayerToKageBarrier();
-          spawnFoeWave(fp.x, fp.y, fp.z, 9.2, 8.0, 'slam');
+          spawnFoeWave(fp.x, fp.y, fp.z, 9.2, 8.0, 'slam', f);
           burst(V(fp.x, fp.y + 0.6, fp.z), 1600, 0.16, 0xff2c38);
           shake = Math.max(shake, 0.34);
           sound(98, 0.42);
@@ -9188,7 +8978,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
               u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
               u.a = null;
               u.queue = [];
-              if (u.bossAI) u.bossAI.activeComboId = null;
+              simTimers.clearOwner(u);
+              if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
               burst(fp.clone().setY(fp.y + 1.2 * y.sc), 1600, 0.14, 0xff7020);
               sound(118, 0.34);
               say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
@@ -9247,7 +9038,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           u.blinkCd = 5.2 + Math.random() * 2;
         } else if (u.type === 'terror_wraith' && (u.specialCd || 0) <= 0 && d <= 18) {
           if (d < 6.8 && Math.random() < 0.55) {
-            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.4, 'terror');
+            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.4, 'terror', f);
             sound(220, 0.35);
             u.specialCd = 4.8 + Math.random() * 1.4;
           } else {
@@ -10484,21 +10275,21 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
             : u.st === 'chase'
               ? ALERT
               : QUEST;
-    u.sign.scale.setScalar(isAA ? 1.15 + Math.sin(performance.now() * 0.03) * 0.18 : danger || u.aimKind ? 0.85 + Math.sin(performance.now() * 0.025) * 0.15 : 0.8);
+    u.sign.scale.setScalar(isAA ? 1.15 + Math.sin(simTime * 30) * 0.18 : danger || u.aimKind ? 0.85 + Math.sin(simTime * 25) * 0.15 : 0.8);
     u.ph += mv * dt * (u.type === 'beast_wolf' ? 3.4 : 2.6);
     if (u.type === 'beast_wolf') {
       u.legs.forEach((l, i) => {
         const phase = i === 0 || i === 3 ? 0 : Math.PI;
         l.rotation.x = u.jumpY ? (i < 2 ? -0.9 : 0.9) : mv ? Math.sin(u.ph + phase) * 0.85 : 0;
       });
-      if (u.tailMesh) u.tailMesh.rotation.y = Math.sin(performance.now() * 0.01) * (u.st === 'chase' ? 0.3 : 0.12);
+      if (u.tailMesh) u.tailMesh.rotation.y = Math.sin(simTime * 10) * (u.st === 'chase' ? 0.3 : 0.12);
       if (u.headMesh) u.headMesh.rotation.x = u.jumpY ? -0.35 : 0;
     } else if (u.type !== 'terror_wraith') {
       u.legs.forEach((l, i) => (l.rotation.x = mv ? Math.sin(u.ph + i * 3.14) * 0.6 : 0));
     }
     if (y.aquatic) {
       const seaFloor = groundY(fp.x, fp.z) + 0.25;
-      const targetUy = u.st === 'chase' ? clamp(P.position.y, seaFloor, -1.25) : u.homeY + Math.sin(performance.now() * 0.002 + fp.x) * 0.25;
+      const targetUy = u.st === 'chase' ? clamp(P.position.y, seaFloor, -1.25) : u.homeY + Math.sin(simTime * 2 + fp.x) * 0.25;
       fp.y += (targetUy - fp.y) * Math.min(1, dt * 4);
     } else if (u.type === 'terror_wraith') {
       fp.y = u.homeY + 0.42 + Math.sin(u.hoverPh || 0) * 0.22 + (u.broken > 0 ? -0.45 : 0);
@@ -11091,7 +10882,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       });
       if (isLapis && st >= 4) {
         const cloudPt = P.position.clone().addScaledVector(fwd(), 1.9);
-        spawnVenomZone(cloudPt.x, groundY(cloudPt.x, cloudPt.z), cloudPt.z, 2.7, 3.8);
+        spawnVenomZone(cloudPt.x, floorAt(cloudPt.x, cloudPt.z, P.position.y), cloudPt.z, 2.7, 3.8);
       }
       const maxSt = t.air ? 1 : 5;
       if (st < maxSt) {
@@ -12392,7 +12183,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
     // Water surface ripple & underwater hazards simulation
     if (!arenaSession) {
-      const tNow = performance.now() * 0.001;
+      const tNow = simTime;
       for (let idx = 0; idx < waterMeshes.length; idx++) {
         const wm = waterMeshes[idx];
         wm.mesh.position.y = wm.wz.y - 0.04 + Math.sin(tNow * 2.1 + idx * 1.4) * 0.025;
@@ -12817,7 +12608,27 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         const bp = P.position.clone().setY(P.position.y + 1.8);
         spawnLightningBolt(bp, bp.clone().add(V((Math.random() - 0.5) * 0.7, 0.5, (Math.random() - 0.5) * 0.7)), 0x76f6ff);
       }
-      if (me.lightning.t >= me.lightning.dur) me.lightning = null;
+      if (me.lightning.t >= me.lightning.dur) {
+        me.lightning = null;
+        const lmRes =
+          (has('lightning_master') ? 0.65 : 1) *
+          (hasRelic('storm_caller') ? 0.75 : 1) *
+          (hasRelic('mb_temple') ? 0.8 : 1);
+        me.hp -= 22 * lmRes * (me.buffD > 0 ? 0.7 : 1);
+        addPo(me, 24 * lmRes);
+        me.stun = Math.max(me.stun, 0.7 * lmRes);
+        inflictPlayerStatus('lightning', 70 * lmRes);
+        burst(P.position.clone().setY(P.position.y + 1.3), 1650, 0.12, 0x6af0ff);
+        sound(155, 0.25);
+        say('⚡ تأخّرت في ردّ الصاعقة — صُعقت بالكهرباء!', 1.2);
+        if (me.po >= 100) {
+          me.po = 55;
+          me.stun = 1.4;
+          guardUp();
+          say('انكسر توازنك');
+        }
+        if (me.hp <= 0) die();
+      }
     }
     if (me.mistStance) {
       me.mistStance.t += dt;
@@ -13361,7 +13172,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     bestowalAura.visible = !!(armed && me.bestowalBlade > 0);
     if (bestowalAura.visible) {
-      bestowalAuraMat.opacity = 0.28 + Math.sin(performance.now() * 0.018) * 0.14;
+      bestowalAuraMat.opacity = 0.28 + Math.sin(simTime * 18) * 0.14;
     }
     if (pswBladeMat && armed) {
       const fxKey = me.lightning
@@ -14026,6 +13837,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const dt = Math.min(real, 0.05) * ((stop -= real) > 0 ? 0.08 : 1);
     const t = now / 1000;
     last = now;
+    simTime += dt;
     if (real > 0 && real < 0.5 && !me.dead) {
       sv.playtimeSec = (sv.playtimeSec || 0) + real;
       saveClock += real;
@@ -14849,6 +14661,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     const geos = new Set<T.BufferGeometry>();
     const mats = new Set<T.Material>();
+    const texs = new Set<T.Texture>();
     S.traverse((child) => {
       const mesh = child as T.Mesh;
       if (mesh.geometry) geos.add(mesh.geometry);
@@ -14860,9 +14673,17 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     geos.forEach((g) => g.dispose());
     mats.forEach((mt) => {
       const std = mt as T.MeshStandardMaterial;
-      if (std.map) std.map.dispose();
+      if (std.map) texs.add(std.map);
+      if (std.normalMap) texs.add(std.normalMap);
+      if (std.roughnessMap) texs.add(std.roughnessMap);
+      if (std.metalnessMap) texs.add(std.metalnessMap);
+      if (std.emissiveMap) texs.add(std.emissiveMap);
+      if (std.aoMap) texs.add(std.aoMap);
+      if (std.bumpMap) texs.add(std.bumpMap);
+      if (std.alphaMap) texs.add(std.alphaMap);
       mt.dispose();
     });
+    texs.forEach((tx) => tx.dispose());
     pswBladeMat?.dispose();
     if (moon.shadow.map) {
       moon.shadow.map.dispose();

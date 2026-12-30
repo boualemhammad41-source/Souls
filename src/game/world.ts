@@ -485,35 +485,51 @@ export function createWorld(mountEl: HTMLElement) {
   // Spatial hash grid for O(1) collision & LOS lookups across Kagetsuro
   const GRID_CELL = 12;
   const circleGrid = new Map<number, [number, number, number][]>();
+  const largeCircleGrid = new Map<number, [number, number, number][]>();
   const rectGrid = new Map<number, [number, number, number, number][]>();
-  const largeCircles: [number, number, number][] = [];
-  const tallPlats: [number, number, number, number, number][] = [];
+  const platGrid = new Map<number, [number, number, number, number, number][]>();
+  const tallPlatGrid = new Map<number, [number, number, number, number, number][]>();
+  const ceilGrid = new Map<number, [number, number, number, number, number, number][]>();
   let indexedCircles = -1;
   let indexedRects = -1;
   let indexedPlats = -1;
+  let indexedCeils = -1;
 
   const cellKey = (cx: number, cz: number) => ((cx + 512) << 10) ^ (cz + 512);
+  const insertBox = <TItem,>(
+    grid: Map<number, TItem[]>,
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    item: TItem,
+    pad = 1
+  ) => {
+    const minCx = Math.floor((x0 - pad) / GRID_CELL);
+    const maxCx = Math.floor((x1 + pad) / GRID_CELL);
+    const minCz = Math.floor((z0 - pad) / GRID_CELL);
+    const maxCz = Math.floor((z1 + pad) / GRID_CELL);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = cellKey(cx, cz);
+        let bucket = grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          grid.set(key, bucket);
+        }
+        bucket.push(item);
+      }
+    }
+  };
   const ensureSpatialIndex = () => {
     if (circles.length !== indexedCircles) {
       indexedCircles = circles.length;
       circleGrid.clear();
-      largeCircles.length = 0;
+      largeCircleGrid.clear();
       for (const c of circles) {
-        if (c[2] > 1.2) largeCircles.push(c);
-        const minCx = Math.floor((c[0] - c[2] - 1) / GRID_CELL);
-        const maxCx = Math.floor((c[0] + c[2] + 1) / GRID_CELL);
-        const minCz = Math.floor((c[1] - c[2] - 1) / GRID_CELL);
-        const maxCz = Math.floor((c[1] + c[2] + 1) / GRID_CELL);
-        for (let cx = minCx; cx <= maxCx; cx++) {
-          for (let cz = minCz; cz <= maxCz; cz++) {
-            const key = cellKey(cx, cz);
-            let bucket = circleGrid.get(key);
-            if (!bucket) {
-              bucket = [];
-              circleGrid.set(key, bucket);
-            }
-            bucket.push(c);
-          }
+        insertBox(circleGrid, c[0] - c[2], c[0] + c[2], c[1] - c[2], c[1] + c[2], c);
+        if (c[2] > 1.2) {
+          insertBox(largeCircleGrid, c[0] - c[2], c[0] + c[2], c[1] - c[2], c[1] + c[2], c, 0);
         }
       }
     }
@@ -521,28 +537,25 @@ export function createWorld(mountEl: HTMLElement) {
       indexedRects = rects.length;
       rectGrid.clear();
       for (const b of rects) {
-        const minCx = Math.floor((b[0] - 1) / GRID_CELL);
-        const maxCx = Math.floor((b[1] + 1) / GRID_CELL);
-        const minCz = Math.floor((b[2] - 1) / GRID_CELL);
-        const maxCz = Math.floor((b[3] + 1) / GRID_CELL);
-        for (let cx = minCx; cx <= maxCx; cx++) {
-          for (let cz = minCz; cz <= maxCz; cz++) {
-            const key = cellKey(cx, cz);
-            let bucket = rectGrid.get(key);
-            if (!bucket) {
-              bucket = [];
-              rectGrid.set(key, bucket);
-            }
-            bucket.push(b);
-          }
-        }
+        insertBox(rectGrid, b[0], b[1], b[2], b[3], b);
       }
     }
     if (plats.length !== indexedPlats) {
       indexedPlats = plats.length;
-      tallPlats.length = 0;
+      platGrid.clear();
+      tallPlatGrid.clear();
       for (const pl of plats) {
-        if (pl[4] > 1.5) tallPlats.push(pl);
+        insertBox(platGrid, pl[0], pl[1], pl[2], pl[3], pl);
+        if (pl[4] > 1.5) {
+          insertBox(tallPlatGrid, pl[0], pl[1], pl[2], pl[3], pl, 0);
+        }
+      }
+    }
+    if (ceilings.length !== indexedCeils) {
+      indexedCeils = ceilings.length;
+      ceilGrid.clear();
+      for (const c of ceilings) {
+        insertBox(ceilGrid, c[0], c[1], c[2], c[3], c);
       }
     }
   };
@@ -558,18 +571,25 @@ export function createWorld(mountEl: HTMLElement) {
     if (x > 55 && z > 105) return true;
     if (x > 155 && z < -195) return true;
 
-    for (let i = 0; i < plats.length; i++) {
-      const b = plats[i];
-      if (b[4] > y + 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
-    }
-    for (let i = 0; i < ceilings.length; i++) {
-      const c = ceilings[i];
-      if (y >= c[4] - 1.35 && y < c[5] - 0.35 && x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r) return true;
-    }
     ensureSpatialIndex();
     const cx = Math.floor(x / GRID_CELL);
     const cz = Math.floor(z / GRID_CELL);
     const key = cellKey(cx, cz);
+
+    const pb = platGrid.get(key);
+    if (pb) {
+      for (let i = 0; i < pb.length; i++) {
+        const b = pb[i];
+        if (b[4] > y + 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
+      }
+    }
+    const clb = ceilGrid.get(key);
+    if (clb) {
+      for (let i = 0; i < clb.length; i++) {
+        const c = clb[i];
+        if (y >= c[4] - 1.35 && y < c[5] - 0.35 && x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r) return true;
+      }
+    }
     if (y < 10) {
       const cb = circleGrid.get(key);
       if (cb) {
@@ -608,9 +628,29 @@ export function createWorld(mountEl: HTMLElement) {
       const nz = m === df ? -1 : m === db ? 1 : 0;
       if (!best || m < best.dist) best = { nx, nz, topY, dist: m };
     };
-    for (const b of plats) considerBox(b[0], b[1], b[2], b[3], b[4]);
-    for (const c of ceilings) considerBox(c[0], c[1], c[2], c[3], c[5], c[4]);
-    for (const b of rects) considerBox(b[0], b[1], b[2], b[3], 6.5);
+    ensureSpatialIndex();
+    const key = cellKey(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL));
+    const pb = platGrid.get(key);
+    if (pb) {
+      for (let i = 0; i < pb.length; i++) {
+        const b = pb[i];
+        considerBox(b[0], b[1], b[2], b[3], b[4]);
+      }
+    }
+    const clb = ceilGrid.get(key);
+    if (clb) {
+      for (let i = 0; i < clb.length; i++) {
+        const c = clb[i];
+        considerBox(c[0], c[1], c[2], c[3], c[5], c[4]);
+      }
+    }
+    const rb = rectGrid.get(key);
+    if (rb) {
+      for (let i = 0; i < rb.length; i++) {
+        const b = rb[i];
+        considerBox(b[0], b[1], b[2], b[3], 6.5);
+      }
+    }
     return best;
   };
 
@@ -687,20 +727,27 @@ export function createWorld(mountEl: HTMLElement) {
       const t = i / steps;
       const x = a.x + dx * t;
       const z = a.z + dz * t;
-      const rb = rectGrid.get(cellKey(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL)));
+      const key = cellKey(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL));
+      const rb = rectGrid.get(key);
       if (rb) {
         for (let j = 0; j < rb.length; j++) {
           const r = rb[j];
           if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return false;
         }
       }
-      for (let j = 0; j < tallPlats.length; j++) {
-        const r = tallPlats[j];
-        if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return false;
+      const tpb = tallPlatGrid.get(key);
+      if (tpb) {
+        for (let j = 0; j < tpb.length; j++) {
+          const r = tpb[j];
+          if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return false;
+        }
       }
-      for (let j = 0; j < largeCircles.length; j++) {
-        const c = largeCircles[j];
-        if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] ** 2) return false;
+      const lcb = largeCircleGrid.get(key);
+      if (lcb) {
+        for (let j = 0; j < lcb.length; j++) {
+          const c = lcb[j];
+          if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] ** 2) return false;
+        }
       }
     }
     return true;
@@ -739,11 +786,23 @@ export function createWorld(mountEl: HTMLElement) {
     }
   };
 
+  let worldDisposed = false;
   const disposeWorld = () => {
+    if (worldDisposed) return;
+    worldDisposed = true;
     textures.groundMap.dispose();
     textures.stoneMap.dispose();
     textures.woodMap.dispose();
+    Object.values(mats).forEach((mt) => mt.dispose());
+    Object.values(lmats).forEach((mt) => mt.dispose());
+    BG.dispose();
     waterMat.dispose();
+    circleGrid.clear();
+    largeCircleGrid.clear();
+    rectGrid.clear();
+    platGrid.clear();
+    tallPlatGrid.clear();
+    ceilGrid.clear();
   };
 
   return {

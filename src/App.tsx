@@ -47,6 +47,7 @@ export default function App() {
   const [fsActive, setFsActive] = useState<boolean>(() => isFullscreenActive());
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [bossWin, setBossWin] = useState<BossWinPayload | null>(null);
   const [cutscene, setCutscene] = useState<{ id: string; idx: number } | null>(null);
@@ -70,6 +71,7 @@ export default function App() {
     return () => {
       off();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (resyncTimerRef.current) clearTimeout(resyncTimerRef.current);
     };
   }, []);
 
@@ -202,7 +204,11 @@ export default function App() {
     const res = await toggleFullscreen();
     setFsActive(res.active);
     if (res.blocked) showToast('يمكنك تفعيل ملء الشاشة من قائمة المتصفح أو إضافة التطبيق للشاشة الرئيسية');
-    setTimeout(() => gameRef.current?.resyncCamera(), 120);
+    if (resyncTimerRef.current) clearTimeout(resyncTimerRef.current);
+    resyncTimerRef.current = setTimeout(() => {
+      resyncTimerRef.current = null;
+      gameRef.current?.resyncCamera();
+    }, 120);
   }, [showToast]);
 
   const latestSlot = slots
@@ -231,13 +237,8 @@ export default function App() {
       createFreshSlotSave(1);
       refreshSlots();
       setSlotId(1);
-      if (gameRef.current && screen === 'title') {
-        setPendingStartAfterMount('intro');
-        setSessionKey((k) => k + 1);
-      } else {
-        setPendingStartAfterMount('intro');
-        setSessionKey((k) => k + 1);
-      }
+      setPendingStartAfterMount('intro');
+      setSessionKey((k) => k + 1);
       return;
     }
     setSlotModal('new');

@@ -65,6 +65,7 @@ export interface FoeWave {
   spd: number;
   kind: 'slam' | 'slam_p2' | 'terror' | 'wind_ground';
   hit: boolean;
+  src: FoeMesh | null;
 }
 
 export interface SpecialHazardsContext {
@@ -111,6 +112,7 @@ export interface SpecialHazardsContext {
     dmgVal: number
   ) => 'reflect' | 'absorb' | 'evade' | 'none';
   isBlocked?: (x: number, z: number, r: number, y?: number) => boolean;
+  getFloorY?: (x: number, z: number, refY?: number) => number;
   die: () => void;
 }
 
@@ -144,8 +146,27 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     catchLightning,
     onIncomingHit,
     isBlocked,
+    getFloorY,
     die,
   } = ctx;
+
+  const surfaceY = (x: number, z: number, refY?: number) => (getFloorY ? getFloorY(x, z, refY) : groundY(x, z));
+  let hazardClock = 0;
+  const isDodgeIFrame = (r: number) => r > 0.05 && r < 0.72;
+  const hasWaveLOS = (ax: number, az: number, ay: number, bx: number, bz: number, by: number): boolean => {
+    if (!isBlocked) return true;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1.0) return true;
+    const steps = Math.max(2, Math.min(12, Math.ceil(dist / 1.2)));
+    const checkY = Math.min(ay, by) + 0.5;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      if (isBlocked(ax + dx * t, az + dz * t, 0.2, checkY)) return false;
+    }
+    return true;
+  };
 
   const foeShots: FoeShot[] = [];
   const venomZones: VenomZone[] = [];
@@ -419,7 +440,15 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     say('⚡ صاعقة سماوية! اقفز للامساك بالبرق!', 0.9);
   }
 
-  function spawnFoeWave(x: number, y: number, z: number, maxRad: number, spd: number, kind: 'slam' | 'slam_p2' | 'terror' | 'wind_ground') {
+  function spawnFoeWave(
+    x: number,
+    y: number,
+    z: number,
+    maxRad: number,
+    spd: number,
+    kind: 'slam' | 'slam_p2' | 'terror' | 'wind_ground',
+    src: FoeMesh | null = null
+  ) {
     const col = kind === 'slam_p2' ? 0xff4c18 : kind === 'slam' ? 0xff7020 : kind === 'wind_ground' ? 0xff78a2 : 0xc658ff;
     const geo = new T.RingGeometry(0.75, 1.0, 28);
     const mat = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false });
@@ -429,10 +458,11 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
     m.position.set(x, y + 0.22, z);
     m.scale.setScalar(0.5);
     S.add(m);
-    foeWaves.push({ m, x, y, z, rad: 0.8, maxRad, spd, kind, hit: false });
+    foeWaves.push({ m, x, y, z, rad: 0.8, maxRad, spd, kind, hit: false, src });
   }
 
   function updateSpecialFoes(dt: number) {
+    hazardClock += dt;
     const p = P.position;
     const h = getHeight();
     const roll = getRoll();
@@ -476,12 +506,16 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
         done = true;
       }
 
-      if (s.kind === 'flask' && s.m.position.y <= groundY(s.m.position.x, s.m.position.z) + 0.2) {
-        const fy = groundY(s.m.position.x, s.m.position.z);
+      const shotFloorY =
+        s.kind === 'flask' || s.kind === 'cannon'
+          ? surfaceY(s.m.position.x, s.m.position.z, Math.max(s.m.position.y + 0.35, p.y))
+          : 0;
+      if (s.kind === 'flask' && s.m.position.y <= shotFloorY + 0.2) {
+        const fy = shotFloorY;
         spawnVenomZone(s.m.position.x, fy, s.m.position.z);
         done = true;
-      } else if (s.kind === 'cannon' && s.m.position.y <= groundY(s.m.position.x, s.m.position.z) + 0.22) {
-        const fy = groundY(s.m.position.x, s.m.position.z);
+      } else if (s.kind === 'cannon' && s.m.position.y <= shotFloorY + 0.22) {
+        const fy = shotFloorY;
         spawnSlashWave(V(s.m.position.x, fy + 0.15, s.m.position.z), 2.5, 0xff6218, 0.8);
         burst(V(s.m.position.x, fy + 0.4, s.m.position.z), 210, 0.09, 0xff6218);
         sound(140, 0.22);
@@ -490,7 +524,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           spawnEmberZone(s.m.position.x, fy, s.m.position.z, 2.25, 3.6);
         }
         if (!me.dead && Math.hypot(p.x - s.m.position.x, p.z - s.m.position.z) < 2.6 && Math.abs(p.y - fy) < 2.1) {
-          if (!(roll > 0.08 && roll < 0.65) && h < 0.4) {
+          if (!isDodgeIFrame(roll) && h < 0.4) {
             const cInt = onIncomingHit ? onIncomingHit(s.src, 'cannon', s.m.position, s.dmg * 0.72) : 'none';
             if (cInt === 'none') {
               me.hp -= s.dmg * 0.72 * (me.buffD > 0 ? 0.7 : 1);
@@ -547,7 +581,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           }
         } else if (intercept === 'absorb') {
           done = true;
-        } else if (roll > 0.05 && roll < 0.72) {
+        } else if (isDodgeIFrame(roll)) {
           // dodged cleanly
         } else if (
           me.block &&
@@ -587,7 +621,9 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
                     ? 'صددت الطلقة بصدّ مثالي!'
                     : s.kind === 'ground_wave'
                       ? 'صددت موجة الصدمة بصدّ مثالي!'
-                      : 'قطعت شفرة الرياح بصدّ مثالي!') +
+                      : s.kind === 'wind_wave' && s.dmg === 0
+                        ? 'صددت هبّة المروحة بصدّ مثالي!'
+                        : 'قطعت شفرة الرياح بصدّ مثالي!') +
                   (ch >= 2 ? ` ×${ch}` : ''),
                 0.85
               );
@@ -619,7 +655,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             const dirLen = Math.hypot(s.v.x, s.v.z) || 1;
             const nx = p.x + (s.v.x / dirLen) * 0.85;
             const nz = p.z + (s.v.z / dirLen) * 0.85;
-            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(groundY(nx, nz) - p.y) < 1.8) {
+            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(surfaceY(nx, nz, p.y) - p.y) < 1.8) {
               p.x = nx;
               p.z = nz;
             }
@@ -653,7 +689,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
           for (let step = 0; step < 4; step++) {
             const nx = p.x + ux * 0.65;
             const nz = p.z + uz * 0.65;
-            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(groundY(nx, nz) - p.y) < 1.8) {
+            if (!isBlocked?.(nx, nz, 0.35, p.y) && Math.abs(surfaceY(nx, nz, p.y) - p.y) < 1.8) {
               p.x = nx;
               p.z = nz;
             } else {
@@ -674,7 +710,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             say('موجة صدمة أرضية! اقفز فوقها!', 0.9);
           } else if (s.kind === 'flask') {
             inflictPlayerStatus('poison', 45);
-            spawnVenomZone(s.m.position.x, groundY(s.m.position.x, s.m.position.z), s.m.position.z);
+            spawnVenomZone(s.m.position.x, surfaceY(s.m.position.x, s.m.position.z, p.y), s.m.position.z);
           }
           burst(s.m.position, s.kind === 'orb' ? 180 : 120, 0.08, s.kind === 'orb' ? 0xcc64ff : s.kind === 'pistol' ? 0xffb848 : s.kind === 'ground_wave' ? 0xff8a30 : s.kind === 'wind_blade' || s.kind === 'wind_wave' ? 0xff78a2 : 0xff6230);
           if (me.hp <= 0) die();
@@ -694,9 +730,9 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       z.life -= dt;
       const mat = z.m.material as T.MeshBasicMaterial;
       mat.opacity = Math.max(0, (z.life / z.maxLife) * 0.45);
-      const pulse = 1 + Math.sin(performance.now() * 0.006 + i) * 0.05;
+      const pulse = 1 + Math.sin(hazardClock * 6 + i) * 0.05;
       z.m.scale.setScalar(pulse);
-      if (!me.dead && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
+      if (!me.dead && h < 0.45 && !isDodgeIFrame(roll) && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
         inflictPlayerStatus('poison', 36 * dt);
       }
       if (z.life <= 0) {
@@ -712,14 +748,14 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       z.life -= dt;
       const mat = z.m.material as T.MeshBasicMaterial;
       mat.opacity = Math.max(0, (z.life / z.maxLife) * 0.5);
-      const pulse = 1 + Math.sin(performance.now() * 0.008 + i * 1.7) * 0.06;
+      const pulse = 1 + Math.sin(hazardClock * 8 + i * 1.7) * 0.06;
       z.m.scale.setScalar(pulse);
       if (Math.random() < dt * 5) {
         const ang = Math.random() * Math.PI * 2;
         const rr = Math.random() * z.rad * 0.72;
         burst(V(z.x + Math.cos(ang) * rr, z.y + 0.35, z.z + Math.sin(ang) * rr), 180, 0.04, 0xff6218);
       }
-      if (!me.dead && h < 0.45 && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
+      if (!me.dead && h < 0.45 && !isDodgeIFrame(roll) && Math.hypot(p.x - z.x, p.z - z.z) < z.rad && Math.abs(p.y - z.y) < 1.8) {
         inflictPlayerStatus('burn', 32 * dt);
         me.hp -= 4.5 * dt * (me.buffD > 0 ? 0.7 : 1);
         if (me.hp <= 0) die();
@@ -740,7 +776,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       for (let pi = 0; pi < z.puffMats.length; pi++) {
         z.puffMats[pi].opacity = ratio * 0.34;
       }
-      const pulse = 1 + Math.sin(performance.now() * 0.004 + i) * 0.05;
+      const pulse = 1 + Math.sin(hazardClock * 4 + i) * 0.05;
       z.m.scale.set(pulse, 1 + (1 - ratio) * 0.22, pulse);
       z.m.rotation.y += dt * 0.18;
       if (Math.random() < dt * 8) {
@@ -794,7 +830,7 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             // Handled by Mist Raven (Aged/Great) or Lilac Umbrella
           } else if (h > 0.22 || !!isSakuraDance?.()) {
             catchLightning(b.src, { k: skyBoltMove, done: false });
-          } else if (!(roll > 0.05 && roll < 0.65)) {
+          } else if (!isDodgeIFrame(roll)) {
             me.hp -= 24 * (swim ? 1.35 : 1) * (me.buffD > 0 ? 0.7 : 1);
             me.stun = Math.max(me.stun, 0.45);
             inflictPlayerStatus('lightning', 65);
@@ -814,15 +850,15 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
       wv.m.scale.setScalar(wv.rad);
       (wv.m.material as T.MeshBasicMaterial).opacity = Math.max(0, 1 - wv.rad / wv.maxRad) * 0.85;
       const distP = Math.hypot(p.x - wv.x, p.z - wv.z);
-      if (!wv.hit && !me.dead && Math.abs(distP - wv.rad) < 0.85 && Math.abs(p.y - wv.y) < 2.0) {
+      if (!wv.hit && !me.dead && Math.abs(distP - wv.rad) < 0.85 && Math.abs(p.y - wv.y) < 2.0 && hasWaveLOS(wv.x, wv.z, wv.y, p.x, p.z, p.y)) {
         if (wv.kind === 'slam' || wv.kind === 'slam_p2' || wv.kind === 'wind_ground') {
           // Jump over the shockwave to dodge cleanly, or block/evade via Umbrella/Mist Raven!
-          if (h < 0.35 && !(roll > 0.08 && roll < 0.62)) {
+          if (h < 0.35 && !isDodgeIFrame(roll)) {
             wv.hit = true;
             const dmgWave = wv.kind === 'slam_p2' ? 28 : wv.kind === 'wind_ground' ? 20 : 24;
             const poWave = wv.kind === 'slam_p2' ? 28 : wv.kind === 'wind_ground' ? 20 : 24;
             const colWave = wv.kind === 'slam_p2' ? 0xff4c18 : wv.kind === 'wind_ground' ? 0xff78a2 : 0xff7020;
-            const wInt = onIncomingHit ? onIncomingHit(null, wv.kind, V(p.x, p.y + 0.6, p.z), dmgWave) : 'none';
+            const wInt = onIncomingHit ? onIncomingHit(wv.src, wv.kind, V(p.x, p.y + 0.6, p.z), dmgWave) : 'none';
             if (wInt === 'none') {
               me.hp -= dmgWave * (me.buffD > 0 ? 0.7 : 1);
               me.stun = Math.max(me.stun, wv.kind === 'slam_p2' ? 0.54 : wv.kind === 'wind_ground' ? 0.36 : 0.48);
@@ -833,9 +869,9 @@ export function createSpecialHazardsController(ctx: SpecialHazardsContext) {
             }
           }
         } else {
-          if (!(roll > 0.08 && roll < 0.62)) {
+          if (!isDodgeIFrame(roll)) {
             wv.hit = true;
-            const tInt = onIncomingHit ? onIncomingHit(null, 'terror', V(p.x, p.y + 1.0, p.z), 12) : 'none';
+            const tInt = onIncomingHit ? onIncomingHit(wv.src, 'terror', V(p.x, p.y + 1.0, p.z), 12) : 'none';
             if (tInt === 'none') {
               me.hp -= 12 * (me.buffD > 0 ? 0.7 : 1);
               inflictPlayerStatus('terror', 42);

@@ -1533,7 +1533,12 @@ export function evaluateBossDefense(
   const rawEnemyPo = def.blockSelfPostureCost * heavyMul * pwrMul;
   const enemyPo = round3(clamp(rawEnemyPo, 2.0, Math.max(2.5, playerPo * 0.68)));
   const chipDmgMul = ctx.isNoBounce ? 0.28 : 0;
-  const canCounter = !ctx.isNoBounce && st.counterCd <= 0 && profile.counterComboIds.length > 0 && rng() < def.blockCounterChance;
+  const canCounter =
+    !ctx.inRecovery &&
+    !ctx.isNoBounce &&
+    st.counterCd <= 0 &&
+    profile.counterComboIds.length > 0 &&
+    rng() < def.blockCounterChance;
   const counterComboId = canCounter
     ? profile.id === TAKESHI_ID
       ? getTakeshiCounterComboId(st.phase)
@@ -1557,7 +1562,7 @@ export function evaluateBossDefense(
                         ? getKageCounterComboId(st.phase, st.lastComboId ?? undefined)
                         : profile.counterComboIds[(rng() * profile.counterComboIds.length) | 0]
     : null;
-  const reposition = !canCounter && rng() < def.blockRepositionChance;
+  const reposition = !ctx.inRecovery && !canCounter && rng() < def.blockRepositionChance;
 
   st.defenseState = 'blocking';
   st.defenseTimer = 0.2;
