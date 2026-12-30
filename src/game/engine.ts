@@ -20,7 +20,6 @@ import {
   addWorldEvent,
 } from './narrative';
 import { createWorld, V, ease, clamp, turn, SHR, BUSH, REG, DOJO_ARENA, regionAt, waterAt, groundY, ClimbZone } from './world';
-import { AokibaRegion } from './aokibaRegion';
 import { IDOL_DEFS } from './exploration';
 import {
   ALERT_STATE_LABELS,
@@ -421,7 +420,6 @@ export interface MountGameOptions {
   onReturnTitle?: () => void;
   onToast?: (text: string) => void;
   onFullscreenChanged?: (active: boolean, blocked?: boolean) => void;
-  onAokibaStateChange?: (state: { active: boolean; loading: boolean; error?: string | null }) => void;
 }
 
 export interface GameHandle {
@@ -435,8 +433,6 @@ export interface GameHandle {
   hasAnyModalOpen: () => boolean;
   closeTopModal: () => boolean;
   resyncCamera: () => void;
-  toggleAokibaMode: (enable?: boolean) => Promise<boolean>;
-  isAokibaMode: () => boolean;
 }
 
 const MAJOR_BOSS_IDS = new Set([
@@ -476,8 +472,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     findClimb,
     findLedge,
     los,
-    setAokibaRegion,
-    getAokibaRegion,
     openDoor,
     openScAokibaTakehara,
     openGateTetsumoriKasumi,
@@ -513,15 +507,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   let titleMode = Boolean(options.startInTitle);
   let externalPause = false;
-  let aokibaTestMode = false;
-  let aokibaLoading = false;
-  let aokibaCancelToken = 0;
   let settings: GameSettings = options.initialSettings ? { ...options.initialSettings } : loadSettings();
   let soundVol = settings.volume / 100;
   let saveClock = 0;
 
   const persist = () => {
-    if (aokibaTestMode) return;
     try {
       sv.lastRegion = arenaSession ? sv.lastRegion || 'قرية أوكيبا' : regionAt(P.position.x, P.position.z).n;
     } catch {
@@ -537,7 +527,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   const sam = createSamurai(w);
   const { P, pivot, torso, head, cape, L, A, kat, psw } = sam;
-  S.add(P);
   const pswBladeMat = (psw.userData?.bladeMat as T.MeshStandardMaterial | undefined) || null;
   const bestowalAuraMat = new T.MeshBasicMaterial({
     color: 0xe61e36,
@@ -3057,7 +3046,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const cp = Math.cos(pitch);
     const camX = p.x + Math.sin(yaw) * cp * cd;
     const camZ = p.z + Math.cos(yaw) * cp * cd;
-    const camMinY = groundYAt(camX, camZ, p.y + 2.2) + 0.35;
+    const camMinY = groundYAt(camX, camZ) + 0.35;
     C.position.set(camX, Math.max(camMinY, lookY + Math.sin(pitch) * cd), camZ);
     C.lookAt(look);
   };
@@ -12017,8 +12006,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   const scale = Math.min(devicePixelRatio, 1.4);
   const size = () => {
-    const modeScale = aokibaTestMode ? Math.min(devicePixelRatio, 1.0) : scale;
-    R.setPixelRatio(modeScale * [1, 0.72, 0.5][q]);
+    R.setPixelRatio(scale * [1, 0.72, 0.5][q]);
     R.setSize(innerWidth, innerHeight);
     C.aspect = innerWidth / innerHeight;
     C.fov = C.aspect < 1 ? 72 : 58;
@@ -12027,7 +12015,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   const setQ = (n: number) => {
     q = n;
     moon.castShadow = !w.isSoftwareGl && q < 2;
-    const sSize = aokibaTestMode ? 512 : q === 0 ? 1024 : 512;
+    const sSize = q === 0 ? 1024 : 512;
     if (moon.shadow.mapSize.x !== sSize) {
       moon.shadow.mapSize.set(sSize, sSize);
       if (moon.shadow.map) {
@@ -12391,7 +12379,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         }
       }
       if (!swim) p.y = base + h;
-      if (h && m && !swim && !aokibaTestMode) {
+      if (h && m && !swim) {
         const x = p.x + Math.sin(dir) * 0.7;
         const z = p.z + Math.cos(dir) * 0.7;
         const b = w.plats.find((pl) => x > pl[0] && x < pl[1] && z > pl[2] && z < pl[3] && pl[4] - p.y > 0.35 && pl[4] - p.y < 1.7);
@@ -12403,7 +12391,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
 
     // Water surface ripple & underwater hazards simulation
-    if (!arenaSession && !aokibaTestMode) {
+    if (!arenaSession) {
       const tNow = performance.now() * 0.001;
       for (let idx = 0; idx < waterMeshes.length; idx++) {
         const wm = waterMeshes[idx];
@@ -12459,9 +12447,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         sound(880, 0.3);
       }
     }
-    if (!aokibaTestMode) {
-      for (const o of ITEMS) {
-        if (!o.m.visible) continue;
+    for (const o of ITEMS) {
+      if (!o.m.visible) continue;
         o.m.rotation.y += dt * 2;
         if ((p.x - o.x) ** 2 + (p.z - o.z) ** 2 < 1.69 && Math.abs(p.y - o.y) < 1.2) {
           sv.got.push(o.i);
@@ -12559,15 +12546,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           triggerRegionCheck();
         }
       }
-    }
-
-    const activeAokibaRegion = getAokibaRegion();
-    const grapList: { x: number; y: number; z: number; m: T.Mesh }[] = activeAokibaRegion
-      ? activeAokibaRegion.grapPoints
-      : GRAP;
     let gpHit: { x: number; y: number; z: number; m: T.Mesh } | null = null;
     let best = 1.1;
-    for (const g of grapList) {
+    for (const g of GRAP) {
       g.m.rotation.y += dt;
       const dSq = (g.x - p.x) ** 2 + (g.z - p.z) ** 2;
       if (dSq > 6.25 && dSq < 324 && g.y - p.y < 7) {
@@ -12583,12 +12564,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     gp = gpHit;
     if (gpHit) gpHit.m.scale.setScalar(1.5);
     setHidden($('grap'), !gp || !!move);
-
-    if (aokibaTestMode) {
-      act = null;
-      setHidden($('act'), true);
-      return;
-    }
 
     for (const qm of QUEST_SPOT_MARKERS) {
       if (qm.orb.visible) {
@@ -14048,9 +14023,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       return;
     }
     const real = Math.max(0, (now - last) / 1000);
-    const frameReal = Math.min(real, 0.16);
-    const stopActive = (stop -= real) > 0;
-    const dt = Math.min(frameReal, aokibaTestMode ? 0.15 : 0.05) * (stopActive ? 0.08 : 1);
+    const dt = Math.min(real, 0.05) * ((stop -= real) > 0 ? 0.08 : 1);
     const t = now / 1000;
     last = now;
     if (real > 0 && real < 0.5 && !me.dead) {
@@ -14090,7 +14063,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     // Detect wall contacts, climbable ivy/ladders, and grabbable ledges
     nearWall = h > 0.25 && !swim && !ledge && !climb && !move && !me.dead ? wallHit(p.x, p.z, p.y, 0.58) : null;
     nearHugWall =
-      !aokibaTestMode && !wallHug && wallHugCd <= 0 && !h && !swim && !ledge && !climb && !move && !me.dead && !me.a && roll < 0 && !tool
+      !wallHug && wallHugCd <= 0 && !h && !swim && !ledge && !climb && !move && !me.dead && !me.a && roll < 0 && !tool
         ? findWallHugTarget(p.x, p.y, p.z, coverWorldView, 1.1, 0.42)
         : null;
     if (!move && !me.dead && !me.a && roll < 0) {
@@ -14382,19 +14355,12 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         vx += (Math.sin(dir) * want - vx) * k;
         vz += (Math.cos(dir) * want - vz) * k;
       }
-      const subN = dt > 0.045 ? Math.ceil(dt / 0.045) : 1;
-      const subDt = dt / subN;
-      for (let stepIdx = 0; stepIdx < subN; stepIdx++) {
-        if (!blocked(p.x + vx * subDt, p.z, 0.35, p.y)) p.x += vx * subDt;
-        else vx = 0;
-        if (!blocked(p.x, p.z + vz * subDt, 0.35, p.y)) p.z += vz * subDt;
-        else vz = 0;
-        explore(subDt, m, dir);
-      }
+      if (!blocked(p.x + vx * dt, p.z, 0.35, p.y)) p.x += vx * dt;
+      else vx = 0;
+      if (!blocked(p.x, p.z + vz * dt, 0.35, p.y)) p.z += vz * dt;
+      else vz = 0;
     }
-    if ((wallHug && !move) || (ledge && !move) || (climb && !move) || (swim && !move)) {
-      explore(dt, m, dir);
-    }
+    explore(dt, m, dir);
 
     // Procedural animation
     const sp = Math.hypot(vx, vz);
@@ -14703,19 +14669,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const bob = swim ? Math.sin(t * 2.5) * 0.06 : Math.abs(cs) * amp * 0.08;
     pivot.position.y += ((roll >= 0 ? 0.55 : swim ? 0.72 + bob : 1 - crouch + bob) - pivot.position.y) * kAnim;
 
-    if (aokibaTestMode) {
-      getAokibaRegion()?.update(C);
-    } else {
-      fightTick(dt);
-      simTimers.step(dt, false);
-      updateArtWaves(dt);
-      updateSpecialFoes(dt);
-      updateArena(dt);
-      updateStatuses(dt);
-      stealthTick();
-      gearTick(dt);
-      questsTick(t);
-    }
+    fightTick(dt);
+    simTimers.step(dt, false);
+    updateArtWaves(dt);
+    updateSpecialFoes(dt);
+    updateArena(dt);
+    updateStatuses(dt);
+    stealthTick();
+    gearTick(dt);
+    questsTick(t);
     mapCtrl.mapTick();
 
     // Oxygen / Mibu Breathing HUD & Contextual Touch Control Labels
@@ -14770,8 +14732,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const dy = Math.sin(pitch);
     const dz = Math.cos(yaw) * cp;
     let far = dist;
-    const camStep = aokibaTestMode ? 0.85 : 0.5;
-    for (let s = 1; s <= dist; s += camStep) {
+    for (let s = 1; s <= dist; s += 0.5) {
       if (dy * s + 1.6 < 6 && blocked(p.x + dx * s, p.z + dz * s, 0.15, p.y + 1.25 + dy * s)) {
         far = Math.max(1.6, s - 0.4);
         break;
@@ -14786,21 +14747,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     look.lerp(tmp.set(p.x + camShiftX, lookY, p.z + camShiftZ), Math.min(1, dt * 18));
     const camX = look.x + dx * cd;
     const camZ = look.z + dz * cd;
-    const camMinY = groundYAt(camX, camZ, p.y + 2.2) + 0.35;
+    const camMinY = groundYAt(camX, camZ) + 0.35;
     C.position.set(camX, Math.max(camMinY, look.y + dy * cd), camZ);
     shake = Math.max(0, shake - real * 0.8);
     C.position.x += (Math.random() - 0.5) * shake;
     C.position.y += (Math.random() - 0.5) * shake;
     C.lookAt(look);
-    const regObj = arenaSession || aokibaTestMode ? null : regionAt(p.x, p.z);
-    const camInWater =
-      !aokibaTestMode && C.position.y < -0.05 && !!(waterAtAt(C.position.x, C.position.z) || waterAtAt(p.x, p.z));
+    const regObj = arenaSession ? null : regionAt(p.x, p.z);
+    const camInWater = C.position.y < -0.05 && !!(waterAtAt(C.position.x, C.position.z) || waterAtAt(p.x, p.z));
     if (camInWater !== wasCamUnderwater) {
       wasCamUnderwater = camInWater;
       setHidden($('uw'), !camInWater);
-      if (!aokibaTestMode) {
-        w.applyAtmosphere(sv.boss, isLightEnding(), camInWater, regObj?.id || 'aokiba_hamlet');
-      }
+      w.applyAtmosphere(sv.boss, isLightEnding(), camInWater, regObj?.id || 'aokiba_hamlet');
     }
     const fallBoost = h > 0.5 && vy < -7.5 ? clamp((-vy - 7.5) * 0.85, 0, 9) : 0;
     const fov = (C.aspect < 1 ? 72 : 58) + (fast ? 7 : 0) + fallBoost;
@@ -14810,7 +14768,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
 
     w.updateLights(p.x, p.z);
-    if (!aokibaTestMode && (leafFrame & 15) === 0 && !arenaSession) updateRegionStreaming(p.x, p.z);
+    if ((leafFrame & 15) === 0 && !arenaSession) updateRegionStreaming(p.x, p.z);
     moon.position.set(p.x - 25, 40, p.z + 18);
     moon.target.position.set(p.x, 0, p.z);
     disc.position.set(p.x - 90, 95, p.z - 220);
@@ -14828,22 +14786,18 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     leaves.position.set(p.x, 0, p.z);
 
     setPct($('st').firstChild as HTMLElement | null, stam);
-    const z = aokibaTestMode ? 'أوكيبا هاملت · وضع الاختبار (GLB)' : regObj ? regObj.n : 'قاعة التدريب';
+    const z = regObj ? regObj.n : 'قاعة التدريب';
     const placeEl = $('place');
     if (z !== place) {
       place = z;
-      if (!aokibaTestMode && regObj && !camInWater) {
+      if (regObj && !camInWater) {
         w.applyAtmosphere(sv.boss, isLightEnding(), false, regObj.id);
       }
       placeEl.innerHTML = '';
       const bTitle = document.createElement('b');
       bTitle.textContent = z;
       placeEl.append(bTitle);
-      if (aokibaTestMode) {
-        const sub = document.createElement('small');
-        sub.textContent = 'بيئة 01_Aokiba_Hamlet الأصلية (GLB + KTX2) للتجربة قبل الاعتماد';
-        placeEl.append(sub);
-      } else if (regObj && !titleMode) {
+      if (regObj && !titleMode) {
         const sub = document.createElement('small');
         sub.textContent = regObj.d;
         placeEl.append(sub);
@@ -14880,155 +14834,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
 
   rafId = requestAnimationFrame(loop);
 
-  const aokibaEntityVisBackup = new Map<T.Object3D, boolean>();
-  let proceduralSnapshot: {
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    pitch: number;
-    cd: number;
-  } | null = null;
-
-  const setProceduralEntitiesVisible = (visible: boolean) => {
-    if (!visible) {
-      aokibaEntityVisBackup.clear();
-      const stashHide = (obj: T.Object3D) => {
-        aokibaEntityVisBackup.set(obj, obj.visible);
-        obj.visible = false;
-      };
-      stashHide(dojoGroup);
-      stashHide(homuraQuenchGroup);
-      for (const tc of oboroTorches) stashHide(tc.tg);
-      for (const npc of npcMgr.instances) stashHide(npc.g);
-      for (const f of foes) stashHide(f);
-      postBossArenaMeshes.forEach((ag) => stashHide(ag));
-    } else {
-      aokibaEntityVisBackup.forEach((wasVis, obj) => {
-        obj.visible = wasVis;
-      });
-      aokibaEntityVisBackup.clear();
-    }
-  };
-
-  const toggleAokibaMode = async (enable?: boolean): Promise<boolean> => {
-    const target = enable ?? !aokibaTestMode;
-    if (aokibaLoading || target === aokibaTestMode) return aokibaTestMode;
-    if (arenaSession) {
-      options.onToast?.('اخرج من قاعة التدريب أولاً قبل التبديل إلى منطقة الاختبار');
-      return false;
-    }
-
-    if (target) {
-      aokibaLoading = true;
-      const myToken = ++aokibaCancelToken;
-      options.onAokibaStateChange?.({ active: false, loading: true, error: null });
-      try {
-        const loaded = await AokibaRegion.load('/assets/regions/01_Aokiba_Hamlet/', R, {
-          basisPath: '/basis/',
-          shadowsEnabled: !w.isSoftwareGl,
-        });
-        if (destroyed || myToken !== aokibaCancelToken) {
-          loaded.dispose();
-          return false;
-        }
-        proceduralSnapshot = {
-          x: P.position.x,
-          y: P.position.y,
-          z: P.position.z,
-          yaw,
-          pitch,
-          cd,
-        };
-        setProceduralEntitiesVisible(false);
-        aokibaTestMode = true;
-        titleMode = false;
-        setAokibaRegion(loaded);
-        setQ(q);
-
-        const spawn = loaded.getSpawnPoint();
-        clearMovementAndInput();
-        stop = 0;
-        lock(null);
-        P.visible = true;
-        P.position.set(spawn.x, spawn.y, spawn.z);
-        base = spawn.y;
-        h = vy = vx = vz = 0;
-        fallPeakY = spawn.y;
-        heavyLand = false;
-        swim = dive = false;
-        ledge = climb = nearWall = nearHugWall = move = null;
-        act = null;
-        gp = null;
-        setHidden($('act'), true);
-        setHidden($('talk'), true);
-        setHidden($('trk'), true);
-        setHidden($('grap'), true);
-        setHidden($('uw'), true);
-        wasCamUnderwater = false;
-
-        yaw = Math.atan2(spawn.x, spawn.z + 16);
-        P.rotation.y = yaw + Math.PI;
-        pitch = 0.22;
-        cd = dist;
-        look.set(spawn.x, spawn.y + 1.6, spawn.z);
-        place = '';
-        snapCameraToPlayer();
-        options.onAokibaStateChange?.({ active: true, loading: false, error: null });
-        say('تم تحميل منطقة Aokiba Hamlet (GLB + KTX2) للتجربة', 2.8);
-        return true;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'تعذّر تحميل أصول Aokiba';
-        options.onAokibaStateChange?.({ active: false, loading: false, error: msg });
-        options.onToast?.(`فشل تحميل Aokiba: ${msg}`);
-        return false;
-      } finally {
-        aokibaLoading = false;
-      }
-    }
-
-    // Returning cleanly from Aokiba test mode to the existing procedural world
-    aokibaCancelToken++;
-    aokibaTestMode = false;
-    setAokibaRegion(null);
-    setQ(q);
-    setProceduralEntitiesVisible(true);
-    clearMovementAndInput();
-    lock(null);
-    gp = null;
-    act = null;
-    setHidden($('grap'), true);
-    setHidden($('uw'), true);
-    wasCamUnderwater = false;
-
-    if (proceduralSnapshot) {
-      const snap = proceduralSnapshot;
-      proceduralSnapshot = null;
-      P.position.set(snap.x, snap.y, snap.z);
-      base = floorAt(snap.x, snap.z, snap.y);
-      h = Math.max(0, snap.y - base);
-      vy = vx = vz = 0;
-      fallPeakY = snap.y;
-      yaw = snap.yaw;
-      pitch = snap.pitch;
-      cd = snap.cd;
-      look.set(snap.x, snap.y + 1.6, snap.z);
-      updateRegionStreaming(snap.x, snap.z);
-      w.applyAtmosphere(sv.boss, isLightEnding(), false, regionAt(snap.x, snap.z).id);
-    } else {
-      respawn();
-    }
-    place = '';
-    snapCameraToPlayer();
-    options.onAokibaStateChange?.({ active: false, loading: false, error: null });
-    say('تمت العودة إلى العالم الحالي وتفريغ ذاكرة Aokiba', 2.4);
-    return false;
-  };
-
   const dispose = () => {
     destroyed = true;
-    aokibaCancelToken++;
-    aokibaEntityVisBackup.clear();
     cancelAnimationFrame(rafId);
     pendingTimers.forEach((id) => clearTimeout(id));
     pendingTimers.clear();
@@ -15122,18 +14929,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       externalPause = false;
       closeAllPanels();
       $('death').hidden = true;
-      if (aokibaTestMode) {
-        const activeAokiba = getAokibaRegion();
-        if (activeAokiba) {
-          const spawn = activeAokiba.getSpawnPoint();
-          P.position.set(spawn.x, spawn.y, spawn.z);
-          base = spawn.y;
-          h = vy = vx = vz = 0;
-          fallPeakY = spawn.y;
-          snapCameraToPlayer();
-          say('عدت إلى نقطة بداية Aokiba', 2);
-        }
-      } else if (arenaSession) {
+      if (arenaSession) {
         exitArena(false);
       } else {
         me.dead = 0;
@@ -15161,7 +14957,5 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       size();
       look.set(P.position.x, P.position.y + 1.6, P.position.z);
     },
-    toggleAokibaMode,
-    isAokibaMode: () => aokibaTestMode,
   };
 }

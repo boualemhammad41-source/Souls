@@ -21,7 +21,6 @@ import {
   createWorldTextures,
   buildKagetsuroRegions,
 } from './worldRegions';
-import type { AokibaRegion } from './aokibaRegion';
 
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const DOWN = V(0, -1, 0);
@@ -58,9 +57,6 @@ export function createWorld(mountEl: HTMLElement) {
   mountEl.prepend(R.domElement);
 
   const S = new T.Scene();
-  const proceduralGroup = new T.Group();
-  proceduralGroup.name = 'procedural_world_root';
-  S.add(proceduralGroup);
 
   const fog = new T.FogExp2(0x1b2736, 0.011);
   S.fog = fog;
@@ -119,7 +115,7 @@ export function createWorld(mountEl: HTMLElement) {
     const g = new T.Group();
     g.position.set(x, groundY(x, z), z);
     g.rotation.y = r;
-    proceduralGroup.add(g);
+    S.add(g);
     return g;
   };
 
@@ -131,10 +127,7 @@ export function createWorld(mountEl: HTMLElement) {
   const ceilings: [number, number, number, number, number, number][] = [];
   const climbs: ClimbZone[] = [];
 
-  let activeAokiba: AokibaRegion | null = null;
-
   const floorAt = (x: number, z: number, y: number) => {
-    if (activeAokiba) return activeAokiba.collider.floorAt(x, z, y);
     if ((x - DOJO_ARENA.x) ** 2 + (z - DOJO_ARENA.z) ** 2 <= (DOJO_ARENA.r + 6) ** 2) return 0;
     let baseH = groundY(x, z);
     for (const b of plats) {
@@ -150,15 +143,9 @@ export function createWorld(mountEl: HTMLElement) {
     return baseH;
   };
 
-  const groundYAt = (x: number, z: number, refY?: number) => {
-    if (activeAokiba) return activeAokiba.collider.groundY(x, z, refY);
-    return groundY(x, z);
-  };
+  const groundYAt = (x: number, z: number) => groundY(x, z);
 
-  const waterAtAt = (x: number, z: number): WaterZone | null => {
-    if (activeAokiba) return null;
-    return waterAt(x, z);
-  };
+  const waterAtAt = (x: number, z: number): WaterZone | null => waterAt(x, z);
 
   const textures = createWorldTextures(rnd);
 
@@ -181,7 +168,7 @@ export function createWorld(mountEl: HTMLElement) {
   gGeo.setAttribute('color', new T.BufferAttribute(colors, 3));
   gGeo.computeVertexNormals();
   const ground = add(
-    proceduralGroup,
+    S,
     gGeo,
     new T.MeshStandardMaterial({ map: textures.groundMap, vertexColors: true, roughness: 0.96 }),
     0,
@@ -214,7 +201,7 @@ export function createWorld(mountEl: HTMLElement) {
     const wm = new T.Mesh(wg, waterMat);
     wm.position.set(wz.x, wz.y - 0.04, wz.z);
     wm.renderOrder = 2;
-    proceduralGroup.add(wm);
+    S.add(wm);
     waterMeshes.push({ mesh: wm, wz });
   }
 
@@ -229,9 +216,9 @@ export function createWorld(mountEl: HTMLElement) {
       const py = groundY(px, pz);
       if (py < wz.y - 1.2) {
         if (i % 2 === 0) {
-          box(proceduralGroup, 0.25, 1.2 + rnd() * 1.0, 0.25, 0x1f5c4a, px, py + 0.55, pz, 0x082a22).rotation.z = (rnd() - 0.5) * 0.25;
+          box(S, 0.25, 1.2 + rnd() * 1.0, 0.25, 0x1f5c4a, px, py + 0.55, pz, 0x082a22).rotation.z = (rnd() - 0.5) * 0.25;
         } else {
-          add(proceduralGroup, new T.DodecahedronGeometry(0.45 + rnd() * 0.4), M(0x273842, 0x061520), px, py + 0.2, pz, false);
+          add(S, new T.DodecahedronGeometry(0.45 + rnd() * 0.4), M(0x273842, 0x061520), px, py + 0.2, pz, false);
         }
       }
     }
@@ -241,7 +228,7 @@ export function createWorld(mountEl: HTMLElement) {
   const hazardMeshes: { def: UnderwaterHazard; g: T.Group; core: T.Mesh }[] = UW_HAZARDS.map((hz) => {
     const g = new T.Group();
     g.position.set(hz.x, groundY(hz.x, hz.z), hz.z);
-    proceduralGroup.add(g);
+    S.add(g);
     let core: T.Mesh;
     if (hz.kind === 'geyser') {
       cyl(g, 0.45, 0.85, 0.55, 0x2a2e33, 0, 0.25, 0, 9);
@@ -283,7 +270,7 @@ export function createWorld(mountEl: HTMLElement) {
   });
   roadMesh.receiveShadow = true;
   roadMesh.frustumCulled = false;
-  proceduralGroup.add(roadMesh);
+  S.add(roadMesh);
 
   const roof = (p: T.Object3D, w: number, d: number, h: number, y: number, c = 0x161b22) => {
     const o = cyl(p, 0.28, 1, h, c, 0, y + h / 2, 0, 4);
@@ -298,7 +285,7 @@ export function createWorld(mountEl: HTMLElement) {
 
   // Build all 10 Kingdom Regions
   const regBuilt = buildKagetsuroRegions({
-    S: proceduralGroup as unknown as T.Scene,
+    S,
     M,
     ML,
     BG,
@@ -325,11 +312,6 @@ export function createWorld(mountEl: HTMLElement) {
   let lastLightPx = 1e9;
   let lastLightPz = 1e9;
   const updateLights = (px: number, pz: number) => {
-    if (activeAokiba) {
-      lightPool[0].intensity = 0;
-      lightPool[1].intensity = 0;
-      return;
-    }
     if ((px - lastLightPx) ** 2 + (pz - lastLightPz) ** 2 < 2.25) return;
     lastLightPx = px;
     lastLightPz = pz;
@@ -399,7 +381,7 @@ export function createWorld(mountEl: HTMLElement) {
     const col = kind === 'b' ? 0xffc040 : kind === 'g' ? 0x66dd66 : 0xc682ff;
     const em = kind === 'b' ? 0xaa7010 : kind === 'g' ? 0x228822 : 0x6e24c8;
     const m = add(
-      proceduralGroup,
+      S,
       new T.OctahedronGeometry(kind === 'r' ? 0.36 : 0.3),
       M(col, em),
       x,
@@ -475,7 +457,7 @@ export function createWorld(mountEl: HTMLElement) {
 
   // Grapple Anchors across all 10 regions
   const GRAP = GRAPPLE_POINTS.map((gpDef) => {
-    const m = add(proceduralGroup, new T.TorusGeometry(0.35, 0.07, 6, 16), M(0x7fe0c0, 0x2a9a78), gpDef.x, gpDef.y + 2, gpDef.z, false);
+    const m = add(S, new T.TorusGeometry(0.35, 0.07, 6, 16), M(0x7fe0c0, 0x2a9a78), gpDef.x, gpDef.y + 2, gpDef.z, false);
     return { ...gpDef, m };
   });
 
@@ -566,7 +548,6 @@ export function createWorld(mountEl: HTMLElement) {
   };
 
   const blocked = (x: number, z: number, r: number, y = 0) => {
-    if (activeAokiba) return activeAokiba.collider.blocked(x, z, r, y);
     if ((x - DOJO_ARENA.x) ** 2 + (z - DOJO_ARENA.z) ** 2 <= (DOJO_ARENA.r + 11) ** 2) return false;
     // Kingdom Kagetsuro Outer World Bounds
     if (x < -204 || x > 174 || z > 174 || z < -294) return true;
@@ -614,7 +595,6 @@ export function createWorld(mountEl: HTMLElement) {
     y: number,
     r = 0.56
   ): { nx: number; nz: number; topY: number; dist: number } | null => {
-    if (activeAokiba) return activeAokiba.collider.wallHit(x, z, y, r);
     let best: { nx: number; nz: number; topY: number; dist: number } | null = null;
     const considerBox = (x0: number, x1: number, z0: number, z1: number, topY: number, minY = -6) => {
       if (topY <= y + 0.35 || y < minY - 0.5) return;
@@ -635,7 +615,6 @@ export function createWorld(mountEl: HTMLElement) {
   };
 
   const findClimb = (x: number, z: number, y: number): ClimbZone | null => {
-    if (activeAokiba) return null;
     for (const cl of climbs) {
       if (y < cl.botY - 0.4 || y > cl.topY + 0.3) continue;
       if (x >= cl.x0 - 0.85 && x <= cl.x1 + 0.85 && z >= cl.z0 - 0.85 && z <= cl.z1 + 0.85) return cl;
@@ -659,7 +638,6 @@ export function createWorld(mountEl: HTMLElement) {
     maxAlong: number;
     topY: number;
   } | null => {
-    if (activeAokiba) return null;
     const checkList: [number, number, number, number, number][] = [
       ...plats,
       ...ceilings.map((c): [number, number, number, number, number] => [c[0], c[1], c[2], c[3], c[5]]),
@@ -701,7 +679,6 @@ export function createWorld(mountEl: HTMLElement) {
   };
 
   const los = (a: T.Vector3, b: T.Vector3) => {
-    if (activeAokiba) return activeAokiba.collider.los(a, b);
     ensureSpatialIndex();
     const dx = b.x - a.x;
     const dz = b.z - a.z;
@@ -762,49 +739,7 @@ export function createWorld(mountEl: HTMLElement) {
     }
   };
 
-  const setAokibaRegion = (next: AokibaRegion | null) => {
-    if (activeAokiba && activeAokiba !== next) {
-      activeAokiba.dispose();
-    }
-    activeAokiba = next;
-    if (next) {
-      proceduralGroup.visible = false;
-      S.add(next.group);
-      fog.density = 0.0038;
-      fog.color.setHex(0x8899aa);
-      (S.background as T.Color).setHex(0x8899aa);
-      hemi.color.setHex(0xd4e2f2);
-      hemi.groundColor.setHex(0x52483b);
-      hemi.intensity = 1.35;
-      moon.color.setHex(0xfff0dd);
-      moon.intensity = 2.0;
-      disc.visible = false;
-      C.far = 235;
-      C.updateProjectionMatrix();
-      R.shadowMap.type = T.PCFShadowMap;
-      lastLightPx = 1e9;
-      lastLightPz = 1e9;
-      updateLights(0, 0);
-    } else {
-      proceduralGroup.visible = true;
-      hemi.intensity = 0.8;
-      moon.color.setHex(0xaec6ee);
-      disc.visible = true;
-      C.far = 420;
-      C.updateProjectionMatrix();
-      R.shadowMap.type = T.PCFSoftShadowMap;
-      lastLightPx = 1e9;
-      lastLightPz = 1e9;
-    }
-  };
-
-  const getAokibaRegion = () => activeAokiba;
-
   const disposeWorld = () => {
-    if (activeAokiba) {
-      activeAokiba.dispose();
-      activeAokiba = null;
-    }
     textures.groundMap.dispose();
     textures.stoneMap.dispose();
     textures.woodMap.dispose();
@@ -839,8 +774,6 @@ export function createWorld(mountEl: HTMLElement) {
     findClimb,
     findLedge,
     los,
-    setAokibaRegion,
-    getAokibaRegion,
     openDoor: regBuilt.openDoor,
     openScAokibaTakehara: regBuilt.openScAokibaTakehara,
     openGateTetsumoriKasumi: regBuilt.openGateTetsumoriKasumi,
