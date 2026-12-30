@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mountGame, GameHandle } from './game/engine';
+import type { GameHandle } from './game/engine';
 import {
   listSaveSlots,
   getMostRecentSlot,
@@ -102,60 +102,76 @@ export default function App() {
     const el = mountRef.current;
     if (!el) return;
 
-    const handle = mountGame(el, {
-      slotId,
-      startInTitle: pendingStartAfterMount === 'none',
-      initialSettings: loadSettings(),
-      onBossWin: (payload) => {
-        setBossWin(payload);
-      },
-      onCutscene: (sceneId) => {
-        if (CUTSCENES[sceneId]) setCutscene({ id: sceneId, idx: 0 });
-      },
-      onEnding: (id, summary) => {
-        setEndingModal({ id, summary });
-        refreshSlots();
-      },
-      onPauseRequest: () => openPause(),
-      onLoadRequest: () => {
-        refreshSlots();
-        setConfirmOverwrite(null);
-        setConfirmDelete(null);
-        setSlotModal('load');
-      },
-      onReturnTitle: () => returnToTitle(),
-      onToast: (txt) => showToast(txt),
-      onFullscreenChanged: (active, blocked) => {
-        setFsActive(active);
-        if (blocked) showToast('قد يمنع المتصفح ملء الشاشة التلقائي هنا');
-      },
-    });
-    gameRef.current = handle;
-
-    if (pendingStartAfterMount === 'play') {
-      handle.startPlay(true);
-      setScreen('playing');
-      setPendingStartAfterMount('none');
-    } else if (pendingStartAfterMount === 'intro') {
-      setIntroIdx(0);
-      setScreen('intro');
-      setPendingStartAfterMount('none');
-    }
+    let cancelled = false;
+    let handle: GameHandle | null = null;
+    let canvas: HTMLCanvasElement | null = null;
+    const startMode = pendingStartAfterMount;
 
     const onLost = (e: Event) => {
       e.preventDefault();
       setContextLost(true);
     };
     const onRestored = () => setContextLost(false);
-    const canvas = el.querySelector('canvas');
-    canvas?.addEventListener('webglcontextlost', onLost);
-    canvas?.addEventListener('webglcontextrestored', onRestored);
+
+    import('./game/engine')
+      .then(({ mountGame }) => {
+        if (cancelled) return;
+        handle = mountGame(el, {
+          slotId,
+          startInTitle: startMode === 'none',
+          initialSettings: loadSettings(),
+          onBossWin: (payload) => {
+            setBossWin(payload);
+          },
+          onCutscene: (sceneId) => {
+            if (CUTSCENES[sceneId]) setCutscene({ id: sceneId, idx: 0 });
+          },
+          onEnding: (id, summary) => {
+            setEndingModal({ id, summary });
+            refreshSlots();
+          },
+          onPauseRequest: () => openPause(),
+          onLoadRequest: () => {
+            refreshSlots();
+            setConfirmOverwrite(null);
+            setConfirmDelete(null);
+            setSlotModal('load');
+          },
+          onReturnTitle: () => returnToTitle(),
+          onToast: (txt) => showToast(txt),
+          onFullscreenChanged: (active, blocked) => {
+            setFsActive(active);
+            if (blocked) showToast('قد يمنع المتصفح ملء الشاشة التلقائي هنا');
+          },
+        });
+        gameRef.current = handle;
+
+        if (startMode === 'play') {
+          handle.startPlay(true);
+          setScreen('playing');
+          setPendingStartAfterMount('none');
+        } else if (startMode === 'intro') {
+          setIntroIdx(0);
+          setScreen('intro');
+          setPendingStartAfterMount('none');
+        }
+
+        canvas = el.querySelector('canvas');
+        canvas?.addEventListener('webglcontextlost', onLost);
+        canvas?.addEventListener('webglcontextrestored', onRestored);
+      })
+      .catch(() => {
+        if (!cancelled) showToast('تعذّر تحميل محرك اللعبة، يرجى إعادة تحميل الصفحة');
+      });
 
     return () => {
+      cancelled = true;
       canvas?.removeEventListener('webglcontextlost', onLost);
       canvas?.removeEventListener('webglcontextrestored', onRestored);
-      handle.dispose();
-      if (gameRef.current === handle) gameRef.current = null;
+      if (handle) {
+        handle.dispose();
+        if (gameRef.current === handle) gameRef.current = null;
+      }
     };
     // Intentionally remount only when sessionKey or slotId explicitly transitions
     // eslint-disable-next-line react-hooks/exhaustive-deps
