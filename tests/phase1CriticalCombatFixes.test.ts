@@ -9,10 +9,10 @@ import {
   SimTimerScheduler,
   resolveAbductionProjectileAction,
   FoeDamageState,
-} from '../src/game/combatIntegrity.ts';
-import { createSpecialHazardsController } from '../src/game/specialHazards.ts';
-import { FoeMesh, MoveKey } from '../src/game/combat.ts';
-import { createStatusState } from '../src/game/statusEffects.ts';
+} from '../src/game/combat/combatIntegrity.ts';
+import { createSpecialHazardsController } from '../src/game/combat/specialHazards.ts';
+import { FoeMesh, MoveKey } from '../src/game/combat/combat.ts';
+import { createStatusState } from '../src/game/combat/statusEffects.ts';
 
 function makeBossDamageState(overrides: Partial<FoeDamageState> = {}): FoeDamageState {
   return {
@@ -364,16 +364,29 @@ describe('Phase 1 Critical Combat Fixes (C1–C4)', () => {
   });
 
   describe('Static Source Integrity Verification', () => {
-    it('confirms zero raw u.hp -= mutations remain in engine.ts and specialHazards.ts', () => {
+    it('confirms zero raw u.hp -= mutations remain in engine.ts, specialHazards.ts, and Phase 5-6 controllers', () => {
       const engineSrc = fs.readFileSync('src/game/engine.ts', 'utf8');
-      const hazardsSrc = fs.readFileSync('src/game/specialHazards.ts', 'utf8');
+      const hazardsSrc = fs.readFileSync('src/game/combat/specialHazards.ts', 'utf8');
+      const defenseSrc = fs.readFileSync('src/game/combat/playerDefenseController.ts', 'utf8');
+      const foeUpdateSrc = fs.readFileSync('src/game/enemies/foeUpdateController.ts', 'utf8');
+      const explorationSrc = fs.readFileSync('src/game/world/explorationController.ts', 'utf8');
+      const tickSrc = fs.readFileSync('src/game/core/tickController.ts', 'utf8');
+      const frameLoopSrc = fs.readFileSync('src/game/core/frameLoopController.ts', 'utf8');
 
       assert.equal(/\bu\.hp\s*-=/.test(engineSrc), false, 'engine.ts must not contain raw u.hp -= mutations');
       assert.equal(/\bu\.hp\s*-=/.test(hazardsSrc), false, 'specialHazards.ts must not contain raw u.hp -= mutations');
-      assert.equal(engineSrc.includes('simTimers.step(dt, false)'), true);
+      assert.equal(/\bu\.hp\s*-=/.test(defenseSrc), false, 'playerDefenseController.ts must not contain raw u.hp -= mutations');
+      assert.equal(/\bu\.hp\s*-=/.test(foeUpdateSrc), false, 'foeUpdateController.ts must not contain raw u.hp -= mutations');
+      assert.equal(/\bu\.hp\s*-=/.test(explorationSrc), false, 'explorationController.ts must not contain raw u.hp -= mutations');
+      assert.equal(/\bu\.hp\s*-=/.test(tickSrc), false, 'tickController.ts must not contain raw u.hp -= mutations');
+      assert.equal(/\bu\.hp\s*-=/.test(frameLoopSrc), false, 'frameLoopController.ts must not contain raw u.hp -= mutations');
+      assert.equal(frameLoopSrc.includes('simTimers.step(dt, false)'), true);
+      assert.equal(engineSrc.includes('createFrameLoopController({'), true);
       assert.equal(engineSrc.includes('resolveAbductionProjectileAction(sh.kind)'), true);
-      assert.equal(engineSrc.includes('tryRegisterSweepJump(me,'), true);
-      assert.equal(engineSrc.includes('resetSweepTracker(me)'), true);
+      assert.equal(defenseSrc.includes('tryRegisterSweepJump(me,'), true);
+      assert.equal(foeUpdateSrc.includes('tryRegisterSweepJump(me,'), true);
+      assert.equal(explorationSrc.includes('resetSweepTracker(me)'), true);
+      assert.equal(tickSrc.includes('resetSweepTracker(me)'), true);
     });
   });
 });

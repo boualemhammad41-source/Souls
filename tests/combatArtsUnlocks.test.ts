@@ -1,11 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave, syncNarrativeMigration, type SaveState } from '../src/game/narrative.ts';
-import { hydrateSave } from '../src/game/saveSlots.ts';
+import { defaultSave, syncNarrativeMigration, type SaveState } from '../src/game/narrative/narrative.ts';
+import { hydrateSave } from '../src/game/narrative/saveSlots.ts';
 import {
   ALL_COMBAT_ART_IDS,
   COMBAT_ART_UNLOCK_SPECS,
-  CombatArtsUnlockManager,
   isCombatArtUnlocked,
   getUnlockedCombatArts,
   getLockedCombatArts,
@@ -16,8 +15,8 @@ import {
   claimScrollCombatArtReward,
   completeNpcCombatArtTraining,
   sanitizeCombatArtSlots,
-} from '../src/game/combatArtsUnlocks.ts';
-import { COMBAT_ARTS, ART_MOVES, artLevel, spentArtPoints } from '../src/game/combatArts.ts';
+} from '../src/game/skills/combatArtsUnlocks.ts';
+import { COMBAT_ARTS, ART_MOVES, artLevel, spentArtPoints } from '../src/game/skills/combatArts.ts';
 
 describe('Combat Arts Progressive Acquisition & Unlock System', () => {
   it('defines progressive unlock metadata for all 20 Combat Arts across diverse sources', () => {

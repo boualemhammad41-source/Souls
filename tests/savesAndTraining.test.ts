@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { installMockLocalStorage } from './helpers/mockStorage.ts';
-import { defaultSave, syncNarrativeMigration } from '../src/game/narrative.ts';
+import { defaultSave, syncNarrativeMigration } from '../src/game/narrative/narrative.ts';
 import {
   SAVE_SLOT_COUNT,
   createFreshSlotSave,
@@ -13,8 +13,8 @@ import {
   listSaveSlots,
   getMostRecentSlot,
   formatPlaytime,
-} from '../src/game/saveSlots.ts';
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../src/game/flowData.ts';
+} from '../src/game/narrative/saveSlots.ts';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../src/game/narrative/flowData.ts';
 import {
   TRAINING_DRILLS,
   REMATCH_BOSSES,
@@ -26,8 +26,8 @@ import {
   isGauntletUnlocked,
   formatArenaTime,
   gradeForTime,
-} from '../src/game/training.ts';
-import { MAIN_BOSSES } from '../src/game/mainBosses.ts';
+} from '../src/game/combat/training.ts';
+import { MAIN_BOSSES } from '../src/game/enemies/mainBosses.ts';
 
 describe('Save Slots, Migration & Settings', () => {
   let storageMock: ReturnType<typeof installMockLocalStorage>;

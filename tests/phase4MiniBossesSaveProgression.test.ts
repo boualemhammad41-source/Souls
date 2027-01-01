@@ -2,8 +2,8 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { installMockLocalStorage } from './helpers/mockStorage.ts';
-import { ALL_MINI_BOSSES, MINI_BOSSES, MINI_BOSS_MAP } from '../src/game/miniBosses.ts';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses.ts';
+import { ALL_MINI_BOSSES, MINI_BOSSES, MINI_BOSS_MAP } from '../src/game/enemies/miniBosses.ts';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses.ts';
 import {
   POST_BOSS_MINI_BOSSES,
   isMainBossDefeated,
@@ -12,17 +12,17 @@ import {
   recordMainBossDefeated,
   markPostBossDefeated,
   syncPostBossProgression,
-} from '../src/game/postBossEncounters.ts';
-import { LOOT } from '../src/game/economy.ts';
-import { ENEMY_RESIST } from '../src/game/statusEffects.ts';
-import { TY } from '../src/game/combat.ts';
+} from '../src/game/enemies/postBossEncounters.ts';
+import { LOOT } from '../src/game/skills/economy.ts';
+import { ENEMY_RESIST } from '../src/game/combat/statusEffects.ts';
+import { TY } from '../src/game/combat/combat.ts';
 import {
   createFreshSlotSave,
   writeSlotSave,
   readSlotSave,
   deleteSlotSave,
   summarizeSave,
-} from '../src/game/saveSlots.ts';
+} from '../src/game/narrative/saveSlots.ts';
 
 describe('Phase 4 Mini-Bosses, Save & Progression Fixes', () => {
   let storageMock: ReturnType<typeof installMockLocalStorage>;
@@ -141,13 +141,16 @@ describe('Phase 4 Mini-Bosses, Save & Progression Fixes', () => {
 
   it('wires tessen war-fan visual, deleteSlotSave, pause-safe awakening banner, and damage integrity in engine/hazards', () => {
     const engineSrc = fs.readFileSync(new URL('../src/game/engine.ts', import.meta.url), 'utf8');
-    const hazardsSrc = fs.readFileSync(new URL('../src/game/specialHazards.ts', import.meta.url), 'utf8');
+    const defenseSrc = fs.readFileSync(new URL('../src/game/combat/playerDefenseController.ts', import.meta.url), 'utf8');
+    const foeUpdateSrc = fs.readFileSync(new URL('../src/game/enemies/foeUpdateController.ts', import.meta.url), 'utf8');
+    const hazardsSrc = fs.readFileSync(new URL('../src/game/combat/specialHazards.ts', import.meta.url), 'utf8');
 
     // Tessen spawns with war-fan visual while preserving identical orb physics/timing/dmg
+    assert.equal(engineSrc.includes('createFoeUpdateController({'), true);
     assert.equal(
-      engineSrc.includes("spawnFoeShot('orb', f, from.clone(), sv, 13, 3.4, 0, { visual: 'tessen' });"),
+      foeUpdateSrc.includes("spawnFoeShot('orb', f, from.clone(), sv, 13, 3.4, 0, { visual: 'tessen' });"),
       true,
-      'engine.ts must pass { visual: tessen } for tessen ranged shots'
+      'foeUpdateController.ts must pass { visual: tessen } for tessen ranged shots'
     );
     assert.equal(
       hazardsSrc.includes("opts?.visual === 'tessen'"),
@@ -169,5 +172,7 @@ describe('Phase 4 Mini-Bosses, Save & Progression Fixes', () => {
 
     // Shielded mini-boss frontal hit routes through applyFoeHpDamage (never direct u.hp -=)
     assert.equal(engineSrc.includes('u.hp -='), false, 'No direct u.hp -= damage bypass may exist in engine.ts');
+    assert.equal(defenseSrc.includes('u.hp -='), false, 'No direct u.hp -= damage bypass may exist in playerDefenseController.ts');
+    assert.equal(foeUpdateSrc.includes('u.hp -='), false, 'No direct u.hp -= damage bypass may exist in foeUpdateController.ts');
   });
 });

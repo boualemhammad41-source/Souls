@@ -21,11 +21,11 @@ import {
   stepWallHugMovement,
   CoverWorldView,
   AllyCandidate,
-} from '../src/game/stealthAndAI';
-import { TY } from '../src/game/combat';
-import { KAGETSURO_REGIONS, BUSH } from '../src/game/worldRegions';
-import { MAIN_BOSSES } from '../src/game/mainBosses';
-import { MINI_BOSSES } from '../src/game/miniBosses';
+} from '../src/game/enemies/stealthAndAI';
+import { TY } from '../src/game/combat/combat';
+import { KAGETSURO_REGIONS, BUSH } from '../src/game/world/worldRegions';
+import { MAIN_BOSSES } from '../src/game/enemies/mainBosses';
+import { MINI_BOSSES } from '../src/game/enemies/miniBosses';
 
 const emptyWorld: CoverWorldView = {
   rects: [],

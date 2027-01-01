@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave, syncNarrativeMigration } from '../src/game/narrative.ts';
-import { hydrateSave } from '../src/game/saveSlots.ts';
+import { defaultSave, syncNarrativeMigration } from '../src/game/narrative/narrative.ts';
+import { hydrateSave } from '../src/game/narrative/saveSlots.ts';
 import {
   NINJUTSU_ARTS,
   NINJUTSU_MAP,
@@ -14,7 +14,7 @@ import {
   activeNinjutsu,
   hasNinjutsu,
   spentNinjutsuPoints,
-} from '../src/game/ninjutsu.ts';
+} from '../src/game/skills/ninjutsu.ts';
 import {
   NINJUTSU_IDS,
   BLOODSMOKE_REQUIRED_DEATHBLOWS,
@@ -32,7 +32,7 @@ import {
   claimBossNinjutsuReward,
   checkSecretNinjutsuProgress,
   ensureNinjutsuUnlocks,
-} from '../src/game/ninjutsuUnlocks.ts';
+} from '../src/game/skills/ninjutsuUnlocks.ts';
 
 describe('Ninjutsu Progressive Acquisition & Unlock System (47C)', () => {
   it('keeps all 3 original Ninjutsu definitions, costs, and combat constants intact', () => {

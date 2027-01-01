@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave } from '../src/game/narrative.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
 import {
   COMBAT_ARTS,
   COMBAT_ART_MAP,
@@ -10,7 +10,7 @@ import {
   artUpgradeNeed,
   slotUpgradeNeed,
   spentArtPoints,
-} from '../src/game/combatArts.ts';
+} from '../src/game/skills/combatArts.ts';
 import {
   NINJUTSU_ARTS,
   NINJUTSU_MAP,
@@ -25,7 +25,7 @@ import {
   spentNinjutsuPoints,
   isPointInSmokeZone,
   lineCrossesSmokeZone,
-} from '../src/game/ninjutsu.ts';
+} from '../src/game/skills/ninjutsu.ts';
 
 describe('Combat Arts System', () => {
   const REQUIRED_ARTS = [

@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAIN_BOSS_MAP, MAIN_BOSS_REQUIRED_SEALS, countRegionalSeals } from '../src/game/mainBosses';
+import { MAIN_BOSS_MAP, MAIN_BOSS_REQUIRED_SEALS, countRegionalSeals } from '../src/game/enemies/mainBosses';
 import {
   getBossAIProfile,
   getBossPhaseTuning,
@@ -12,7 +12,7 @@ import {
   onBossTargetLost,
   resetBossCombatState,
   type BossDecisionContext,
-} from '../src/game/bossCombatAI';
+} from '../src/game/enemies/bosses/bossCombatAI';
 import {
   KAGE_ID,
   KAGE_ARENA,
@@ -36,9 +36,9 @@ import {
   getKageBarrierArena,
   getKageDoubleToolPursuit,
   shouldKageDelayOpener,
-} from '../src/game/kageAI';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/kageAI';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 import { installMockLocalStorage } from './helpers/mockStorage';
 
 const mkCtx = (over: Partial<BossDecisionContext> = {}): BossDecisionContext => ({

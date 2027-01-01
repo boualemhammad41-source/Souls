@@ -11,7 +11,7 @@ import {
   cureStatus,
   getEnemyAttackStatus,
   getEnemyAuraNote,
-} from '../src/game/statusEffects.ts';
+} from '../src/game/combat/statusEffects.ts';
 
 describe('Status Effects System', () => {
   it('defines burn, poison, terror, and lightning metadata with valid cure items', () => {

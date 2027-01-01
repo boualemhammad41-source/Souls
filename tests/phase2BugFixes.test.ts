@@ -4,16 +4,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 describe('Phase 2 P2 Bug Fixes Verification', () => {
-  const hazardsSrc = fs.readFileSync(path.resolve('src/game/specialHazards.ts'), 'utf8');
+  const hazardsSrc = fs.readFileSync(path.resolve('src/game/combat/specialHazards.ts'), 'utf8');
   const engineSrc = fs.readFileSync(path.resolve('src/game/engine.ts'), 'utf8');
+  const foeUpdateSrc = fs.readFileSync(path.resolve('src/game/enemies/foeUpdateController.ts'), 'utf8');
+
+  const tickSrc = fs.readFileSync(path.resolve('src/game/core/tickController.ts'), 'utf8');
 
   it('BUG-006: caught lightning expiry inflicts self-shock, damage, posture, and lightning status', () => {
-    const idx = engineSrc.indexOf('if (me.lightning.t >= me.lightning.dur)');
+    assert.ok(engineSrc.includes('createTickController({'));
+    const idx = tickSrc.indexOf('if (me.lightning.t >= me.lightning.dur)');
     assert.ok(idx > 0);
-    const block = engineSrc.slice(idx, idx + 1000);
+    const block = tickSrc.slice(idx, idx + 1000);
     assert.ok(block.includes('me.hp -= 22 * lmRes'));
     assert.ok(block.includes("inflictPlayerStatus('lightning', 70 * lmRes)"));
     assert.ok(block.includes('if (me.hp <= 0) die();'));
+    assert.ok(!tickSrc.includes('if (me.lightning.t >= me.lightning.dur) me.lightning = null;'));
     assert.ok(!engineSrc.includes('if (me.lightning.t >= me.lightning.dur) me.lightning = null;'));
   });
 
@@ -24,7 +29,8 @@ describe('Phase 2 P2 Bug Fixes Verification', () => {
     assert.ok(hazardsSrc.includes("onIncomingHit(wv.src, 'terror'"));
     assert.ok(!hazardsSrc.includes('onIncomingHit(null, wv.kind'));
     assert.ok(!hazardsSrc.includes("onIncomingHit(null, 'terror'"));
-    const callMatches = engineSrc.match(/spawnFoeWave\([^)]+\)/g) || [];
+    assert.ok(engineSrc.includes('createFoeUpdateController({'));
+    const callMatches = foeUpdateSrc.match(/spawnFoeWave\([^)]+\)/g) || [];
     assert.ok(callMatches.length >= 8, `Expected >= 8 spawnFoeWave calls, got ${callMatches.length}`);
     for (const c of callMatches) {
       assert.ok(c.endsWith(', f)'), `spawnFoeWave call missing attacker ref: ${c}`);
@@ -43,9 +49,9 @@ describe('Phase 2 P2 Bug Fixes Verification', () => {
   });
 
   it('BUG-009: Kurogane hides pistolMesh during wave-pistol cooldown and emits feedback when smoke blocks shot', () => {
-    assert.ok(engineSrc.includes('const pistolWaveBlocked = (u.kuroganeWavePistolCd || 0) > 0;'));
-    assert.ok(engineSrc.includes('!pistolWaveBlocked &&'));
-    assert.ok(engineSrc.includes('else if (smokeBlocked && !waveBlocked)'));
+    assert.ok(foeUpdateSrc.includes('const pistolWaveBlocked = (u.kuroganeWavePistolCd || 0) > 0;'));
+    assert.ok(foeUpdateSrc.includes('!pistolWaveBlocked &&'));
+    assert.ok(foeUpdateSrc.includes('else if (smokeBlocked && !waveBlocked)'));
   });
 
   it('BUG-010: Life-2 posture deathblow on 2-life bosses with phase3HpPct triggers Phase 3 instead of skipping it', () => {

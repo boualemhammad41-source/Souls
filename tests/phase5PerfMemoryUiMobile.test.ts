@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as T from 'three';
-import { escapeHtml, disposeOwned } from '../src/game/engineHelpers';
-import { createSpecialHazardsController } from '../src/game/specialHazards';
-import type { FoeMesh, MoveKey } from '../src/game/combat';
+import { escapeHtml, disposeOwned } from '../src/game/core/engineHelpers';
+import { createSpecialHazardsController } from '../src/game/combat/specialHazards';
+import type { FoeMesh, MoveKey } from '../src/game/combat/combat';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const readText = (rel: string) => fs.readFileSync(path.join(rootDir, rel), 'utf8');
@@ -18,9 +18,19 @@ describe('Phase 5: Performance, Memory, UI and Mobile Controls', () => {
     assert.equal(escapeHtml(undefined), '');
     assert.equal(escapeHtml(42), '42');
 
-    for (const rel of ['src/game/dojoUI.ts', 'src/game/uiModals.ts', 'src/game/upgradePanels.ts', 'src/game/engine.ts']) {
+    for (const [rel, expectedSpec] of [
+      ['src/game/ui/dojoUI.ts', '../core/engineHelpers'],
+      ['src/game/ui/uiModals.ts', '../core/engineHelpers'],
+      ['src/game/ui/upgradePanels.ts', '../core/engineHelpers'],
+      ['src/game/engine.ts', './core/engineHelpers'],
+    ] as const) {
       const src = readText(rel);
-      assert.match(src, /import\s+\{[^}]*escapeHtml[^}]*\}\s+from\s+'\.\/engineHelpers'/, `${rel} should import escapeHtml`);
+      const escapedSpec = expectedSpec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      assert.match(
+        src,
+        new RegExp(`import\\s+\\{[^}]*escapeHtml[^}]*\\}\\s+from\\s+'${escapedSpec}'`),
+        `${rel} should import escapeHtml from ${expectedSpec}`
+      );
     }
   });
 
@@ -134,17 +144,30 @@ describe('Phase 5: Performance, Memory, UI and Mobile Controls', () => {
     assert.match(engine, /if \(activePid !== null && activePid !== e\.pointerId\) return;/);
     // cvs.setPointerCapture guarded by try/catch
     assert.match(engine, /try\s*\{\s*cvs\.setPointerCapture\(e\.pointerId\);\s*\}\s*catch/);
-    // Mouse wheel guarded while paused/modal/title/panel
-    assert.match(engine, /const onWheel = \(e: WheelEvent\) => \{\s*if \(paused \|\| externalPause \|\| titleMode \|\| hasAnyModalOpen\(\) \|\| !\$?\('panel'\)\.hidden\) return;/);
-    // Modal hotkeys blocked while dead
-    assert.match(engine, /if \(!e\.repeat && !me\.dead\) \{\s*if \(e\.code === 'KeyB'\)/);
+    // Mouse wheel guarded while paused/modal/title/panel & modal hotkeys blocked while dead
+    const inputCtrl = readText('src/game/core/inputController.ts');
+    assert.match(
+      inputCtrl,
+      /const onWheel = \(e: WheelEvent\) => \{\s*if \(\s*ctx\.isPaused\(\) \|\|\s*ctx\.isExternalPause\(\) \|\|\s*ctx\.isTitleMode\(\) \|\|\s*ctx\.hasAnyModalOpen\(\) \|\|\s*!isElHidden\('panel'\)\s*\)/,
+    );
+    assert.match(inputCtrl, /if \(!e\.repeat && !ctx\.isDead\(\)\) \{\s*if \(e\.code === 'KeyB'\)/);
+    const frameLoop = readText('src/game/core/frameLoopController.ts');
+    assert.match(engine, /inputCtrl\.attach\(\);/);
+    assert.match(engine, /disposeInput:\s*\(\)\s*=>\s*inputCtrl\.dispose\(\)/);
+    assert.match(frameLoop, /disposeInput\(\);/);
     // Audio hidden guard + node disconnect + resume + visibilitychange suspend/persist/pause
-    assert.match(engine, /if \(!ac \|\| \(typeof document !== 'undefined' && document\.hidden\) \|\| soundVol <= 0\.005\) return;/);
-    assert.match(engine, /o\.onended = \(\) => \{\s*o\.disconnect\(\);\s*g\.disconnect\(\);\s*\};/);
-    assert.match(engine, /ac\.state === 'running'\) \{\s*ac\.suspend\(\)\.catch/);
-    assert.match(engine, /ac\.state === 'suspended'\) \{\s*ac\.resume\(\)\.catch/);
+    const audioCtrl = readText('src/game/core/audioController.ts');
+    assert.match(audioCtrl, /if \(!ac \|\| \(typeof document !== 'undefined' && document\.hidden\) \|\| volume <= 0\.005\) return;/);
+    assert.match(audioCtrl, /o\.onended = \(\) => \{\s*o\.disconnect\(\);\s*g\.disconnect\(\);\s*\};/);
+    assert.match(audioCtrl, /ac\.state === 'running'\) \{\s*ac\.suspend\(\)\.catch/);
+    assert.match(audioCtrl, /ac\.state === 'suspended'\) \{\s*ac\.resume\(\)\.catch/);
+    assert.match(engine, /audio\.suspend\(\);/);
+    assert.match(engine, /audio\.unlock\(\);/);
+    assert.match(engine, /disposeAudio:\s*\(\)\s*=>\s*audio\.dispose\(\)/);
+    assert.match(frameLoop, /disposeAudio\(\);/);
     // Shadow map disposed on teardown
-    assert.match(engine, /pswBladeMat\?\.dispose\(\);\s*if \(moon\.shadow\.map\)/);
+    assert.match(frameLoop, /pswBladeMat\?\.dispose\(\);\s*if \(moon\.shadow\.map\)/);
+    assert.match(engine, /const dispose = frameLoop\.dispose;/);
     // applySettings preserves auto-FPS when quality is unchanged
     assert.match(engine, /const qualityChanged = next\.quality !== settings\.quality;/);
   });

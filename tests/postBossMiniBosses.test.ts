@@ -14,14 +14,14 @@ import {
   markPostBossDefeated,
   isEncounterVisibleOnMap,
   isEncounterVisibleWithFog,
-} from '../src/game/postBossEncounters.ts';
-import { ALL_MINI_BOSSES, MINI_BOSSES, MINI_BOSS_MAP, isMiniBoss } from '../src/game/miniBosses.ts';
-import { MAIN_BOSSES, MAIN_BOSS_MAP } from '../src/game/mainBosses.ts';
-import { LOOT } from '../src/game/economy.ts';
-import { ENEMY_RESIST, getEnemyAttackStatus } from '../src/game/statusEffects.ts';
-import { TY } from '../src/game/combat.ts';
-import { KAGETSURO_REGIONS, groundY, regionAt, waterAt } from '../src/game/worldRegions.ts';
-import { IDOL_DEFS } from '../src/game/exploration.ts';
+} from '../src/game/enemies/postBossEncounters.ts';
+import { ALL_MINI_BOSSES, MINI_BOSSES, MINI_BOSS_MAP, isMiniBoss } from '../src/game/enemies/miniBosses.ts';
+import { MAIN_BOSSES, MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses.ts';
+import { LOOT } from '../src/game/skills/economy.ts';
+import { ENEMY_RESIST, getEnemyAttackStatus } from '../src/game/combat/statusEffects.ts';
+import { TY } from '../src/game/combat/combat.ts';
+import { KAGETSURO_REGIONS, groundY, regionAt, waterAt } from '../src/game/world/worldRegions.ts';
+import { IDOL_DEFS } from '../src/game/world/exploration.ts';
 import {
   defaultSave,
   syncNarrativeMigration,
@@ -30,8 +30,8 @@ import {
   STORY_ITEMS,
   LORE_ENTRIES,
   REGION_GOALS,
-} from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 
 describe('Post-Boss Mini-Boss Encounters & World Progression (10 Encounters)', () => {
   let storageMock: ReturnType<typeof installMockLocalStorage>;

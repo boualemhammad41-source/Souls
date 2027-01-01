@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave, syncNarrativeMigration, QUESTS, NPCS } from '../src/game/narrative';
-import { PROSTHETIC_TOOLS } from '../src/game/prosthetics';
-import { MINI_BOSSES } from '../src/game/miniBosses';
-import { hydrateSave } from '../src/game/saveSlots';
+import { defaultSave, syncNarrativeMigration, QUESTS, NPCS } from '../src/game/narrative/narrative';
+import { PROSTHETIC_TOOLS } from '../src/game/skills/prosthetics';
+import { MINI_BOSSES } from '../src/game/enemies/miniBosses';
+import { hydrateSave } from '../src/game/narrative/saveSlots';
 import {
   STARTING_UNLOCKED_TOOLS,
   PROSTHETIC_UNLOCK_SPECS,
@@ -23,7 +23,7 @@ import {
   isToolQuestComplete,
   completeToolQuest,
   claimBossToolReward,
-} from '../src/game/prostheticUnlocks';
+} from '../src/game/skills/prostheticUnlocks';
 
 describe('Prosthetic Tools Progressive Acquisition & Unlock System', () => {
   it('distributes all 10 combat tools + core hook accurately from start', () => {

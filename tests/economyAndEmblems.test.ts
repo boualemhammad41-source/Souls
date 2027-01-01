@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave } from '../src/game/narrative.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
 import {
   ITEMS_DATA,
   RARE_WORLD_RELICS,
@@ -11,7 +11,7 @@ import {
   LOOT,
   TREE,
   createEconomyHelpers,
-} from '../src/game/economy.ts';
+} from '../src/game/skills/economy.ts';
 import {
   EMBLEM_UNIT_PRICE,
   EMBLEM_PACK_SIZE,
@@ -23,7 +23,7 @@ import {
   canBuyEmblems,
   fillCarriedPlan,
   emblemDropForEnemy,
-} from '../src/game/emblems.ts';
+} from '../src/game/skills/emblems.ts';
 
 describe('Economy, Loot & Skill Tree', () => {
   it('defines world items, relics, bag items, merchant stocks, and prosthetic upgrade materials', () => {

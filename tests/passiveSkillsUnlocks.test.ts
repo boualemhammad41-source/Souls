@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave, syncNarrativeMigration, type SaveState } from '../src/game/narrative.ts';
-import { hydrateSave } from '../src/game/saveSlots.ts';
-import { TREE, createEconomyHelpers } from '../src/game/economy.ts';
+import { defaultSave, syncNarrativeMigration, type SaveState } from '../src/game/narrative/narrative.ts';
+import { hydrateSave } from '../src/game/narrative/saveSlots.ts';
+import { TREE, createEconomyHelpers } from '../src/game/skills/economy.ts';
 import {
   PASSIVE_SKILL_IDS,
   PASSIVE_SKILL_SPECS,
@@ -11,7 +11,7 @@ import {
   canPurchasePassiveSkill,
   purchasePassiveSkill,
   getAvailableSkillBranches,
-} from '../src/game/passiveSkillsUnlocks.ts';
+} from '../src/game/skills/passiveSkillsUnlocks.ts';
 
 describe('Passive Skills Progressive Acquisition & Unlock System', () => {
   it('covers all 23 existing TREE passive skills without adding or deleting any skill', () => {

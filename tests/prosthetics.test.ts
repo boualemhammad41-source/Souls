@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave } from '../src/game/narrative.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
 import {
   PROSTHETIC_TOOLS,
   BASE_TOOL_FORMS,
@@ -10,7 +10,7 @@ import {
   getActiveToolForm,
   toolFormCost,
   spentProstheticPoints,
-} from '../src/game/prosthetics.ts';
+} from '../src/game/skills/prosthetics.ts';
 
 describe('Prosthetic Tools System', () => {
   it('defines all 11 prosthetic tools including the 6 advanced combat tools', () => {

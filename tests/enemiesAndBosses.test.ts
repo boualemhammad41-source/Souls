@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MINI_BOSSES, MINI_BOSS_MAP, isMiniBoss } from '../src/game/miniBosses.ts';
+import { MINI_BOSSES, MINI_BOSS_MAP, isMiniBoss } from '../src/game/enemies/miniBosses.ts';
 import {
   MAIN_BOSSES,
   MAIN_BOSS_MAP,
@@ -8,9 +8,9 @@ import {
   REGIONAL_SEAL_KEYS,
   countRegionalSeals,
   isMainBoss,
-} from '../src/game/mainBosses.ts';
-import { KAGETSURO_REGIONS } from '../src/game/worldRegions.ts';
-import { LORE_ENTRIES, REGION_GOALS } from '../src/game/narrative.ts';
+} from '../src/game/enemies/mainBosses.ts';
+import { KAGETSURO_REGIONS } from '../src/game/world/worldRegions.ts';
+import { LORE_ENTRIES, REGION_GOALS } from '../src/game/narrative/narrative.ts';
 
 describe('Mini-Bosses (20 Encounters)', () => {
   it('defines 20 unique mini-bosses distributed across all 10 Kagetsuro regions', () => {

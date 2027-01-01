@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { installMockLocalStorage } from './helpers/mockStorage.ts';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses.ts';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses.ts';
 import {
   BOSS_AI_PROFILES,
   getBossPhaseTuning,
@@ -15,7 +15,7 @@ import {
   chooseBossCombo,
   type BossDecisionContext,
   type BossDefenseEvalContext,
-} from '../src/game/bossCombatAI.ts';
+} from '../src/game/enemies/bosses/bossCombatAI.ts';
 import {
   GORO_ID,
   GORO_SPECIAL_IDS,
@@ -42,9 +42,9 @@ import {
   getGoroDoubleToolPursuit,
   shouldGoroDelayOpener,
   getGoroFirecrackerMultipliers,
-} from '../src/game/goroAI.ts';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/goroAI.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 
 function makeRng(seq: number[]): () => number {
   let i = 0;

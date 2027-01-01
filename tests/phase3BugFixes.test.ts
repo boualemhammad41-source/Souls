@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { MINI_BOSSES } from '../src/game/miniBosses';
-import { QUESTS } from '../src/game/narrative';
+import { MINI_BOSSES } from '../src/game/enemies/miniBosses';
+import { QUESTS } from '../src/game/narrative/narrative';
 
 const root = path.resolve(process.cwd());
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('BUG-011: world.ts uses spatial hash grids for plats/ceilings/tallPlats/largeCircles and disposes cached resources cleanly', () => {
-  const worldSrc = read('src/game/world.ts');
+  const worldSrc = read('src/game/world/world.ts');
   assert.ok(worldSrc.includes('const platGrid = new Map'), 'platGrid should exist');
   assert.ok(worldSrc.includes('const ceilGrid = new Map'), 'ceilGrid should exist');
   assert.ok(worldSrc.includes('const tallPlatGrid = new Map'), 'tallPlatGrid should exist');
@@ -20,9 +20,11 @@ test('BUG-011: world.ts uses spatial hash grids for plats/ceilings/tallPlats/lar
   assert.ok(worldSrc.includes('if (worldDisposed) return;'), 'disposeWorld should be idempotent');
 
   const engineSrc = read('src/game/engine.ts');
-  assert.ok(engineSrc.includes('const texs = new Set<T.Texture>()'), 'engine dispose should deduplicate textures');
+  const frameLoopSrc = read('src/game/core/frameLoopController.ts');
+  assert.ok(engineSrc.includes('createFrameLoopController({'), 'engine.ts should wire createFrameLoopController');
+  assert.ok(frameLoopSrc.includes('const texs = new Set<T.Texture>()'), 'frameLoopController dispose should deduplicate textures');
   for (const slot of ['normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'bumpMap', 'alphaMap']) {
-    assert.ok(engineSrc.includes(`std.${slot}`), `engine dispose should collect std.${slot}`);
+    assert.ok(frameLoopSrc.includes(`std.${slot}`), `frameLoopController dispose should collect std.${slot}`);
   }
 });
 
@@ -44,7 +46,7 @@ test('BUG-012: mb_kagaribi_pyro is renamed from كايين to كاجيرا while
 });
 
 test('BUG-013: Hayate zero-damage wind_wave Fan Gust has its own perfect-deflect message', () => {
-  const hazardSrc = read('src/game/specialHazards.ts');
+  const hazardSrc = read('src/game/combat/specialHazards.ts');
   assert.ok(
     hazardSrc.includes("s.kind === 'wind_wave' && s.dmg === 0") &&
       hazardSrc.includes('صددت هبّة المروحة بصدّ مثالي!'),
@@ -54,12 +56,14 @@ test('BUG-013: Hayate zero-damage wind_wave Fan Gust has its own perfect-deflect
 
 test('BUG-014: normal block leaks partial burn and poison status as well as terror and lightning', () => {
   const engineSrc = read('src/game/engine.ts');
+  const defenseSrc = read('src/game/combat/playerDefenseController.ts');
+  assert.ok(engineSrc.includes('createPlayerDefenseController({'), 'engine.ts should wire createPlayerDefenseController');
   assert.ok(
-    engineSrc.includes("const leakScale = atkStatus.kind === 'terror' || atkStatus.kind === 'lightning' ? 0.45 : 0.25;"),
+    defenseSrc.includes("const leakScale = atkStatus.kind === 'terror' || atkStatus.kind === 'lightning' ? 0.45 : 0.25;"),
     'normal block should apply leakScale for all atkStatus kinds'
   );
   assert.ok(
-    engineSrc.includes('inflictPlayerStatus(atkStatus.kind, atkStatus.amount * leakScale);'),
+    defenseSrc.includes('inflictPlayerStatus(atkStatus.kind, atkStatus.amount * leakScale);'),
     'normal block should inflict scaled status'
   );
 });
@@ -78,18 +82,21 @@ test('BUG-016: App.tsx clears fullscreen resync timeout on unmount and removes d
 });
 
 test('BUG-017: visual pulses and hazard animations use simulation clocks instead of wall-clock performance.now()', () => {
-  const hazardSrc = read('src/game/specialHazards.ts');
+  const hazardSrc = read('src/game/combat/specialHazards.ts');
   assert.ok(!hazardSrc.includes('performance.now()'), 'specialHazards.ts should not use performance.now() for pulses');
   assert.ok(hazardSrc.includes('hazardClock += dt;'), 'specialHazards.ts should advance hazardClock with dt');
 
   const engineSrc = read('src/game/engine.ts');
+  const foeUpdateSrc = read('src/game/enemies/foeUpdateController.ts');
+  const explorationSrc = read('src/game/world/explorationController.ts');
+  const tickSrc = read('src/game/core/tickController.ts');
   assert.ok(engineSrc.includes('let simTime = 0;'), 'engine.ts should declare simTime');
   assert.ok(engineSrc.includes('simTime += dt;'), 'engine.ts should advance simTime by dt');
-  assert.ok(engineSrc.includes('const tNow = simTime;'), 'water/geyser simulation should use simTime');
+  assert.ok(explorationSrc.includes('const tNow = simTime;'), 'water/geyser simulation should use simTime');
   assert.ok(engineSrc.includes('Math.sin(simTime * 14)'), 'Oboro torch pulse should use simTime');
-  assert.ok(engineSrc.includes('Math.sin(simTime * 18)'), 'bestowal aura pulse should use simTime');
-  assert.ok(engineSrc.includes('Math.sin(simTime * 25)'), 'vent/sign pulse should use simTime');
-  assert.ok(engineSrc.includes('Math.sin(simTime * 30)'), 'anti-air sign pulse should use simTime');
+  assert.ok(tickSrc.includes('Math.sin(simTime * 18)'), 'bestowal aura pulse should use simTime');
+  assert.ok(foeUpdateSrc.includes('Math.sin(simTime * 25)'), 'vent/sign pulse should use simTime');
+  assert.ok(foeUpdateSrc.includes('Math.sin(simTime * 30)'), 'anti-air sign pulse should use simTime');
 });
 
 test('package.json classifies build and type tools as devDependencies', () => {

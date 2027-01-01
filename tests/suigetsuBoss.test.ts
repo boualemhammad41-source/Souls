@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses';
 import {
   getBossAIProfile,
   getBossPhaseTuning,
@@ -12,7 +12,7 @@ import {
   onBossTargetLost,
   resetBossCombatState,
   type BossDecisionContext,
-} from '../src/game/bossCombatAI';
+} from '../src/game/enemies/bosses/bossCombatAI';
 import {
   SUIGETSU_ID,
   SUIGETSU_PERIL_MIN_GAP,
@@ -35,9 +35,9 @@ import {
   pickSuigetsuBlinkDest,
   getSuigetsuDoubleToolPursuit,
   shouldSuigetsuDelayOpener,
-} from '../src/game/suigetsuAI';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/suigetsuAI';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 import { installMockLocalStorage } from './helpers/mockStorage';
 
 const mkCtx = (over: Partial<BossDecisionContext> = {}): BossDecisionContext => ({

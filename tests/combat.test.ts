@@ -26,9 +26,9 @@ import {
   dirOf,
   mir,
   gap,
-} from '../src/game/combat.ts';
-import { registerMiniBosses } from '../src/game/miniBosses.ts';
-import { registerMainBosses } from '../src/game/mainBosses.ts';
+} from '../src/game/combat/combat.ts';
+import { registerMiniBosses } from '../src/game/enemies/miniBosses.ts';
+import { registerMainBosses } from '../src/game/enemies/mainBosses.ts';
 
 describe('Core Combat Moves & Kinematics', () => {
   it('defines valid player attack combo and counter moves', () => {

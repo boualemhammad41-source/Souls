@@ -13,19 +13,19 @@ import {
   tickBossCombatState,
   canFireLegacyBossRanged,
   type BossDecisionContext,
-} from '../src/game/bossCombatAI';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses';
-import { SimTimerScheduler } from '../src/game/combatIntegrity';
-import { computeTakeshiRecoveryScale, TAKESHI_ID } from '../src/game/takeshiAI';
-import { computeGoroRecoveryScale, GORO_ID } from '../src/game/goroAI';
-import { computeKuroganeRecoveryScale, KUROGANE_ID } from '../src/game/kuroganeAI';
-import { SUIGETSU_ID } from '../src/game/suigetsuAI';
-import { KAIEN_ID } from '../src/game/kaienAI';
-import { SHINOBU_ID } from '../src/game/shinobuAI';
-import { HOMURA_ID } from '../src/game/homuraAI';
-import { HAYATE_ID } from '../src/game/hayateAI';
-import { OBORO_ID } from '../src/game/oboroAI';
-import { KAGE_ID } from '../src/game/kageAI';
+} from '../src/game/enemies/bosses/bossCombatAI';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses';
+import { SimTimerScheduler } from '../src/game/combat/combatIntegrity';
+import { computeTakeshiRecoveryScale, TAKESHI_ID } from '../src/game/enemies/bosses/takeshiAI';
+import { computeGoroRecoveryScale, GORO_ID } from '../src/game/enemies/bosses/goroAI';
+import { computeKuroganeRecoveryScale, KUROGANE_ID } from '../src/game/enemies/bosses/kuroganeAI';
+import { SUIGETSU_ID } from '../src/game/enemies/bosses/suigetsuAI';
+import { KAIEN_ID } from '../src/game/enemies/bosses/kaienAI';
+import { SHINOBU_ID } from '../src/game/enemies/bosses/shinobuAI';
+import { HOMURA_ID } from '../src/game/enemies/bosses/homuraAI';
+import { HAYATE_ID } from '../src/game/enemies/bosses/hayateAI';
+import { OBORO_ID } from '../src/game/enemies/bosses/oboroAI';
+import { KAGE_ID } from '../src/game/enemies/bosses/kageAI';
 
 const ALL_TEN_BOSS_IDS = [
   TAKESHI_ID,
@@ -433,10 +433,16 @@ describe('Phase 2 — Boss AI & Combo System Fixes', () => {
       }
     }
 
-    // Confirm engine.ts no longer contains manual premature lastComboId overwrites inside the 10-boss selector blocks
+    // Confirm engine.ts and foeUpdateController.ts no longer contain manual premature lastComboId overwrites inside the 10-boss selector blocks
     const engineSrc = fs.readFileSync(path.resolve('src/game/engine.ts'), 'utf8');
-    assert.equal(engineSrc.includes("u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest'"), false);
-    assert.equal(engineSrc.includes("u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant'"), false);
-    assert.equal(engineSrc.includes('u.bossAI.lastComboId = chosen.combo.id;'), false);
+    const foeUpdateSrc = fs.readFileSync(path.resolve('src/game/enemies/foeUpdateController.ts'), 'utf8');
+    for (const [label, src] of [
+      ['engine.ts', engineSrc],
+      ['foeUpdateController.ts', foeUpdateSrc],
+    ] as const) {
+      assert.equal(src.includes("u.bossAI.lastComboId = 'takeshi_p2_crimson_tempest'"), false, `${label} premature takeshi_p2 overwrite`);
+      assert.equal(src.includes("u.bossAI.lastComboId = 'goro_p2_wrath_of_cursed_giant'"), false, `${label} premature goro_p2 overwrite`);
+      assert.equal(src.includes('u.bossAI.lastComboId = chosen.combo.id;'), false, `${label} premature chosen.combo overwrite`);
+    }
   });
 });

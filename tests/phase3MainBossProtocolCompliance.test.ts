@@ -1,19 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MAIN_BOSSES, MAIN_BOSS_MAP } from '../src/game/mainBosses.ts';
-import { getBossAIProfile, canFireLegacyBossRanged } from '../src/game/bossCombatAI.ts';
-import { ENEMY_RESIST, getEnemyAttackStatus } from '../src/game/statusEffects.ts';
-import { TAKESHI_ID, TAKESHI_COUNTERS } from '../src/game/takeshiAI.ts';
-import { GORO_ID, GORO_COUNTERS } from '../src/game/goroAI.ts';
-import { KUROGANE_ID, KUROGANE_COUNTERS, KUROGANE_SPECIALS } from '../src/game/kuroganeAI.ts';
-import { SUIGETSU_ID, SUIGETSU_COUNTERS, SUIGETSU_SPECIALS, SUIGETSU_P3_ORB_COUNT } from '../src/game/suigetsuAI.ts';
-import { KAIEN_ID, KAIEN_COUNTERS } from '../src/game/kaienAI.ts';
-import { SHINOBU_ID, SHINOBU_COUNTERS } from '../src/game/shinobuAI.ts';
-import { HOMURA_ID, HOMURA_COUNTERS } from '../src/game/homuraAI.ts';
-import { HAYATE_ID, HAYATE_COUNTERS, HAYATE_SPECIALS } from '../src/game/hayateAI.ts';
-import { OBORO_ID, OBORO_COUNTERS, OBORO_P3_ORB_COUNT } from '../src/game/oboroAI.ts';
-import { KAGE_ID, KAGE_COUNTERS, KAGE_SPECIALS } from '../src/game/kageAI.ts';
+import { MAIN_BOSSES, MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses.ts';
+import { getBossAIProfile, canFireLegacyBossRanged } from '../src/game/enemies/bosses/bossCombatAI.ts';
+import { ENEMY_RESIST, getEnemyAttackStatus } from '../src/game/combat/statusEffects.ts';
+import { TAKESHI_ID, TAKESHI_COUNTERS } from '../src/game/enemies/bosses/takeshiAI.ts';
+import { GORO_ID, GORO_COUNTERS } from '../src/game/enemies/bosses/goroAI.ts';
+import { KUROGANE_ID, KUROGANE_COUNTERS, KUROGANE_SPECIALS } from '../src/game/enemies/bosses/kuroganeAI.ts';
+import { SUIGETSU_ID, SUIGETSU_COUNTERS, SUIGETSU_SPECIALS, SUIGETSU_P3_ORB_COUNT } from '../src/game/enemies/bosses/suigetsuAI.ts';
+import { KAIEN_ID, KAIEN_COUNTERS } from '../src/game/enemies/bosses/kaienAI.ts';
+import { SHINOBU_ID, SHINOBU_COUNTERS } from '../src/game/enemies/bosses/shinobuAI.ts';
+import { HOMURA_ID, HOMURA_COUNTERS } from '../src/game/enemies/bosses/homuraAI.ts';
+import { HAYATE_ID, HAYATE_COUNTERS, HAYATE_SPECIALS } from '../src/game/enemies/bosses/hayateAI.ts';
+import { OBORO_ID, OBORO_COUNTERS, OBORO_P3_ORB_COUNT } from '../src/game/enemies/bosses/oboroAI.ts';
+import { KAGE_ID, KAGE_COUNTERS, KAGE_SPECIALS } from '../src/game/enemies/bosses/kageAI.ts';
 
 interface ExpectedBossSpec {
   id: string;
@@ -325,19 +325,28 @@ describe('Phase 3 Main Boss Protocol Compliance', () => {
     );
   });
 
-  it('applies custom lightning amounts and resets Goro transform cleanly in engine.ts', () => {
+  it('applies custom lightning amounts and resets Goro transform cleanly across defense and foe update controllers', () => {
     const engineSrc = fs.readFileSync(new URL('../src/game/engine.ts', import.meta.url), 'utf8');
+    const defenseSrc = fs.readFileSync(new URL('../src/game/combat/playerDefenseController.ts', import.meta.url), 'utf8');
+    const foeUpdateSrc = fs.readFileSync(new URL('../src/game/enemies/foeUpdateController.ts', import.meta.url), 'utf8');
+    assert.equal(engineSrc.includes('createPlayerDefenseController({'), true);
+    assert.equal(engineSrc.includes('createFoeUpdateController({'), true);
     assert.equal(
-      engineSrc.includes("const lightningAmt = atkStatus?.kind === 'lightning' ? atkStatus.amount : 85;"),
+      defenseSrc.includes("const lightningAmt = atkStatus?.kind === 'lightning' ? atkStatus.amount : 85;"),
       true,
-      'engine.ts must use atkStatus lightning amount for peril === 4 hits'
+      'playerDefenseController.ts must use atkStatus lightning amount for peril === 4 hits'
+    );
+    assert.equal(
+      defenseSrc.includes("inflictPlayerStatus('lightning', 85 * lmRes);"),
+      false,
+      'hardcoded 85 lightning infliction must be removed'
     );
     assert.equal(
       engineSrc.includes("inflictPlayerStatus('lightning', 85 * lmRes);"),
       false,
-      'hardcoded 85 lightning infliction must be removed'
+      'hardcoded 85 lightning infliction must not exist in engine.ts'
     );
-    const resetMatches = engineSrc.match(/if \(u\.type === GORO_ID && \(u\.phaseTransition \|\| \(u\.goroKanaboEmbedT \|\| 0\) > 0\)\)/g) ?? [];
+    const resetMatches = foeUpdateSrc.match(/if \(u\.type === GORO_ID && \(u\.phaseTransition \|\| \(u\.goroKanaboEmbedT \|\| 0\) > 0\)\)/g) ?? [];
     assert.equal(resetMatches.length, 2, 'Both shock and non-chase clear paths must reset Goro transform');
   });
 });

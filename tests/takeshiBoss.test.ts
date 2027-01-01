@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { installMockLocalStorage } from './helpers/mockStorage.ts';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses.ts';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses.ts';
 import {
   BOSS_AI_PROFILES,
   getBossPhaseTuning,
@@ -16,7 +16,7 @@ import {
   chooseBossComboBranch,
   type BossDecisionContext,
   type BossDefenseEvalContext,
-} from '../src/game/bossCombatAI.ts';
+} from '../src/game/enemies/bosses/bossCombatAI.ts';
 import {
   TAKESHI_ID,
   TAKESHI_SPECIAL_IDS,
@@ -43,9 +43,9 @@ import {
   getTakeshiDoubleToolPursuit,
   shouldTakeshiFakeSheath,
   shouldTakeshiDelayOpener,
-} from '../src/game/takeshiAI.ts';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/takeshiAI.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 
 function makeRng(seq: number[]): () => number {
   let i = 0;

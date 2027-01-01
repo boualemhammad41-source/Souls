@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {
   DOJO_ARENA,
   KAGETSURO_REGIONS,
@@ -12,14 +13,16 @@ import {
   waterAt,
   groundY,
   terrainColorAt,
-} from '../src/game/worldRegions.ts';
+  buildKagetsuroRegions,
+} from '../src/game/world/worldRegions.ts';
 import {
   IDOL_DEFS,
   GRAPPLE_POINTS,
   SHORTCUT_DEFS,
   SECRET_QUEST_SPOTS,
   REGION_EXPLORATION,
-} from '../src/game/exploration.ts';
+} from '../src/game/world/exploration.ts';
+import { MAIN_BOSSES } from '../src/game/enemies/mainBosses.ts';
 
 const EXPECTED_REGION_IDS = [
   'aokiba_hamlet',
@@ -138,5 +141,95 @@ describe('Exploration: Idols, Grapples, Shortcuts & Secret Spots', () => {
     for (const reg of KAGETSURO_REGIONS) {
       assert.ok(REGION_EXPLORATION[reg.id], `Missing exploration spec for ${reg.id}`);
     }
+  });
+
+  it('gives every boss arena grapple pillar a standable unblocked top and clears grap_kokuen_pillar_e from its column', () => {
+    const circles: [number, number, number][] = [];
+    const rects: [number, number, number, number][] = [];
+    const plats: [number, number, number, number, number][] = [];
+    const ceilings: [number, number, number, number, number, number][] = [];
+    const dummyMesh = () => {
+      const m = new THREE.Object3D();
+      (m as unknown as { material: THREE.Material }).material = new THREE.MeshBasicMaterial();
+      return m as unknown as THREE.Mesh;
+    };
+    let seed = 1;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    buildKagetsuroRegions({
+      S: new THREE.Scene(),
+      M: () => new THREE.MeshStandardMaterial(),
+      ML: () => new THREE.MeshLambertMaterial(),
+      BG: new THREE.BoxGeometry(),
+      add: (p) => {
+        const m = dummyMesh();
+        p.add(m);
+        return m;
+      },
+      box: (p) => {
+        const m = dummyMesh();
+        p.add(m);
+        return m;
+      },
+      cyl: (p) => {
+        const m = dummyMesh();
+        p.add(m);
+        return m;
+      },
+      roof: () => {},
+      rnd,
+      circles,
+      rects,
+      plats,
+      ceilings,
+      climbs: [],
+      litLanterns: [],
+      textures: {
+        groundMap: new THREE.Texture() as unknown as THREE.CanvasTexture,
+        stoneMap: new THREE.Texture() as unknown as THREE.CanvasTexture,
+        woodMap: new THREE.Texture() as unknown as THREE.CanvasTexture,
+      },
+    });
+
+    const floorAt = (x: number, z: number, y: number) => {
+      let baseH = groundY(x, z);
+      for (const b of plats) {
+        if (x > b[0] && x < b[1] && z > b[2] && z < b[3] && b[4] <= y + 0.35) baseH = Math.max(baseH, b[4]);
+      }
+      for (const c of ceilings) {
+        if (x > c[0] && x < c[1] && z > c[2] && z < c[3] && c[5] <= y + 0.35) baseH = Math.max(baseH, c[5]);
+      }
+      return baseH;
+    };
+    const isBlocked = (x: number, z: number, r: number, y: number) => {
+      for (const b of plats) {
+        if (b[4] > y + 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
+      }
+      for (const c of ceilings) {
+        if (y >= c[4] - 1.35 && y < c[5] - 0.35 && x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r) return true;
+      }
+      if (y < 10) {
+        for (const c of circles) {
+          if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < (r + c[2]) ** 2) return true;
+        }
+        for (const b of rects) {
+          if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
+        }
+      }
+      return false;
+    };
+
+    for (const mb of MAIN_BOSSES) {
+      for (const gp of mb.grappleSpots) {
+        const fy = floorAt(gp.x, gp.z, gp.y);
+        assert.ok(Math.abs(fy - gp.y) <= 0.1, `${gp.id} should land on pillar top (${gp.y}), got ${fy}`);
+        assert.equal(isBlocked(gp.x, gp.z, 0.35, fy), false, `${gp.id} should not trap player on pillar top`);
+        assert.equal(isBlocked(gp.x, gp.z, 0.35, mb.homeY), true, `${gp.id} pillar should still block at ground level`);
+      }
+    }
+
+    const kokuenPillar = GRAPPLE_POINTS.find((gp) => gp.id === 'grap_kokuen_pillar_e')!;
+    assert.ok(kokuenPillar);
+    assert.equal(isBlocked(kokuenPillar.x, kokuenPillar.z, 0.35, kokuenPillar.y), false);
+    assert.equal(isBlocked(kokuenPillar.x, kokuenPillar.z, 0.35, groundY(kokuenPillar.x, kokuenPillar.z)), false);
   });
 });

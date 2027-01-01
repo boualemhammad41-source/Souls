@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAIN_BOSS_MAP } from '../src/game/mainBosses';
+import { MAIN_BOSS_MAP } from '../src/game/enemies/mainBosses';
 import {
   getBossAIProfile,
   getBossPhaseTuning,
@@ -12,7 +12,7 @@ import {
   onBossTargetLost,
   resetBossCombatState,
   type BossDecisionContext,
-} from '../src/game/bossCombatAI';
+} from '../src/game/enemies/bosses/bossCombatAI';
 import {
   OBORO_ID,
   OBORO_ARENA,
@@ -39,10 +39,10 @@ import {
   shouldOboroDisableVanish,
   getOboroDoubleToolPursuit,
   shouldOboroDelayOpener,
-} from '../src/game/oboroAI';
-import { BAG } from '../src/game/economy.ts';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/oboroAI';
+import { BAG } from '../src/game/skills/economy.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 import { installMockLocalStorage } from './helpers/mockStorage';
 
 const mkCtx = (over: Partial<BossDecisionContext> = {}): BossDecisionContext => ({

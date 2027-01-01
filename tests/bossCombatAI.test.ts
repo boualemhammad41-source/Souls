@@ -23,13 +23,13 @@ import {
   getBossAIDebugLog,
   type BossDecisionContext,
   type BossDefenseEvalContext,
-} from '../src/game/bossCombatAI.ts';
-import { MAIN_BOSSES } from '../src/game/mainBosses.ts';
-import { ALL_MINI_BOSSES, MINI_BOSSES } from '../src/game/miniBosses.ts';
-import { POST_BOSS_MINI_BOSSES } from '../src/game/postBossEncounters.ts';
-import { TY } from '../src/game/combat.ts';
-import { defaultSave } from '../src/game/narrative.ts';
-import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/saveSlots.ts';
+} from '../src/game/enemies/bosses/bossCombatAI.ts';
+import { MAIN_BOSSES } from '../src/game/enemies/mainBosses.ts';
+import { ALL_MINI_BOSSES, MINI_BOSSES } from '../src/game/enemies/miniBosses.ts';
+import { POST_BOSS_MINI_BOSSES } from '../src/game/enemies/postBossEncounters.ts';
+import { TY } from '../src/game/combat/combat.ts';
+import { defaultSave } from '../src/game/narrative/narrative.ts';
+import { hydrateSave, writeSlotSave, readSlotSave } from '../src/game/narrative/saveSlots.ts';
 
 function makeRng(seq: number[]): () => number {
   let i = 0;

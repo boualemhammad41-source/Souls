@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSave, syncNarrativeMigration } from '../src/game/narrative.ts';
-import { hydrateSave } from '../src/game/saveSlots.ts';
+import { defaultSave, syncNarrativeMigration } from '../src/game/narrative/narrative.ts';
+import { hydrateSave } from '../src/game/narrative/saveSlots.ts';
 import {
   COMBAT_ARTS,
   COMBAT_ART_MAP,
@@ -9,7 +9,7 @@ import {
   artLevel,
   artUpgradeNeed,
   spentArtPoints,
-} from '../src/game/combatArts.ts';
+} from '../src/game/skills/combatArts.ts';
 import {
   ALL_COMBAT_ART_IDS,
   COMBAT_ART_UNLOCK_SPECS,
@@ -17,7 +17,7 @@ import {
   unlockCombatArtViaSkillTree,
   claimBossCombatArtReward,
   getCombatArtUIStatus,
-} from '../src/game/combatArtsUnlocks.ts';
+} from '../src/game/skills/combatArtsUnlocks.ts';
 import {
   DRAGON_FANG_MAX_RANGE,
   DRAGON_FANG_MIN_BODY_RADIUS,
@@ -27,7 +27,7 @@ import {
   computeWrapDestination,
   stepDragonFangWrap,
   type DragonFangTargetInfo,
-} from '../src/game/combatArtsMechanics.ts';
+} from '../src/game/skills/combatArtsMechanics.ts';
 
 function makeFoe(overrides: Partial<DragonFangTargetInfo> = {}): DragonFangTargetInfo {
   return {

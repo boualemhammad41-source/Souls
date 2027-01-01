@@ -2,11 +2,10 @@ import * as T from 'three';
 import {
   applyFoeHpDamageCore,
   ApplyFoeHpDamageOptions,
-  tryRegisterSweepJump,
   resetSweepTracker,
   SimTimerScheduler,
   resolveAbductionProjectileAction,
-} from './combatIntegrity';
+} from './combat/combatIntegrity';
 import {
   SaveState,
   defaultSave,
@@ -18,11 +17,9 @@ import {
   checkRegionCompletions,
   unlockLore,
   addWorldEvent,
-} from './narrative';
-import { createWorld, V, ease, clamp, turn, SHR, BUSH, REG, DOJO_ARENA, regionAt, waterAt, groundY, ClimbZone } from './world';
-import { IDOL_DEFS } from './exploration';
+} from './narrative/narrative';
+import { createWorld, V, clamp, SHR, BUSH, DOJO_ARENA, regionAt, waterAt, groundY, ClimbZone } from './world/world';
 import {
-  ALERT_STATE_LABELS,
   CoverWorldView,
   AllyCandidate,
   ObservedPlayerAction,
@@ -37,12 +34,9 @@ import {
   decayPatternMemory,
   computeAdaptation,
   computeStaggerResponse,
-  shouldTacticalRetreat,
   isPlayerInTallGrass,
   WallHugTarget,
-  findWallHugTarget,
-  stepWallHugMovement,
-} from './stealthAndAI';
+} from './enemies/stealthAndAI';
 import {
   EMBLEM_BANK_CAP,
   EMBLEM_PACK_PRICE,
@@ -51,24 +45,15 @@ import {
   canBuyEmblems,
   emblemRoom,
   fillCarriedPlan,
-} from './emblems';
+} from './skills/emblems';
 import {
-  StatusKind,
-  StatusState,
   STATUS_ORDER,
-  STATUS_META,
   createStatusState,
   resetStatusState,
-  getEnemyResist,
-  applyStatusBuildup,
   cureStatus,
-  getEnemyAttackStatus,
-  getEnemyAuraNote,
-} from './statusEffects';
+} from './combat/statusEffects';
 import {
   GUARD,
-  BLOCK,
-  LOW,
   DEATH,
   FINAL,
   ATK,
@@ -84,27 +69,20 @@ import {
   COUNTER_MIKIRI,
   COUNTER_SWEEP,
   LIGHTNING_REV,
-  LIGHTNING_CATCH,
-  MIKIRI_HOLD,
   CounterKind,
   TY,
   YARI,
   NITO,
   MoveKey,
-  Pose,
   FoeMesh,
-  mix,
   poseAt,
   mir,
   glyph,
   swordMesh,
-  hold,
   blade,
-  gap,
-  axis,
   createSamurai,
-} from './combat';
-import { ALL_MINI_BOSSES, MINI_BOSS_MAP, buildMiniBossModel, isMiniBoss } from './miniBosses';
+} from './combat/combat';
+import { ALL_MINI_BOSSES, MINI_BOSS_MAP, buildMiniBossModel, isMiniBoss } from './enemies/miniBosses';
 import {
   MAIN_BOSSES,
   MAIN_BOSS_MAP,
@@ -112,7 +90,7 @@ import {
   buildMainBossModel,
   countRegionalSeals,
   isMainBoss,
-} from './mainBosses';
+} from './enemies/mainBosses';
 import {
   POST_BOSS_MINI_BOSSES,
   POST_BOSS_MAP,
@@ -122,280 +100,147 @@ import {
   canPostBossEncounterSpawn,
   recordMainBossDefeated,
   markPostBossDefeated,
-} from './postBossEncounters';
+} from './enemies/postBossEncounters';
 import {
   BossObservedAction,
   BossDecisionContext,
   getBossAIProfile,
-  getBossPhaseTuning,
   createBossCombatState,
   resetBossCombatState,
-  tickBossCombatState,
   observeBossPlayerAction,
   onBossInterrupt,
   onBossPhaseChange,
   onBossTargetLost,
-  recordBossSwingOutcome,
   evaluateBossDefense,
   chooseBossCombo,
-  chooseBossComboBranch,
-  computeBossRecoveryCooldown,
-  canFireLegacyBossRanged,
-} from './bossCombatAI';
+} from './enemies/bosses/bossCombatAI';
 import {
   TAKESHI_ID,
   TAKESHI_PHASE_TRANSITION_DUR,
-  TAKESHI_CRIMSON_TEMPEST_COOLDOWN,
-  TAKESHI_PERIL_MIN_GAP,
-  TAKESHI_PHASE2_MIKIRI_PO_BONUS,
-  TAKESHI_OPENER_FEINT_DELAY,
   TAKESHI_SMOKE_BLIND_DUR,
-  chooseTakeshiPhase2Opening,
-  selectTakeshiSpecial,
-  selectTakeshiPerilous,
-  shouldTakeshiPunishHeal,
-  chooseTakeshiRetreatReaction,
-  computeTakeshiRecoveryScale,
-  computeTakeshiSheathDeflectPoMul,
-  pickTakeshiWindBladeAxis,
-  getTakeshiWindPiercerBridge,
-  getTakeshiDoubleToolPursuit,
-  shouldTakeshiFakeSheath,
-  shouldTakeshiDelayOpener,
-} from './takeshiAI';
+} from './enemies/bosses/takeshiAI';
 import {
   GORO_ID,
   GORO_PHASE_TRANSITION_DUR,
-  GORO_WRATH_COMBO_COOLDOWN,
-  GORO_KANABO_EMBED_DUR,
-  GORO_PERIL_MIN_GAP,
   GORO_SMOKE_BLIND_DUR,
-  GORO_OPENER_FEINT_DELAY,
-  GORO_SPECIAL_LINK_MIN_GAP,
-  chooseGoroPhase2Opening,
-  selectGoroSpecial,
-  selectGoroPerilous,
-  shouldGoroPunishHeal,
-  chooseGoroRetreatReaction,
-  computeGoroRecoveryScale,
-  isGoroGroundSlamMove,
-  getGoroDoubleToolPursuit,
-  shouldGoroDelayOpener,
   getGoroFirecrackerMultipliers,
-} from './goroAI';
+} from './enemies/bosses/goroAI';
 import {
   KUROGANE_ID,
-  KUROGANE_FIVEFOLD_COMBO_COOLDOWN,
   KUROGANE_SHIELD_BREAK_DUR,
-  KUROGANE_PERIL_MIN_GAP,
   KUROGANE_SMOKE_BLIND_DUR,
-  KUROGANE_OPENER_FEINT_DELAY,
-  KUROGANE_SPECIAL_LINK_MIN_GAP,
-  KUROGANE_WAVE_PISTOL_MIN_GAP,
-  KUROGANE_CLOSE_BASH_TRIG,
-  selectKuroganeSpecial,
-  selectKuroganeCounter,
-  shouldKuroganePunishHeal,
-  chooseKuroganeRetreatReaction,
-  getKuroganePostureBand,
-  computeKuroganeRecoveryScale,
   advanceKuroganeShieldCracks,
-  getKuroganeShieldBashCombo,
-  getKuroganeDoubleToolPursuit,
-  shouldKuroganeDelayOpener,
-} from './kuroganeAI';
+} from './enemies/bosses/kuroganeAI';
 import {
   SUIGETSU_ID,
-  SUIGETSU_PERIL_MIN_GAP,
   SUIGETSU_SMOKE_BLIND_DUR,
-  SUIGETSU_OPENER_FEINT_DELAY,
-  SUIGETSU_SPECIAL_LINK_MIN_GAP,
-  SUIGETSU_POST_BLINK_SAFETY,
-  SUIGETSU_P3_ORB_COUNT,
   SUIGETSU_FIRECRACKER_STUN_MUL,
   SUIGETSU_FIRECRACKER_PO_MUL,
   SUIGETSU_LIGHTNING_REVERSAL_PO_MUL,
-  selectSuigetsuSpecial,
-  getSuigetsuBellChimeCount,
-  pickSuigetsuBlinkDest,
-  getSuigetsuDoubleToolPursuit,
-  shouldSuigetsuDelayOpener,
-} from './suigetsuAI';
+} from './enemies/bosses/suigetsuAI';
 import {
   KAIEN_ID,
-  KAIEN_PERIL_MIN_GAP,
   KAIEN_SMOKE_BLIND_DUR,
-  KAIEN_OPENER_FEINT_DELAY,
-  KAIEN_SPECIAL_LINK_MIN_GAP,
-  KAIEN_TIDE_WAVE_RAD_MUL,
-  KAIEN_TIDE_WAVE_SPD_MUL,
-  selectKaienSpecial,
-  getKaienDoubleToolPursuit,
-  shouldKaienDelayOpener,
-  stepKaienTideCycle,
-} from './kaienAI';
+} from './enemies/bosses/kaienAI';
 import {
   SHINOBU_ID,
-  SHINOBU_PERIL_MIN_GAP,
   SHINOBU_SMOKE_BLIND_DUR,
-  SHINOBU_OPENER_FEINT_DELAY,
-  SHINOBU_SPECIAL_LINK_MIN_GAP,
-  SHINOBU_MAX_RHYTHM_SHIFTS,
-  SHINOBU_VANISH_EXPOSE_WINDOW,
   SHINOBU_FIRECRACKER_EXPOSE_MUL,
-  selectShinobuSpecial,
-  pickShinobuBlinkDest,
-  getShinobuDoubleToolPursuit,
-  shouldShinobuDelayOpener,
-  clampShinobuComboPoison,
-} from './shinobuAI';
+} from './enemies/bosses/shinobuAI';
 import {
   HOMURA_ID,
-  HOMURA_PERIL_MIN_GAP,
   HOMURA_SMOKE_BLIND_DUR,
-  HOMURA_OPENER_FEINT_DELAY,
-  HOMURA_SPECIAL_LINK_MIN_GAP,
-  HOMURA_BLADE_COOL_DUR,
-  HOMURA_EMBER_ZONE_DUR,
-  HOMURA_EMBER_ZONE_RAD,
   HOMURA_QUENCH_POS,
-  HOMURA_QUENCH_RAD,
-  selectHomuraSpecial,
-  getHomuraDoubleToolPursuit,
-  shouldHomuraDelayOpener,
-  stepHomuraBladeHeat,
-  clampHomuraArenaPoint,
-} from './homuraAI';
+} from './enemies/bosses/homuraAI';
 import {
   HAYATE_ID,
-  HAYATE_PERIL_MIN_GAP,
   HAYATE_SMOKE_BLIND_DUR,
-  HAYATE_OPENER_FEINT_DELAY,
-  HAYATE_SPECIAL_LINK_MIN_GAP,
   HAYATE_FIRECRACKER_STARTLE_MUL,
-  HAYATE_P3_BOLT_DELAY_DUR,
   HAYATE_P3_BOLT_REV_PO_MUL,
   HAYATE_ARENA_MARGIN,
-  selectHayateSpecial,
-  getHayateDoubleToolPursuit,
-  shouldHayateDelayOpener,
   stepHayateThunderExchange,
-  clampHayateArenaPoint,
-} from './hayateAI';
+} from './enemies/bosses/hayateAI';
 import {
   OBORO_ID,
-  OBORO_PERIL_MIN_GAP,
   OBORO_SMOKE_BLIND_DUR,
-  OBORO_OPENER_FEINT_DELAY,
-  OBORO_SPECIAL_LINK_MIN_GAP,
-  OBORO_P3_ORB_COUNT,
   OBORO_REAPPEAR_EXPOSE_WINDOW,
   OBORO_FIRECRACKER_PIN_MUL,
   OBORO_TORCH_SPOTS,
   OBORO_TORCH_LIGHT_RAD,
-  selectOboroSpecial,
-  pickOboroBlinkDest,
   getTorchShadowVector,
   shouldOboroDisableVanish,
-  getOboroDoubleToolPursuit,
-  shouldOboroDelayOpener,
-} from './oboroAI';
+} from './enemies/bosses/oboroAI';
 import {
   KAGE_ID,
   KAGE_ARENA,
-  KAGE_PERIL_MIN_GAP,
   KAGE_SMOKE_BLIND_DUR,
-  KAGE_OPENER_FEINT_DELAY,
-  KAGE_SPECIAL_LINK_MIN_GAP,
-  KAGE_MAX_EDGE_COMBOS,
-  selectKageSpecial,
-  selectKageMemorySignature,
   stepKageEclipseLightning,
   getKageBarrierArena,
-  getKageDoubleToolPursuit,
-  shouldKageDelayOpener,
-} from './kageAI';
-import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './economy';
+} from './enemies/bosses/kageAI';
+import { BAG, STOCK, LOOT, NAMES, RARE_WORLD_RELICS, createEconomyHelpers } from './skills/economy';
 import {
-  COMBAT_ARTS,
   COMBAT_ART_MAP,
   CombatArtId,
   ART_MOVES,
   artLevel,
-  artMaxSlots,
-} from './combatArts';
+} from './skills/combatArts';
 import {
   CombatArtsUnlockManager,
   isCombatArtUnlocked,
   claimBossCombatArtReward,
-  claimScrollCombatArtReward,
   sanitizeCombatArtSlots,
-} from './combatArtsUnlocks';
+} from './skills/combatArtsUnlocks';
 import {
   DragonFangTargetInfo,
-  DRAGON_FANG_MIN_BODY_RADIUS,
-  normalizeAngle,
   canStartCombatArtEmblemCheck,
   validateDragonFangStart,
-  canWrapBehindTarget,
-  computeWrapDestination,
-  stepDragonFangWrap,
-} from './combatArtsMechanics';
+} from './skills/combatArtsMechanics';
 import {
   NINJUTSU_MAP,
   NinjutsuId,
   hasNinjutsu,
   activeNinjutsu,
-  unlockedNinjutsuList,
-  nextUnlockedNinjutsu,
   BLOODSMOKE_RAD,
   BLOODSMOKE_DUR,
   PUPPETEER_DUR,
   BESTOWAL_DUR,
-  BESTOWAL_BLADE_LEN,
   BESTOWAL_DMG_MUL,
   BESTOWAL_LIFESTEAL,
   isPointInSmokeZone,
   lineCrossesSmokeZone,
-  buildNinjutsuBuffsHtml,
-} from './ninjutsu';
+} from './skills/ninjutsu';
 import {
   isNinjutsuUnlocked,
-  equipNinjutsu,
   recordNinjutsuDeathblow,
   claimBossNinjutsuReward,
   checkSecretNinjutsuProgress,
   getNinjutsuUIStatus,
-} from './ninjutsuUnlocks';
-import { createDomHelpers, disposeOwned, escapeHtml } from './engineHelpers';
-import { createSpecialHazardsController, SmokeZone } from './specialHazards';
-import { createUpgradePanelsController } from './upgradePanels';
+} from './skills/ninjutsuUnlocks';
+import { createDomHelpers, disposeOwned, escapeHtml } from './core/engineHelpers';
+import { createSpecialHazardsController } from './combat/specialHazards';
+import { createUpgradePanelsController } from './ui/upgradePanels';
 import {
   PROSTHETIC_TOOLS,
   PROSTHETIC_FOLLOWUPS,
   ProstheticFormId,
   getActiveToolForm,
   toolFormCost,
-} from './prosthetics';
+} from './skills/prosthetics';
 import {
   isToolUnlocked,
-  getUnlockedToolIndices,
   getToolLockNote,
   claimBossToolReward,
-} from './prostheticUnlocks';
-import { createNpcInstances, createMapController } from './mapAndNpcs';
-import { createNarrativeUI } from './uiModals';
+} from './skills/prostheticUnlocks';
+import { createNpcInstances, createMapController } from './world/mapAndNpcs';
+import { createNarrativeUI } from './ui/uiModals';
 import {
-  TRAINING_DRILLS,
   REMATCH_BOSSES,
-  TrainingDrillDef,
-  GauntletDef,
   RewardBundle,
   ensureTraining,
   formatArenaTime,
   gradeForTime,
-} from './training';
-import { createDojoUI } from './dojoUI';
+} from './combat/training';
+import { createDojoUI } from './ui/dojoUI';
 import {
   getActiveSlot,
   readSlotSave,
@@ -403,10 +248,29 @@ import {
   deleteSlotSave,
   summarizeSave,
   SaveSlotSummary,
-} from './saveSlots';
-import { GameSettings, loadSettings, BossWinPayload, EndingId } from './flowData';
-import { checkSecretEndingProgress } from './storyData';
-import { toggleFullscreen } from './fullscreen';
+} from './narrative/saveSlots';
+import { GameSettings, loadSettings, BossWinPayload, EndingId } from './narrative/flowData';
+import { checkSecretEndingProgress } from './narrative/storyData';
+import { createAudioController } from './core/audioController';
+import { createVfxController } from './core/vfxController';
+import {
+  cloneStatuses,
+  createArenaController,
+  type ArenaSession as ArenaSessionBase,
+  type DojoPattern,
+  type StorySnapshot,
+} from './combat/arenaController';
+import { createModalController } from './ui/modalController';
+import { createHudController } from './ui/hudController';
+import { createInputController } from './core/inputController';
+import { createStatusController } from './combat/statusController';
+import { createUmbrellaController } from './combat/umbrellaController';
+import { createCombatActionsController } from './combat/combatActionsController';
+import { createPlayerDefenseController } from './combat/playerDefenseController';
+import { createFoeUpdateController } from './enemies/foeUpdateController';
+import { createExplorationController } from './world/explorationController';
+import { createTickController } from './core/tickController';
+import { createFrameLoopController } from './core/frameLoopController';
 
 export interface MountGameOptions {
   slotId?: number;
@@ -466,12 +330,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     grp,
     floorAt,
     groundYAt,
-    waterAtAt,
     blocked,
-    wallHit,
-    findClimb,
     findLedge,
-    los,
     openDoor,
     openScAokibaTakehara,
     openGateTetsumoriKasumi,
@@ -489,13 +349,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     STORY_PICKUPS,
     EMBLEM_PICKUPS,
     QUEST_SPOT_MARKERS,
-    GRAP,
     rope,
     leaves,
     lp,
     lg,
-    waterMeshes,
-    hazardMeshes,
   } = w;
 
   const activeSlot = options.slotId ?? getActiveSlot();
@@ -508,8 +365,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let titleMode = Boolean(options.startInTitle);
   let externalPause = false;
   let settings: GameSettings = options.initialSettings ? { ...options.initialSettings } : loadSettings();
-  let soundVol = settings.volume / 100;
-  let saveClock = 0;
+  const audio = createAudioController(settings.volume / 100);
+  let destroyed = false;
 
   const persist = () => {
     try {
@@ -522,7 +379,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   persist();
 
   const eco = createEconomyHelpers(sv);
-  const { has, qty, gain, beads, seeds, power0, maxSp, cost, points, needText, canUp, payUp, keyItemsList, dropsFor, aidChance } = eco;
+  const { has, qty, gain, beads, seeds, power0, maxSp, points, needText, canUp, payUp, keyItemsList, dropsFor, aidChance } = eco;
   const hasMibu = () => sv.keys.includes('key_mibu_breath');
 
   const sam = createSamurai(w);
@@ -539,77 +396,15 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   bestowalAura.position.set(0, 0, 1.02);
   bestowalAura.visible = false;
   psw.add(bestowalAura);
-  let lastBladeFx = '';
-  let nBuffSig = '';
 
-  // Sparks & Audio
-  const spp = new Float32Array(90);
-  const spv: T.Vector3[] = [];
-  const spg = new T.BufferGeometry();
-  spg.setAttribute('position', new T.BufferAttribute(spp, 3));
-  const spkMat = new T.PointsMaterial({ color: 0xffd27a, size: 0.08 });
-  const spk = new T.Points(spg, spkMat);
-  spk.frustumCulled = false;
-  spk.visible = false;
-  S.add(spk);
+  // Sparks, Slash Wave & Lightning Bolt VFX
+  const vfx = createVfxController({ scene: S, getPlayerYaw: () => P.rotation.y });
+  const { emitParticles, spawnSlashWave, spawnLightningBolt } = vfx;
 
-  // 3D Lightning Bolt VFX & Flash Light
-  const boltPts = new Float32Array(30);
-  const boltGeo = new T.BufferGeometry();
-  boltGeo.setAttribute('position', new T.BufferAttribute(boltPts, 3));
-  const boltMat = new T.LineBasicMaterial({ color: 0x7af4ff, transparent: true, opacity: 0.95 });
-  const boltLine = new T.Line(boltGeo, boltMat);
-  boltLine.frustumCulled = false;
-  boltLine.visible = false;
-  S.add(boltLine);
-  const boltLight = new T.PointLight(0x5ae8ff, 0, 14, 1.8);
-  S.add(boltLight);
-  let boltT = 0;
-
-  // 3D Combat Art Slash Wave Ring VFX
-  const slashMat = new T.MeshBasicMaterial({
-    color: 0xffc855,
-    side: T.DoubleSide,
-    transparent: true,
-    opacity: 0,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-  });
-  const slashRing = new T.Mesh(new T.RingGeometry(0.55, 1.15, 28), slashMat);
-  slashRing.rotation.x = -Math.PI / 2;
-  slashRing.visible = false;
-  S.add(slashRing);
-  let slashT = 0;
-  let slashDur = 0.28;
-  let slashTargetScale = 2.8;
-
-  let spt = 0;
   let stop = 0;
   let shake = 0;
   let msgT = 0;
-  let ac: AudioContext | null = null;
-
-  const sound = (f: number, d: number) => {
-    if (!ac || (typeof document !== 'undefined' && document.hidden) || soundVol <= 0.005) return;
-    if (ac.state === 'suspended') {
-      ac.resume().catch(() => {});
-    }
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    o.type = 'square';
-    o.frequency.setValueAtTime(f, ac.currentTime);
-    o.frequency.exponentialRampToValueAtTime(f * 0.4, ac.currentTime + d);
-    g.gain.setValueAtTime(0.07 * soundVol, ac.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
-    o.connect(g);
-    g.connect(ac.destination);
-    o.onended = () => {
-      o.disconnect();
-      g.disconnect();
-    };
-    o.start();
-    o.stop(ac.currentTime + d);
-  };
+  const sound = audio.play;
 
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
   const later = (fn: () => void, ms: number) => {
@@ -626,34 +421,11 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       if (!destroyed) fn();
     }, delaySec, owner);
 
-
-  const emitParticles = (v: T.Vector3, col = 0xffd27a, speed = 4) => {
-    spkMat.color.setHex(col);
-    for (let i = 0; i < 30; i++) {
-      spp.set([v.x, v.y, v.z], i * 3);
-      spv[i] = V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(speed);
-    }
-    spt = 0.28;
-    spk.visible = true;
-  };
-
   const burst = (v: T.Vector3, freq: number, pwr: number, col = 0xffd27a) => {
     emitParticles(v, col, 5);
     sound(freq, 0.18);
     stop = pwr;
     shake = pwr * 1.5;
-  };
-
-  const spawnSlashWave = (pos: T.Vector3, scale: number, col: number, yOff = 1.05, tiltX = -Math.PI / 2) => {
-    slashMat.color.setHex(col);
-    slashMat.opacity = 0.85;
-    slashRing.position.set(pos.x, pos.y + yOff, pos.z);
-    slashRing.rotation.set(tiltX, 0, P.rotation.y);
-    slashRing.scale.setScalar(0.35);
-    slashRing.visible = true;
-    slashTargetScale = scale;
-    slashDur = 0.26;
-    slashT = slashDur;
   };
 
   // Linear Piercing Wind Waves (Dragon Flash)
@@ -992,23 +764,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         artWaves.splice(i, 1);
       }
     }
-  };
-
-  const spawnLightningBolt = (from: T.Vector3, to: T.Vector3, col = 0x7af4ff) => {
-    boltMat.color.setHex(col);
-    boltLight.color.setHex(col);
-    for (let i = 0; i < 10; i++) {
-      const k = i / 9;
-      const jitter = i === 0 || i === 9 ? 0 : 0.45;
-      boltPts[i * 3] = from.x + (to.x - from.x) * k + (Math.random() - 0.5) * jitter;
-      boltPts[i * 3 + 1] = from.y + (to.y - from.y) * k + (Math.random() - 0.5) * jitter * 0.7;
-      boltPts[i * 3 + 2] = from.z + (to.z - from.z) * k + (Math.random() - 0.5) * jitter;
-    }
-    boltGeo.attributes.position.needsUpdate = true;
-    boltLine.visible = true;
-    boltT = 0.32;
-    boltLight.position.copy(from).lerp(to, 0.5);
-    boltLight.intensity = 4.5;
   };
 
   const say = (t: string, d = 0.9) => {
@@ -2019,7 +1774,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let gourds = 3;
   let act: { i?: number; door?: number; chestId?: string; lockGate?: string; shortcut?: string } | null = null;
   let gp: { x: number; y: number; z: number } | null = null;
-  let wiping = false;
   let sneak = false;
   let jumpHeld = false;
   let diveHeld = false;
@@ -2035,12 +1789,10 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let wallHugPull = 0;
   let wallHugPeek = 0;
   let wallHugCd = 0;
-  let wallCamShift = 0;
   let ledge: ReturnType<typeof findLedge> = null;
   let ledgeCd = 0;
   let climb: { def: ClimbZone; y: number } | null = null;
   let climbCd = 0;
-  let climbPh = 0;
   let uwHazardCd = 0;
   let wasCamUnderwater = false;
   let prey: FoeMesh | null = null;
@@ -2061,9 +1813,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   } | null = null;
   let jumpStompDone = false;
   let antiAirVictim: FoeMesh | null = null;
-  let lastAirGuardMsg = 0;
   let paused = false;
-  let near_: import('./narrative').NpcDef | null = null;
+  let near_: import('./narrative/narrative').NpcDef | null = null;
   let trackId: string | null = null;
   let vx = 0;
   let vz = 0;
@@ -2138,309 +1889,75 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     o.calm = 0;
   };
 
-  let pStatSig = '';
-  let eStatSig = '';
-  let lastImmuneMsg = 0;
+  const statusCtrl = createStatusController({
+    getEl: (id) => document.getElementById(id),
+    setHidden: (el, hidden) => setHidden(el, hidden),
+    getPlayer: () => me,
+    getPlayerPos: () => P.position,
+    getFoes: () => foes,
+    isSwimming: () => swim,
+    isDiving: () => dive,
+    isArenaSession: () => !!arenaSession,
+    getQuenchBaseY: () => qBaseY,
+    qty: (id) => qty(id),
+    hasRelic: (id) => hasRelic(id),
+    burst: (pt, freq, pwr, col) => burst(pt, freq, pwr, col),
+    emitParticles: (pt, col, count) => emitParticles(pt, col, count),
+    spawnSlashWave: (pt, radius, col, alpha, tilt) => spawnSlashWave(pt, radius, col, alpha, tilt),
+    spawnLightningBolt: (from, to, col) => spawnLightningBolt(from, to, col),
+    sound: (freq, duration) => sound(freq, duration),
+    say: (text, dur) => say(text, dur),
+    die: (reason) => die(reason),
+    broke: (u) => broke(u),
+    addPo: (u, n) => addPo(u, n),
+    applyFoeHpDamage: (f, rawDmg, opts) => applyFoeHpDamage(f, rawDmg, opts),
+    dmg: (f, hpDmg, poDmg, hitFx) => dmg(f, hpDmg, poDmg, hitFx),
+  });
+  const { renderStatusBar, inflictPlayerStatus, inflictFoeStatus, updateStatuses, resetStatusSigs, resetEnemyStatusSig } = statusCtrl;
 
-  function renderStatusBar(el: HTMLElement, st: StatusState, isPlayer: boolean) {
-    const htmlParts: string[] = [];
-    for (const k of STATUS_ORDER) {
-      const s = st[k];
-      const meta = STATUS_META[k];
-      const active = s.active > 0;
-      const building = !active && s.buildup > 1;
-      const hasBuff = isPlayer && !active && !building && s.resistBuff > 0;
-      if (!active && !building && !hasBuff) continue;
-      const pct = active ? clamp((s.active / Math.max(0.1, s.dur)) * 100, 0, 100) : hasBuff ? clamp((s.resistBuff / 25) * 100, 0, 100) : clamp(s.buildup, 0, 100);
-      const label = active
-        ? `${k === 'burn' && s.azure ? 'لهب مقدس' : meta.name} ${s.active.toFixed(1)}ث`
-        : hasBuff
-          ? `مقاومة ${meta.name} ${Math.ceil(s.resistBuff)}ث`
-          : `${meta.name} ${Math.round(s.buildup)}%`;
-      const canCure = isPlayer && (active || s.buildup >= 15) && qty(meta.cureItem) > 0;
-      const col = k === 'burn' && s.azure ? '#62e8ff' : meta.color;
-      htmlParts.push(
-        `<div class="st-chip${active ? ' afflicted' : ''}${hasBuff ? ' buff' : ''}${canCure ? ' curable' : ''}" style="color:${col};background:${meta.bg}"${
-          isPlayer ? ` data-cure="${escapeHtml(meta.cureItem)}"` : ''
-        }><b>${escapeHtml(meta.kanji)}</b><small>${escapeHtml(label)}</small>${
-          canCure ? `<button type="button" data-cure="${escapeHtml(meta.cureItem)}">علاج ${qty(meta.cureItem)}</button>` : ''
-        }<em><i style="width:${pct.toFixed(0)}%;background:${col}"></i></em></div>`
-      );
-    }
-    const html = htmlParts.join('');
-    if (isPlayer) {
-      if (html !== pStatSig) {
-        pStatSig = html;
-        el.innerHTML = html;
-        el.hidden = !html;
-      }
-    } else if (html !== eStatSig) {
-      eStatSig = html;
-      el.innerHTML = html;
-      el.hidden = !html;
-    }
-  }
-
-  function inflictPlayerStatus(kind: StatusKind, amount: number, opts?: { azure?: boolean; bypassWet?: boolean }) {
-    if (me.dead || me.inv > 0) return;
-    if (kind === 'terror' && me.umbrella?.formId === 'umbrella_lilac') return;
-    if (kind === 'burn' && swim && !opts?.bypassWet) {
-      return;
-    }
-    const wetMul = kind === 'lightning' && (swim || dive) ? 1.35 : 1;
-    const relicRes =
-      (kind === 'terror' ? (hasRelic('terror_wraith') ? 0.7 : 1) * (hasRelic('mb_temple') ? 0.8 : 1) * (hasRelic('mboss_kokuen') ? 0.75 : 1) : 1) *
-      (kind === 'lightning' ? (hasRelic('storm_caller') ? 0.75 : 1) * (hasRelic('mb_temple') ? 0.8 : 1) : 1) *
-      (kind === 'poison' ? (hasRelic('mboss_namikage') ? 0.8 : 1) * (hasRelic('mboss_takehara') ? 0.7 : 1) : 1) *
-      (kind === 'burn' ? (hasRelic('mboss_kagaribi') ? 0.75 : 1) : 1);
-    const res = applyStatusBuildup(me.statuses, kind, amount * wetMul * relicRes, 1, { azure: opts?.azure });
-    if (res.triggered) {
-      const meta = STATUS_META[kind];
-      burst(P.position.clone().setY(P.position.y + 1.2), kind === 'lightning' ? 2100 : kind === 'terror' ? 95 : 220, 0.1, meta.hex);
-      if (kind === 'terror') {
-        say('怖 ابتلعك الرعب المميت!', 2.6);
-        spawnSlashWave(P.position, 3.8, 0xc874ff, 1.0);
-        sound(55, 0.8);
-        me.hp = 0;
-        die('ابتلعك الرعب القاتل (استخدم مُسكّن الرعب قبل امتلاء الشريط)');
-        return;
-      }
-      if (kind === 'lightning') {
-        me.stun = Math.max(me.stun, 0.8);
-        me.a = null;
-        spawnLightningBolt(P.position.clone().setY(P.position.y + 3.2), P.position.clone().setY(P.position.y + 0.9), 0x5ce8ff);
-        say(`⚡ أُصبت بالصعق! (${meta.playerNote})`, 2.0);
-      } else if (kind === 'burn') {
-        say(`炎 أُصبت بالاحتراق! (${meta.playerNote})`, 2.0);
-      } else if (kind === 'poison') {
-        say(`毒 أُصبت بالتسمم! (${meta.playerNote})`, 2.0);
-      }
-    }
-  }
-
-  function inflictFoeStatus(f: FoeMesh, kind: StatusKind, amount: number, opts?: { azure?: boolean; forceShock?: boolean }) {
-    const u = f.u;
-    if (u.dead) return;
-    // Protocol §17.7: Prevent burning Goro during his Phase 2 transition cutscene
-    if (u.type === GORO_ID && kind === 'burn' && u.phaseTransition) return;
-    const isAzure = !!opts?.azure;
-    const resist = opts?.forceShock ? Math.max(1, getEnemyResist(u.type, kind, isAzure)) : getEnemyResist(u.type, kind, isAzure);
-    if (resist <= 0) {
-      const now = performance.now();
-      if (now - lastImmuneMsg > 1200) {
-        lastImmuneMsg = now;
-        say(`${u.y.n}: مناعة ضد ${STATUS_META[kind].name}!`, 1.0);
-      }
-      return;
-    }
-    const res = applyStatusBuildup(u.statuses, kind, amount, resist, { azure: isAzure, isBoss: !!u.y.boss });
-    if (kind === 'burn' && isAzure) {
-      u.burnAzure = true;
-      u.burn = Math.max(u.burn || 0, u.statuses.burn.active);
-    }
-    if (res.triggered) {
-      const pt = f.position.clone().setY(f.position.y + 1.2 * f.scale.y);
-      burst(pt, kind === 'lightning' ? 2000 : kind === 'terror' ? 130 : 280, 0.1, STATUS_META[kind].hex);
-      if (kind === 'burn') {
-        u.burn = Math.max(u.burn || 0, u.statuses.burn.active);
-        u.burnAzure = isAzure;
-        const isBeast = u.type === 'oni' || u.type === 'mb_north' || u.type === 'rare_oni_hollow';
-        if (isBeast || isAzure) {
-          u.hurt = Math.max(u.hurt, isBeast ? 1.2 : 0.75);
-          u.a = null;
-          u.queue = [];
-        }
-        say(`炎 ${isAzure ? 'احتراق مقدس' : 'احتراق'} أصاب ${u.y.n}!`, 1.2);
-      } else if (kind === 'poison') {
-        say(`毒 تسمّم ${u.y.n}! ضعف هجومه -18٪`, 1.2);
-      } else if (kind === 'terror') {
-        spawnSlashWave(f.position, 3.0, 0xcc78ff, 1.0);
-        sound(85, 0.5);
-        if (!u.y.boss && u.hp <= u.y.hp * 0.45) {
-          u.hp = 1;
-          broke(u);
-          say(`怖 صدمة الرعب سحقت روح ${u.y.n}!`, 1.6);
-        } else {
-          applyFoeHpDamage(f, u.y.hp * (u.y.boss ? 0.18 : 0.35), {
-            applyVuln: false,
-            allowBroken: true,
-            afterHpChange: () => {
-              addPo(u, (u.y.boss ? 42 : 65) * u.y.pm);
-              u.hurt = Math.max(u.hurt, 1.1);
-            },
-          });
-          say(`怖 الرعب زلزل روح ${u.y.n}!`, 1.4);
-        }
-      } else if (kind === 'lightning') {
-        u.shock = Math.max(u.shock, u.y.boss ? 2.2 : 3.2);
-        u.hurt = Math.max(u.hurt, 1.4);
-        u.staggerKind = 'shock';
-        u.a = null;
-        u.queue = [];
-        spawnLightningBolt(pt.clone().add(V(0, 2.2, 0)), pt, 0x5ce8ff);
-        say(`⚡ ${u.y.n} مصعوق بالكامل! ضرر +25٪`, 1.3);
-      }
-    }
-  }
-
-  function updateStatuses(dt: number) {
-    // Tick player status effects
-    const pPos = P.position;
-    if (swim && me.statuses.burn.active > 0) {
-      me.statuses.burn.active = 0;
-      me.statuses.burn.buildup = 0;
-      say('أطفأ الماء الاحتراق عنك!', 1.2);
-      burst(pPos.clone().setY(pPos.y + 1.1), 400, 0.04, 0x9ce8ff);
-    } else if (
-      !arenaSession &&
-      (me.statuses.burn.active > 0 || me.statuses.burn.buildup > 0) &&
-      Math.hypot(pPos.x - HOMURA_QUENCH_POS[0], pPos.z - HOMURA_QUENCH_POS[2]) < HOMURA_QUENCH_RAD &&
-      Math.abs(pPos.y - qBaseY) < 1.6
-    ) {
-      me.statuses.burn.active = 0;
-      me.statuses.burn.buildup = 0;
-      say('💧 أطفأ حوض تبريد الحداد الاحتراق عنك!', 1.2);
-      burst(pPos.clone().setY(pPos.y + 1.0), 540, 0.06, 0x72dcff);
-      sound(460, 0.12);
-    }
-    for (const k of STATUS_ORDER) {
-      const s = me.statuses[k];
-      if (s.resistBuff > 0) s.resistBuff = Math.max(0, s.resistBuff - dt);
-      if (s.active > 0) {
-        s.active = Math.max(0, s.active - dt);
-        s.tick -= dt;
-        if (!me.dead) {
-          if (k === 'burn') {
-            me.hp -= 5.2 * dt;
-            if (s.tick <= 0) {
-              s.tick = 0.28;
-              emitParticles(pPos.clone().setY(pPos.y + 1.1), s.azure ? 0x62e8ff : 0xff6a18, 3.2);
-            }
-          } else if (k === 'poison') {
-            me.hp -= 2.8 * dt;
-            if (s.tick <= 0) {
-              s.tick = 0.45;
-              emitParticles(pPos.clone().setY(pPos.y + 1.0), 0x6ee040, 2.5);
-            }
-          } else if (k === 'lightning') {
-            me.hp -= 1.2 * dt;
-            if (s.tick <= 0) {
-              s.tick = 0.35;
-              const bp = pPos.clone().setY(pPos.y + 1.2);
-              spawnLightningBolt(bp, bp.clone().add(V((Math.random() - 0.5) * 0.8, 0.6, (Math.random() - 0.5) * 0.8)), 0x5ce8ff);
-            }
-          }
-          if (me.hp <= 0) {
-            die(k === 'burn' ? 'استُنزفت صحتك بفعل الاحتراق' : k === 'poison' ? 'استُنزفت صحتك بفعل التسمم' : 'قضى عليك الصعق الكهربائي');
-            break;
-          }
-        }
-      } else if (s.buildup > 0) {
-        const decay = STATUS_META[k].decayRate * (k === 'burn' && swim ? 3 : 1);
-        s.buildup = Math.max(0, s.buildup - decay * dt);
-      }
-    }
-
-    // Screen edge tint overlay driven by highest-priority active status (or terror buildup > 50%)
-    const stfxEl = $('stfx');
-    let edgeKind: StatusKind | '' = '';
-    if (me.statuses.terror.buildup >= 50) edgeKind = 'terror';
-    else if (me.statuses.lightning.active > 0) edgeKind = 'lightning';
-    else if (me.statuses.burn.active > 0) edgeKind = 'burn';
-    else if (me.statuses.poison.active > 0) edgeKind = 'poison';
-    setHidden(stfxEl, !edgeKind);
-    if (stfxEl && stfxEl.className !== edgeKind) stfxEl.className = edgeKind;
-
-    renderStatusBar($('pstat'), me.statuses, true);
-
-    // Tick enemy status effects
-    for (const f of foes) {
-      const u = f.u;
-      if (u.dead) continue;
-      for (const k of STATUS_ORDER) {
-        const s = u.statuses[k];
-        if (s.active > 0) {
-          s.active = Math.max(0, s.active - dt);
-          s.tick -= dt;
-          if (k === 'burn') {
-            const isAzure = !!s.azure;
-            const bRate = isAzure ? 1.55 : 1;
-            const isBeast = u.type === 'oni' || u.type === 'mb_north' || u.type === 'rare_oni_hollow';
-            dmg(f, (u.y.boss ? 2.6 : isBeast ? 7.2 : 4.8) * bRate * dt, (isAzure ? 6 : 1.5) * dt, false);
-            u.burn = s.active;
-            if (s.tick <= 0) {
-              s.tick = 0.25;
-              emitParticles(f.position.clone().setY(f.position.y + 1.15 * f.scale.y), isAzure ? 0x62e8ff : 0xff6a18, 3.2);
-            }
-          } else if (k === 'poison') {
-            const pDmg = (u.y.boss ? 2.2 : 3.4) + u.y.hp * 0.012;
-            dmg(f, pDmg * dt, 1.8 * dt, false);
-            if (s.tick <= 0) {
-              s.tick = 0.45;
-              emitParticles(f.position.clone().setY(f.position.y + 1.15 * f.scale.y), 0x6ee040, 2.5);
-            }
-          } else if (k === 'lightning') {
-            dmg(f, (u.y.boss ? 1.8 : 2.8) * dt, 2.5 * dt, false);
-            if (s.tick <= 0) {
-              s.tick = 0.35;
-              const bp = f.position.clone().setY(f.position.y + 1.2 * f.scale.y);
-              spawnLightningBolt(bp, bp.clone().add(V((Math.random() - 0.5) * 0.9, 0.65, (Math.random() - 0.5) * 0.9)), 0x5ce8ff);
-            }
-          }
-        } else if (s.buildup > 0) {
-          s.buildup = Math.max(0, s.buildup - STATUS_META[k].decayRate * 0.55 * dt);
-        }
-      }
-    }
-  }
-
-  const guardDown = () => {
-    if (paused || externalPause || titleMode || me.dead) return;
-    if (h > 0.12 && !has('mid_air_deflect')) {
-      const nowMs = performance.now();
-      if (nowMs - lastAirGuardMsg > 1200) {
-        lastAirGuardMsg = nowMs;
-        say('تحتاج مهارة «الصدّ الجوي» للصدّ أثناء القفز', 0.95);
-      }
-      return;
-    }
-    const canAirCancel = !!(h > 0.12 && has('mid_air_deflect') && me.a && !me.a.k.kill && me.a.t >= me.a.k.w + me.a.k.a * 0.4);
-    if (me.stun > 0 || move || heal > 0 || roll >= 0 || (me.a && !me.a.k.kill && !canAirCancel)) {
-      if (me.stun <= 0.18 && !move && heal <= 0.18 && (roll < 0 || roll >= 0.78)) {
-        guardQ = 0.15;
-      }
-      return;
-    }
-    if (canAirCancel) {
-      me.a = null;
-      me.artSeq = null;
-    }
-    guardQ = 0;
-    const n = performance.now() / 1000;
-    const baseWin = (has('par1') ? 0.28 : 0.21) + (hasRelic('iron_dancer') ? 0.03 : 0);
-    // Only consecutive successful deflects (which reset me.last = -9 in hitPlayer) retain full window;
-    // rapid empty taps within 0.48s receive the shrunk anti-spam window.
-    me.win = n - me.last < 0.48 ? 0.07 : baseWin;
-    me.last = n;
-    me.since = 0;
-    if (me.umbrella && me.umbrella.spinCd <= 0) {
-      const fId = me.umbrella.formId;
-      me.umbrella.spinCd = 0.36;
-      me.since = 0;
-      me.win = fId === 'umbrella_magnet' ? 0.38 : fId === 'umbrella_lilac' ? 0.35 : 0.28;
-      me.last = performance.now() / 1000;
-      spawnSlashWave(P.position.clone().addScaledVector(fwd(), 0.7), 1.65, fId === 'umbrella_lilac' ? 0xc068ff : fId === 'umbrella_magnet' ? 0x5aa8ff : 0x9ec0e0, 1.05, Math.PI / 2);
-      sound(860, 0.08);
-      return;
-    }
-    me.block = true;
-    $('block').classList.add('on');
-  };
-  const guardUp = () => {
-    guardQ = 0;
-    me.block = false;
-    $('block').classList.remove('on');
-  };
+  const combatActionsCtrl = createCombatActionsController({
+    getEl: (id) => document.getElementById(id),
+    getSave: () => sv,
+    getPlayer: () => me,
+    getCurTool: () => cur,
+    setCurTool: (idx) => {
+      cur = idx;
+    },
+    isToolActive: () => !!tool,
+    getHeight: () => h,
+    getRoll: () => roll,
+    getHeal: () => heal,
+    getStamina: () => stam,
+    getSpirit: () => spirit,
+    isMoving: () => !!move,
+    isOnLedgeOrClimb: () => !!(ledge || climb),
+    isPaused: () => paused,
+    isExternalPause: () => externalPause,
+    isTitleMode: () => titleMode,
+    isTraining: () => arenaSession?.mode === 'training',
+    hasSkill: (id) => has(id),
+    hasRelic: (id) => hasRelic(id),
+    getGuardQ: () => guardQ,
+    setGuardQ: (val) => {
+      guardQ = val;
+    },
+    getActiveArtId: () => activeArtId(),
+    tryUmbrellaSpinDeflect: () => umbrellaCtrl.trySpinDeflect(),
+    releaseUmbrella: () => umbrellaCtrl.releaseUmbrella(),
+    faceNearestTarget: () => {
+      const e = target || near();
+      if (e && e.position.distanceTo(P.position) < 20) face2(e);
+    },
+    setSneak: (v) => setSneak(v),
+    useCombatArt: (opts) => useCombatArt(opts),
+    flashSpDeny: (id) => flashSpDeny(id),
+    burstPlayer: (freq, pwr, col) => burst(P.position.clone().setY(P.position.y + 1.0), freq, pwr, col),
+    hud: () => hud(),
+    persist: () => persist(),
+    sound: (freq, duration) => sound(freq, duration),
+    say: (text, dur) => say(text, dur),
+  });
+  const { guardDown, guardUp, swapNinjutsu, swapCombatArt, pressCombatArt, releaseCombatArt, releaseTool, swap } = combatActionsCtrl;
 
   const registerDeflectChain = (pt: T.Vector3, freqBase = 1860): number => {
     const nowSec = performance.now() / 1000;
@@ -2584,8 +2101,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.spearPull = null;
     me.ninjutsuReady = null;
     me.bestowalBlade = 0;
-    nBuffSig = '';
-    $('nbuff').hidden = true;
+    resetNinjutsuBuffSig();
     me.flameBlade = 0;
     me.flameAzure = false;
     me.counter = 0;
@@ -2596,9 +2112,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     guardQ = artQ = 0;
     strikeQ = null;
     resetStatusState(me.statuses);
-    pStatSig = '';
-    eStatSig = '';
-    $('stfx').hidden = true;
+    resetStatusSigs();
     refill();
   };
 
@@ -2625,16 +2139,55 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     guardUp();
   };
 
-  const closeAllPanels = () => {
-    $('tree').hidden = true;
-    $('prosth').hidden = true;
-    $('loot').hidden = true;
-    $('map').hidden = true;
-    $('dlg').hidden = true;
-    $('qlog').hidden = true;
-    $('lore').hidden = true;
-    $('dojo').hidden = true;
-  };
+  const modalCtrl = createModalController({
+    getEl: (id) => document.getElementById(id),
+    getSettings: () => settings,
+    setSettings: (next) => {
+      settings = next;
+    },
+    setVolume: (vol01) => audio.setVolume(vol01),
+    getExternalPause: () => externalPause,
+    getPaused: () => paused,
+    setPaused: (v) => setPaused(v),
+    isTitleMode: () => titleMode,
+    onPauseRequest: options.onPauseRequest,
+    onFullscreenChanged: options.onFullscreenChanged,
+    onSay: (text, dur) => say(text, dur),
+    onDeleteActiveSave: () => {
+      deleteSlotSave(activeSlot);
+    },
+    onReturnTitle: options.onReturnTitle,
+  });
+  const { closeAllPanels, hasAnyModalOpen, closeTopModal, applyUiStyle, bindUtilityButtons } = modalCtrl;
+  let unbindUtilityButtons = () => {};
+
+  const hudCtrl = createHudController({
+    getEl: (id) => document.getElementById(id),
+    getSave: () => sv,
+    getCurTool: () => cur,
+    getToolActive: () => !!tool,
+    getHeight: () => h,
+    getSpirit: () => spirit,
+    isTraining: () => arenaSession?.mode === 'training',
+    getActiveArtId: () => activeArtId(),
+    getPlayer: () => ({
+      umbrella: me.umbrella,
+      abductionReady: me.abductionReady,
+      spearPull: me.spearPull,
+      sabimaruCombo: me.sabimaruCombo,
+      raven: me.raven,
+      ninjutsuReady: me.ninjutsuReady,
+      bestowalBlade: me.bestowalBlade,
+      x: P.position.x,
+      y: P.position.y,
+      z: P.position.z,
+    }),
+    setRigVisibility: (fn) => RIG.forEach((g, i) => (g.visible = fn(i))),
+    getSmokeZones: () => smokeZones,
+    getFoes: () => foes,
+    syncEmblemHud: () => syncEmblemHud(),
+  });
+  const { hud, renderNinjutsuBuffs, resetNinjutsuBuffSig } = hudCtrl;
 
   const clearTouchInput = () => {
     mid = lid = null;
@@ -2667,8 +2220,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   };
 
   const setPaused = (v: boolean) => {
-    paused = v;
-    if (v) clearTouchInput();
+    paused = v || externalPause;
+    if (paused) clearTouchInput();
   };
 
   const activeQuestIds = () => Object.keys(QUESTS).filter((id) => (sv.q[id] || 0) === 1);
@@ -2858,46 +2411,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   box(dojoGroup, 11.4, 0.55, 0.7, 0x8e2018, 0, 6.2, -ARENA_R - 1.5);
   box(dojoGroup, 9.6, 0.36, 0.45, 0x1c181a, 0, 5.1, -ARENA_R - 1.5);
 
-  type DojoPattern = 'free' | 'parry' | 'mikiri' | 'sweep' | 'lightning';
-  interface StorySnapshot {
-    x: number;
-    y: number;
-    z: number;
-    rotY: number;
-    yaw: number;
-    pitch: number;
-    hp: number;
-    po: number;
-    spirit: number;
-    emblemBank: number;
-    buffA: number;
-    buffD: number;
-    inv: number;
-    statuses: StatusState;
-  }
-  interface ArenaSession {
-    mode: 'training' | 'rematch' | 'gauntlet';
-    drill?: TrainingDrillDef;
-    bossId?: string;
-    gauntlet?: GauntletDef;
-    roundIdx: number;
-    progress: number;
-    timer: number;
-    pattern: DojoPattern;
-    snapshot: StorySnapshot;
-    foe: FoeMesh | null;
-    respawnT: number;
-    transitionT: number;
-    ended: boolean;
-  }
+  type ArenaSession = ArenaSessionBase<FoeMesh>;
 
   let arenaSession: ArenaSession | null = null;
-
-  const cloneStatuses = (src: StatusState): StatusState => {
-    const out = createStatusState();
-    for (const k of STATUS_ORDER) out[k] = { ...src[k] };
-    return out;
-  };
 
   const captureSnapshot = (): StorySnapshot => ({
     x: P.position.x,
@@ -2916,33 +2432,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     statuses: cloneStatuses(me.statuses),
   });
 
-  const removeArenaFoe = () => {
-    if (!arenaSession?.foe) return;
-    const af = arenaSession.foe;
-    simTimers.clearOwner(af.u);
-    const idx = foes.indexOf(af);
-    if (idx >= 0) foes.splice(idx, 1);
-    if (af.u.aimLine) S.remove(af.u.aimLine);
-    if (target === af) lock(null);
-    S.remove(af);
-    arenaSession.foe = null;
-  };
-
-  const spawnArenaFoe = (type: string) => {
-    if (!arenaSession) return;
-    removeArenaFoe();
-    clearSpecialHazards();
-    clearArtWaves();
-    const f = foe(type, ARENA_X, ARENA_Z - 5.2, undefined, undefined, 0);
-    f.u.st = 'chase';
-    f.u.alert = 1;
-    f.u.cd = 0.7;
-    f.rotation.y = 0;
-    foes.push(f);
-    arenaSession.foe = f;
-    lock(f);
-  };
-
   const grantRewardBundle = (r: RewardBundle) => {
     if (r.coin) sv.coin += r.coin;
     if (r.emblemBank) sv.emblemBank = Math.min(99, (sv.emblemBank || 0) + r.emblemBank);
@@ -2950,55 +2439,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       for (const [id, n] of r.items) gain(id, n);
     }
     persist();
-  };
-
-  let lastDojoBarSig = '';
-  const syncDojoBar = () => {
-    const bar = $('dojoBar');
-    if (!arenaSession) {
-      if (lastDojoBarSig !== 'hidden') {
-        lastDojoBarSig = 'hidden';
-        bar.hidden = true;
-      }
-      return;
-    }
-    let titleText = '';
-    let metaText = '';
-    let showPat = false;
-    if (arenaSession.mode === 'training') {
-      if (arenaSession.drill) {
-        titleText = `تدريب: ${arenaSession.drill.name}`;
-        metaText = `${arenaSession.progress} / ${arenaSession.drill.goal} · ${formatArenaTime(arenaSession.timer)} · موارد مجانية`;
-      } else {
-        titleText = 'مبارزة حرة: المعلّم هانبي';
-        metaText = `${formatArenaTime(arenaSession.timer)} · صحة وأرواح لا تُستنزف`;
-        showPat = true;
-      }
-    } else if (arenaSession.mode === 'rematch') {
-      const bDef = REMATCH_BOSSES.find((b) => b.id === arenaSession!.bossId);
-      titleText = `إعادة الزعيم: ${bDef?.name || ''}`;
-      metaText = `الزمن: ${formatArenaTime(arenaSession.timer)} · معزول عن القصة`;
-    } else if (arenaSession.gauntlet) {
-      const g = arenaSession.gauntlet;
-      const curId = g.bosses[arenaSession.roundIdx];
-      const bDef = REMATCH_BOSSES.find((b) => b.id === curId);
-      titleText = `${g.name} (${arenaSession.roundIdx + 1}/${g.bosses.length})`;
-      metaText = `${bDef?.name || ''} · ${formatArenaTime(arenaSession.timer)}`;
-    }
-    const sig = `${titleText}|${metaText}|${showPat ? arenaSession.pattern : 'none'}`;
-    if (sig === lastDojoBarSig) return;
-    lastDojoBarSig = sig;
-    bar.hidden = false;
-    $('dojoBarTitle').textContent = titleText;
-    $('dojoBarMeta').textContent = metaText;
-    const patWrap = $('dojoPatBtns');
-    patWrap.hidden = !showPat;
-    if (showPat) {
-      patWrap.querySelectorAll('button').forEach((b) => {
-        const bt = b as HTMLButtonElement;
-        bt.classList.toggle('on', bt.dataset.pat === arenaSession!.pattern);
-      });
-    }
   };
 
   const clearMovementAndInput = () => {
@@ -3034,9 +2474,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     pivot.position.y = 1;
     wasCamUnderwater = false;
     $('uw').hidden = true;
-    pStatSig = '';
-    eStatSig = '';
-    $('stfx').hidden = true;
+    resetStatusSigs();
   };
 
   const snapCameraToPlayer = () => {
@@ -3076,8 +2514,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.spearPull = null;
     me.ninjutsuReady = null;
     me.bestowalBlade = 0;
-    nBuffSig = '';
-    $('nbuff').hidden = true;
+    resetNinjutsuBuffSig();
     foes.forEach((f) => {
       if (f.u.ally && f.u.ally > 0) {
         f.u.ally = 0;
@@ -3114,57 +2551,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     w.applyAtmosphere(false, false, false);
   };
 
-  const enterArena = (
-    mode: ArenaSession['mode'],
-    opts: { drill?: TrainingDrillDef; bossId?: string; gauntlet?: GauntletDef }
-  ) => {
-    closeAllPanels();
-    $('death').hidden = true;
-    setPaused(false);
-    const snap = arenaSession ? arenaSession.snapshot : captureSnapshot();
-    if (arenaSession) removeArenaFoe();
-    arenaSession = {
-      mode,
-      drill: opts.drill,
-      bossId: opts.bossId,
-      gauntlet: opts.gauntlet,
-      roundIdx: 0,
-      progress: 0,
-      timer: 0,
-      pattern: opts.drill ? opts.drill.pattern : 'free',
-      snapshot: snap,
-      foe: null,
-      respawnT: 0,
-      transitionT: 0,
-      ended: false,
-    };
-    resetPlayerForArena();
-    if (mode === 'training') {
-      spawnArenaFoe('training_dummy');
-      say(opts.drill ? `${opts.drill.name}: ${opts.drill.hint}` : 'مبارزة حرة مع هانبي! لا تخسر الصحة ولا الأرواح', 3.2);
-    } else if (mode === 'rematch' && opts.bossId) {
-      spawnArenaFoe(opts.bossId);
-      const bDef = REMATCH_BOSSES.find((b) => b.id === opts.bossId);
-      say(`إعادة المواجهة: ${bDef?.name || ''}`, 2.4);
-    } else if (mode === 'gauntlet' && opts.gauntlet) {
-      spawnArenaFoe(opts.gauntlet.bosses[0]);
-      say(`سلسلة القوة — الجولة 1/${opts.gauntlet.bosses.length}`, 2.4);
-    }
-    syncDojoBar();
-    hud();
-  };
-
-  const exitArena = (openMenu = false) => {
-    if (!arenaSession) {
-      if (openMenu) dojoUI.openDojo(true);
-      return;
-    }
-    const snap = arenaSession.snapshot;
-    removeArenaFoe();
+  const restorePlayerFromSnapshot = (snap: StorySnapshot) => {
     simTimers.clearAll();
-    clearSpecialHazards();
-    clearArtWaves();
-    arenaSession = null;
     clearMovementAndInput();
     P.position.set(snap.x, snap.y, snap.z);
     P.rotation.y = snap.rotY;
@@ -3195,8 +2583,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.spearPull = null;
     me.ninjutsuReady = null;
     me.bestowalBlade = 0;
-    nBuffSig = '';
-    $('nbuff').hidden = true;
+    resetNinjutsuBuffSig();
     me.flameBlade = 0;
     me.flameAzure = false;
     me.sweepReady = null;
@@ -3215,86 +2602,9 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     syncWorldPostBossSpawns();
     $('death').hidden = true;
     $('loot').hidden = true;
-    syncDojoBar();
-    hud();
-    if (openMenu) dojoUI.openDojo(true);
-    else setPaused(false);
   };
 
-  const retryArena = () => {
-    if (!arenaSession) return;
-    enterArena(arenaSession.mode, {
-      drill: arenaSession.drill,
-      bossId: arenaSession.bossId,
-      gauntlet: arenaSession.gauntlet,
-    });
-  };
-
-  const completeDrill = (drill: TrainingDrillDef, elapsed: number) => {
-    if (!arenaSession || arenaSession.ended) return;
-    arenaSession.ended = true;
-    const tr = ensureTraining(sv);
-    const first = !tr.completedDrills.includes(drill.id);
-    if (first) tr.completedDrills.push(drill.id);
-    if (tr.drillBest[drill.id] === undefined || elapsed < tr.drillBest[drill.id]) {
-      tr.drillBest[drill.id] = elapsed;
-    }
-    let rewNote = 'تم تحديث الرقم القياسي إن كان أسرع!';
-    if (!tr.claimedRewards.includes(drill.id)) {
-      tr.claimedRewards.push(drill.id);
-      grantRewardBundle(drill.reward);
-      rewNote = `مكافأة الإكمال: ${drill.reward.label}`;
-    } else {
-      persist();
-    }
-    const grade = gradeForTime(elapsed, drill.targetSec);
-    sound(1320, 0.45);
-    panel(
-      `اكتمل التدريب: ${drill.name}`,
-      [
-        [drill.icon, `الزمن: ${formatArenaTime(elapsed)}`, `التقييم: ${grade} (الهدف ${formatArenaTime(drill.targetSec * 0.78)})`],
-        ['賞', first ? 'إنجاز جديد!' : 'إعادة متقنة', rewNote],
-      ],
-      [
-        ['إعادة الدرس', () => { $('loot').hidden = true; retryArena(); }],
-        ['قاعة التدريب', () => { $('loot').hidden = true; exitArena(true); }],
-        ['العودة للعالم', () => { $('loot').hidden = true; exitArena(false); }],
-      ]
-    );
-  };
-
-  const recordDrillEvent = (kind: 'parry' | 'mikiri' | 'sweep' | 'lightning' | 'art' | 'tool') => {
-    if (!arenaSession || arenaSession.mode !== 'training' || arenaSession.ended) return;
-    const tr = ensureTraining(sv);
-    if (kind === 'parry') tr.totalParries++;
-    else if (kind === 'mikiri') tr.totalMikiri++;
-    else if (kind === 'sweep') tr.totalSweeps++;
-    else if (kind === 'lightning') tr.totalReversals++;
-    persist();
-    const d = arenaSession.drill;
-    if (!d) return;
-    const match =
-      (kind === 'parry' && d.id === 'parry_basics') ||
-      (kind === 'mikiri' && d.id === 'mikiri_drill') ||
-      (kind === 'sweep' && d.id === 'sweep_drill') ||
-      (kind === 'lightning' && d.id === 'lightning_drill') ||
-      (kind === 'art' && d.id === 'art_lesson') ||
-      (kind === 'tool' && d.id === 'tool_lesson');
-    if (match) {
-      arenaSession.progress++;
-      sound(1180, 0.14);
-      say(`${d.name}: ${arenaSession.progress}/${d.goal}`, 0.95);
-      syncDojoBar();
-      if (arenaSession.progress >= d.goal) {
-        completeDrill(d, arenaSession.timer);
-      }
-    }
-  };
-
-  const updateArena = (dt: number) => {
-    if (!arenaSession) return;
-    if (!arenaSession.ended) arenaSession.timer += dt;
-    // Softly keep player inside the stone ring boundary and slide along edge
+  const clampPlayerToArenaBoundary = () => {
     const dx = P.position.x - ARENA_X;
     const dz = P.position.z - ARENA_Z;
     const distR = Math.hypot(dx, dz);
@@ -3309,37 +2619,55 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
         vz -= vn * nz;
       }
     }
-    // Keep training partner immortal & safe HP/emblems during training
-    if (arenaSession.mode === 'training') {
-      if (me.hp < me.max) me.hp = me.max;
-      if (spirit < maxSp()) {
-        spirit = maxSp();
-        sv.emblems = spirit;
-      }
-      if (arenaSession.foe && arenaSession.foe.u.hp < 40 && !arenaSession.foe.u.dead) {
-        arenaSession.foe.u.hp = arenaSession.foe.u.y.hp;
-      }
-      if (arenaSession.respawnT > 0) {
-        arenaSession.respawnT -= dt;
-        if (arenaSession.respawnT <= 0) {
-          spawnArenaFoe('training_dummy');
-          say('عاد المعلّم هانبي للاستعداد!', 1.0);
-        }
-      }
-    }
-    // Gauntlet next-boss transition
-    if (arenaSession.mode === 'gauntlet' && arenaSession.transitionT > 0 && arenaSession.gauntlet) {
-      arenaSession.transitionT -= dt;
-      if (arenaSession.transitionT <= 0) {
-        const nextId = arenaSession.gauntlet.bosses[arenaSession.roundIdx];
-        resetPlayerForArena();
-        spawnArenaFoe(nextId);
-        const bDef = REMATCH_BOSSES.find((b) => b.id === nextId);
-        say(`الجولة ${arenaSession.roundIdx + 1}/${arenaSession.gauntlet.bosses.length}: ${bDef?.name || ''}`, 2.5);
-      }
-    }
-    syncDojoBar();
   };
+
+  const maintainTrainingPlayer = () => {
+    if (me.hp < me.max) me.hp = me.max;
+    if (spirit < maxSp()) {
+      spirit = maxSp();
+      sv.emblems = spirit;
+    }
+  };
+
+  const {
+    syncDojoBar,
+    enterArena,
+    exitArena,
+    retryArena,
+    recordDrillEvent,
+    updateArena,
+  } = createArenaController<FoeMesh>({
+    arenaX: ARENA_X,
+    arenaZ: ARENA_Z,
+    arenaR: ARENA_R,
+    scene: S,
+    player: P,
+    foes,
+    sv,
+    $,
+    getSession: () => arenaSession,
+    setSession: (s) => { arenaSession = s; },
+    getTarget: () => target,
+    lock,
+    clearOwnerTimers: (owner) => simTimers.clearOwner(owner),
+    clearSpecialHazards: () => clearSpecialHazards(),
+    clearArtWaves,
+    spawnFoe: (type, x, z) => foe(type, x, z, undefined, undefined, 0),
+    grantRewardBundle,
+    persist,
+    sound,
+    say,
+    panel,
+    closeAllPanels,
+    setPaused,
+    hud: () => hud(),
+    openDojo: (open) => dojoUI.openDojo(open),
+    captureSnapshot,
+    resetPlayerForArena,
+    restoreSnapshot: restorePlayerFromSnapshot,
+    clampPlayerBoundary: clampPlayerToArenaBoundary,
+    maintainTrainingPlayer,
+  });
 
   const dojoUI = createDojoUI({
     sv,
@@ -3374,21 +2702,20 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   for (const x of [0.09, 0.17]) cyl(RIG[4], 0.035, 0.035, 0.22, 0xaa2a20, x, -0.28, 0.04);
   // [5] Loaded Umbrella (compact folded bracer + expandable player-mounted canopy dome)
   cyl(RIG[5], 0.055, 0.075, 0.36, 0x707a84, 0.09, -0.3, 0.05);
-  const umbrellaMat = new T.MeshStandardMaterial({ color: 0x687684, roughness: 0.45, metalness: 0.55, side: T.DoubleSide });
-  const umbrellaRimMat = new T.MeshStandardMaterial({ color: 0xc2d0dc, roughness: 0.35, metalness: 0.7, emissive: 0x16202b, emissiveIntensity: 0.6 });
-  const umbrellaDome = new T.Group();
-  umbrellaDome.position.set(0, 1.24, 0.62);
-  umbrellaDome.rotation.x = Math.PI / 2;
-  umbrellaDome.visible = false;
-  const umbCanopy = new T.Mesh(new T.ConeGeometry(1.18, 0.42, 10, 1, true), umbrellaMat);
-  umbCanopy.position.y = 0.12;
-  const umbRim = new T.Mesh(new T.TorusGeometry(1.16, 0.045, 6, 16), umbrellaRimMat);
-  umbRim.rotation.x = Math.PI / 2;
-  umbRim.position.y = -0.08;
-  const umbKnob = new T.Mesh(new T.CylinderGeometry(0.14, 0.14, 0.12, 8), umbrellaRimMat);
-  umbKnob.position.y = 0.34;
-  umbrellaDome.add(umbCanopy, umbRim, umbKnob);
-  pivot.add(umbrellaDome);
+  const umbrellaCtrl = createUmbrellaController({
+    pivot,
+    getPlayer: () => me,
+    getPlayerPos: () => P.position,
+    getForward: () => fwd(),
+    getAimTarget: () => target || near(),
+    isVisualBlocked: () => roll >= 0 || !!ledge || !!climb || swim,
+    guardUp: () => guardUp(),
+    strike: (kind) => strike(kind),
+    hud: () => hud(),
+    spawnSlashWave: (pt, radius, col, alpha, tilt) => spawnSlashWave(pt, radius, col, alpha, tilt),
+    sound: (freq, duration) => sound(freq, duration),
+  });
+  const { closeUmbrella, executeProjectedForce } = umbrellaCtrl;
   // [6] Mist Raven folded feather charm
   for (let i = 0; i < 3; i++) {
     const fth = box(RIG[6], 0.06, 0.28, 0.02, i === 1 ? 0x5c3e9c : 0x221a30, 0.09 + (i - 1) * 0.045, -0.32, 0.05);
@@ -3426,7 +2753,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   const FN = 60;
   const fp3 = new Float32Array(FN * 3);
   const fl = Array.from({ length: FN }, (_, idx) => ({ t: 0, v: V(0, 0, 0), i: idx }));
-  let flameWasActive = false;
   const fg = new T.BufferGeometry();
   fg.setAttribute('position', new T.BufferAttribute(fp3, 3));
   const fireMat = new T.PointsMaterial({ color: 0xff7a1a, size: 0.32, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
@@ -3448,50 +2774,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     const idx = Math.min(sv.artCur || 0, slots.length - 1);
     const id = (slots[idx] || 'whirlwind') as CombatArtId;
     return isCombatArtUnlocked(sv, id) ? id : 'whirlwind';
-  }
-
-  function hud() {
-    const form = getActiveToolForm(sv, cur);
-    const tCost = toolFormCost(sv, form);
-    const isTrain = arenaSession?.mode === 'training';
-    $('tool').textContent = me.umbrella
-      ? `إغلاق المظلة${me.umbrella.charges ? ` ★${me.umbrella.charges}` : ''}`
-      : me.abductionReady && cur === 7
-        ? 'دوامة ثانية!'
-        : me.spearPull && cur === 10
-          ? 'سحب الرمح!'
-          : me.sabimaruCombo && cur === 9
-            ? `سابي ×${me.sabimaruCombo.stage + 1}`
-            : `${form.shortName} ⚡${tCost}`;
-    $('tool').classList.toggle('air', h > 0.1);
-    $('tool').classList.toggle('no-sp', !isTrain && spirit < tCost && !me.umbrella && !(me.abductionReady && cur === 7) && !(me.spearPull && cur === 10) && !(me.sabimaruCombo && cur === 9));
-    $('tool').classList.toggle('umbrella-open', !!me.umbrella);
-    $('tool').classList.toggle('lilac', me.umbrella?.formId === 'umbrella_lilac');
-    $('tool').classList.toggle('raven-ready', !!me.raven);
-    $('tool').classList.toggle('tool-chain', !!((me.abductionReady && cur === 7) || (me.spearPull && cur === 10) || (me.sabimaruCombo && cur === 9)));
-    RIG.forEach((g, i) => (g.visible = i === cur && (i !== 2 || !!tool) && (i !== 5 || !me.umbrella) && (i !== 10 || !!tool || cur === 10)));
-    const aId = activeArtId();
-    const aDef = COMBAT_ART_MAP[aId] || COMBAT_ARTS[0];
-    const slots = sv.artSlots && sv.artSlots.length ? sv.artSlots : ['whirlwind'];
-    const artLabel = aDef.shortName || aDef.name.split(' ')[0];
-    const artCostTxt = aDef.stageCost ? ` ⚡${aDef.stageCost}×3` : aDef.cost ? ` ⚡${aDef.cost}` : '';
-    $('art').textContent = artLabel + artCostTxt;
-    $('art').classList.toggle('air', aDef.air !== 'ground' && h > 0.1);
-    $('art').classList.toggle('no-sp', !isTrain && spirit < aDef.cost);
-    $('artSwap').hidden = slots.length <= 1;
-    $('artSwap').textContent = slots.length > 1 ? `تقنية ${Math.min(sv.artCur || 0, slots.length - 1) + 1}/${slots.length}` : 'تقنية+';
-    const ninEl = $('ninSwap');
-    const ninList = unlockedNinjutsuList(sv);
-    const ninId = activeNinjutsu(sv);
-    const ninDef = ninId ? NINJUTSU_MAP[ninId] : null;
-    ninEl.hidden = ninList.length === 0;
-    if (ninDef) {
-      ninEl.textContent = `${ninDef.kanji} ${ninDef.cost}`;
-      ninEl.style.borderColor = ninDef.accent;
-      ninEl.classList.toggle('ready', !!me.ninjutsuReady);
-      ninEl.classList.toggle('no-sp', !isTrain && spirit < ninDef.cost);
-    }
-    syncEmblemHud();
   }
 
   function broke(u: FoeMesh['u'], silent = false) {
@@ -4023,8 +3305,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.spearPull = null;
     me.ninjutsuReady = null;
     me.bestowalBlade = 0;
-    nBuffSig = '';
-    $('nbuff').hidden = true;
+    resetNinjutsuBuffSig();
     me.flameBlade = 0;
     me.counter = 0;
     guardQ = artQ = 0;
@@ -4325,31 +3606,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (arenaSession?.mode === 'training' && nid === 'puppeteer') return false;
     if (nid === 'puppeteer') return isKillBlow && isPuppeteerEligible(f);
     return true;
-  };
-  const renderNinjutsuBuffs = () => {
-    const el = $('nbuff');
-    if (!el) return;
-    let bestSmoke: SmokeZone | null = null;
-    for (let i = 0; i < smokeZones.length; i++) {
-      const z = smokeZones[i];
-      if (Math.hypot(P.position.x - z.x, P.position.z - z.z) < z.rad && Math.abs(P.position.y - z.y) < 3.4) {
-        if (!bestSmoke || z.life > bestSmoke.life) bestSmoke = z;
-      }
-    }
-    let activePuppet: { ally: number; allyMax: number } | null = null;
-    for (let i = 0; i < foes.length; i++) {
-      const u = foes[i].u;
-      if (!u.dead && u.ally && u.ally > 0) {
-        activePuppet = { ally: u.ally, allyMax: u.allyMax || PUPPETEER_DUR };
-        break;
-      }
-    }
-    const html = buildNinjutsuBuffsHtml(me.bestowalBlade, bestSmoke, activePuppet);
-    if (html !== nBuffSig) {
-      nBuffSig = html;
-      el.innerHTML = html;
-      el.hidden = !html;
-    }
   };
   const noise0 = () => {
     const v = Math.hypot(vx, vz);
@@ -4664,26 +3920,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     );
   }
 
-  function swapNinjutsu() {
-    if (paused) return;
-    if (me.ninjutsuReady) {
-      say('لا يمكن تبديل النينجوتسو أثناء نافذة التفعيل!', 0.9);
-      return;
-    }
-    const list = unlockedNinjutsuList(sv);
-    if (!list.length) {
-      say('افتح تقنية نينجوتسو من قائمة التقنيات أو بهزيمة الزعماء', 1.1);
-      return;
-    }
-    const next = nextUnlockedNinjutsu(sv);
-    if (!next || !equipNinjutsu(sv, next).ok) return;
-    persist();
-    hud();
-    const def = NINJUTSU_MAP[next];
-    sound(820, 0.09);
-    say(`${def.kanji} نينجوتسو: ${def.name} (⚡${def.cost})`, 1.1);
-  }
-
   function executeNinjutsu(): boolean {
     const ready = me.ninjutsuReady;
     if (!ready || me.dead || me.stun > 0 || move || heal > 0 || roll >= 0) return false;
@@ -4942,18 +4178,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     me.a = { k: DEATH, t: 0, prev: 0, victim: v, stealthChunk: isStealthChunk };
     prey = null;
     return true;
-  }
-
-  function swapCombatArt() {
-    if (paused) return;
-    const slots = sanitizeCombatArtSlots(sv);
-    if (slots.length < 2) return;
-    sv.artCur = ((sv.artCur || 0) + 1) % slots.length;
-    persist();
-    hud();
-    const def = COMBAT_ART_MAP[activeArtId()];
-    sound(740, 0.08);
-    say(`تقنية السيف: ${def.name} (م${artLevel(sv, def.id)})`, 1.1);
   }
 
   const toDragonFangTargetInfo = (f: FoeMesh): DragonFangTargetInfo => {
@@ -5655,93 +4879,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     return true;
   }
 
-  function pressCombatArt() {
-    if (me.dead || move || ledge || climb || me.mistStance || me.lightning || paused || externalPause || titleMode) return;
-    // Prevent duplicate trigger if already charging
-    if (me.artCharge) return;
-    // Handle input-timed chaining during active chainable Combat Arts
-    if (me.a && me.a.artId && !me.a.k.kill) {
-      const aid = me.a.artId;
-      if (aid === 'praying_strikes' && (me.a.stage || 0) === 0 && me.a.t >= (me.a.chainWindow || 0.05)) {
-        me.a.chainNext = true;
-        return;
-      }
-      if (aid === 'praying_exorcism') {
-        const st = me.a.stage || 0;
-        if (st === 0 && me.a.t >= (me.a.chainWindow || 0.05)) {
-          me.a.chainNext = true;
-          return;
-        }
-        if (st === 1 && me.a.t >= (me.a.chainWindow || 0.05)) {
-          me.artCharge = { id: 'praying_exorcism', t: 0, maxT: 0.55, chargedOnce: false, lv: me.a.artLv || 1 };
-          me.a.chainNext = true;
-          return;
-        }
-      }
-      if (aid === 'spiral_cloud' && (me.a.stage || 0) < 2) {
-        const nextStage = (me.a.stage || 0) + 1;
-        if (arenaSession?.mode === 'training' || spirit >= 1) {
-          me.a.chainNext = true;
-          say(`متابعة ممر السحاب · مرحلة ${nextStage + 1}`, 0.55);
-        } else {
-          flashSpDeny('art');
-          say('تحتاج 1 رمز روح لمتابعة ممر السحاب!', 0.75);
-        }
-        return;
-      }
-    }
-    const id = activeArtId();
-    if (!isCombatArtUnlocked(sv, id) || artLevel(sv, id) <= 0) {
-      say('هذه التقنية القتالية مقفلة ولم تُكتسب بعد', 1.1);
-      return;
-    }
-    const def = COMBAT_ART_MAP[id];
-    const lv = Math.max(1, artLevel(sv, id));
-    if (id === 'dragon_flash' && def && !me.a && !tool && me.stun <= 0 && heal <= 0 && roll < 0) {
-      if (h > 0.1) {
-        say(`${def.name}: تتطلب الوقوف على الأرض`, 0.9);
-        return;
-      }
-      if (arenaSession?.mode !== 'training' && spirit < def.cost) {
-        flashSpDeny('art');
-        say(`رموز أرواح غير كافية (${spirit}/${def.cost} مطلوبة لـ${def.name})`, 1.1);
-        return;
-      }
-      if (stam < 6) return;
-      const e = target || near();
-      if (e && e.position.distanceTo(P.position) < 20) face2(e);
-      setSneak(false);
-      guardUp();
-      me.artCharge = { id: 'dragon_flash', t: 0, maxT: 0.9, chargedOnce: false, lv };
-      burst(P.position.clone().setY(P.position.y + 1.0), 1020, 0.02, 0x7ef2ff);
-      return;
-    }
-    useCombatArt();
-  }
-
-  function releaseCombatArt() {
-    if (!me.artCharge) return;
-    const ch = me.artCharge;
-    if (!isCombatArtUnlocked(sv, ch.id) || artLevel(sv, ch.id) <= 0) {
-      me.artCharge = null;
-      return;
-    }
-    me.artCharge = null;
-    const artEl = $('art');
-    artEl?.classList.remove('charging');
-    artEl?.style.removeProperty('--charge');
-    if (ch.id === 'dragon_flash') {
-      if (!me.dead && me.stun <= 0 && !move && !ledge && !climb && !tool && roll < 0 && !me.a) {
-        useCombatArt({ charged: ch.t >= 0.45, fromCharge: true });
-      }
-    } else if (ch.id === 'praying_exorcism') {
-      if (me.a && me.a.artId === 'praying_exorcism') {
-        me.a.charged = ch.t >= 0.25;
-        me.a.chainNext = true;
-      }
-    }
-  }
-
   const isBossPhaseTransitionActive = (): boolean =>
     foes.some((fo) => !fo.u.dead && (fo.u.type === TAKESHI_ID || fo.u.type === GORO_ID) && !!fo.u.phaseTransition);
 
@@ -6341,25 +5478,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (target === f) lock(null);
   }
 
-  const closeUmbrella = (keepCombo = true) => {
-    if (!me.umbrella) return;
-    const u = me.umbrella;
-    me.umbrella = null;
-    if (keepCombo && u.charges > 0) {
-      me.toolCombo = { i: 5, t: 0.95, aim: target || near(), charges: u.charges, formId: u.formId };
-    }
-    hud();
-  };
-
-  const executeProjectedForce = () => {
-    if (!me.umbrella) return;
-    const u = me.umbrella;
-    me.umbrella = null;
-    me.toolCombo = { i: 5, t: 0.9, aim: target || near(), charges: u.charges, formId: u.formId };
-    strike(0);
-  };
-
-  const triggerMistRaven = (attacker: FoeMesh | null, pt: T.Vector3, isLightning = false): boolean => {
+  const triggerMistRaven = (attacker: FoeMesh | null, _pt: T.Vector3, isLightning = false): boolean => {
     if (!me.raven) return false;
     const r = me.raven;
     if (isLightning && r.formId === 'raven_base') return false;
@@ -6416,349 +5535,46 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     return true;
   };
 
-  const handleUmbrellaBlock = (
-    attacker: FoeMesh | null,
-    kind: 'melee' | 'heavy' | 'peril1' | 'peril3' | 'peril4' | 'arrow' | 'orb' | 'flask' | 'slam' | 'slam_p2' | 'terror' | 'bolt' | 'cannon' | 'wind_blade' | 'wind_wave' | 'wind_ground' | 'ground_wave' | 'pistol',
-    pt: T.Vector3,
-    dmgVal: number
-  ): 'reflect' | 'absorb' | 'none' => {
-    if (!me.umbrella || me.dead) return 'none';
-    const umb = me.umbrella;
-    const fId = umb.formId;
-    const isLilac = fId === 'umbrella_lilac';
-    const isMagnet = fId === 'umbrella_magnet';
-    const deflecting = me.since < me.win;
-    const poMul = isMagnet ? 0.45 : isLilac ? 0.55 : 0.72;
-    const checkUmbrellaPostureBreak = () => {
-      if (me.po >= 100) {
-        closeUmbrella(false);
-        me.po = 55;
-        me.stun = 1.4;
-        guardUp();
-        say('انكسر توازنك');
-      }
-    };
-    // Perilous Slam/Sweep/Thrust attacks cannot be blocked by any umbrella; only Lilac absorbs lightning/terror.
-    if (kind === 'peril1' || kind === 'peril3') {
-      return 'none';
-    }
-    if (kind === 'peril4' || kind === 'bolt') {
-      if (!isLilac) return 'none';
-      me.hp -= dmgVal * 0.16;
-      addPo(me, 10);
-      umb.charges = Math.min(3, umb.charges + 1);
-      burst(pt, 1650, 0.1, 0xc068ff);
-      sound(1120, 0.16);
-      say('مظلة الليلك امتصّت الصاعقة! (شحنة +1)', 0.9);
-      checkUmbrellaPostureBreak();
-      hud();
-      return 'absorb';
-    }
-    if (kind === 'terror' && !isLilac) {
-      return 'none';
-    }
-    if (kind === 'orb' && !isLilac) {
-      addPo(me, (deflecting ? 12 : 20) * poMul);
-      inflictPlayerStatus('terror', deflecting ? 18 : 30);
-      burst(pt, 780, 0.06, 0xa050d0);
-      sound(420, 0.09);
-      say('المظلة العادية لا تعكس الرعب — استخدم مظلة الليلك!', 0.9);
-      checkUmbrellaPostureBreak();
-      hud();
-      return 'absorb';
-    }
-    if ((kind === 'terror' || kind === 'orb') && isLilac) {
-      umb.charges = Math.min(3, umb.charges + 1);
-      burst(pt, 1520, 0.09, 0xc068ff);
-      if (deflecting) {
-        const ch = registerDeflectChain(pt, 1980);
-        say(`صدّ الليلك! عُكست طاقة الرعب ×${ch}`, 0.95);
-        hud();
-        return kind === 'orb' ? 'reflect' : 'absorb';
-      }
-      say('مظلة الليلك صدّت الرعب! (شحنة +1)', 0.85);
-      hud();
-      return 'absorb';
-    }
-    if (deflecting) {
-      const ch = registerDeflectChain(pt, isLilac ? 1960 : isMagnet ? 1920 : 1860);
-      umb.charges = Math.min(3, umb.charges + 1);
-      if (attacker && !attacker.u.dead) {
-        addPo(attacker.u, (kind === 'heavy' ? 36 : 24) * attacker.u.y.pm);
-        if (attacker.u.po >= 100) broke(attacker.u);
-      }
-      say(`صدّ المظلة ×${ch}! (اضغط هجوم للقوة المُسقطة ★${umb.charges})`, 0.95);
-      hud();
-      return kind === 'arrow' || kind === 'orb' || kind === 'cannon' ? 'reflect' : 'absorb';
-    }
-    const basePo = kind === 'slam' || kind === 'cannon' ? 28 : kind === 'heavy' ? 22 : kind === 'arrow' ? 10 : 14;
-    addPo(me, basePo * poMul);
-    umb.charges = Math.min(3, umb.charges + 1);
-    if (kind === 'flask') inflictPlayerStatus('poison', 10);
-    burst(pt, 780, 0.06, isLilac ? 0xc068ff : isMagnet ? 0x5aa8ff : 0xc0ccd8);
-    sound(540, 0.09);
-    checkUmbrellaPostureBreak();
-    hud();
-    return 'absorb';
-  };
-
-  function hitPlayer(f: FoeMesh, a: { k: MoveKey; done?: boolean }, pt: T.Vector3) {
-    if (me.dead || me.inv > 0 || isBossPhaseTransitionActive()) return;
-    const u = f.u;
-    const k = a.k;
-    if (triggerMistRaven(f, pt, k.peril === 4)) {
-      a.done = true;
-      return;
-    }
-    const front = Math.cos(Math.atan2(f.position.x - P.position.x, f.position.z - P.position.z) - P.rotation.y) > 0.3;
-    if (me.umbrella && !k.oboroGrab && (!k.peril || k.peril === 4) && (front || me.umbrella.formId !== 'umbrella_base')) {
-      const uKind = k.peril === 4 ? 'peril4' : k.heavy ? 'heavy' : 'melee';
-      if (handleUmbrellaBlock(f, uKind, pt, k.dm) !== 'none') {
-        a.done = true;
-        return;
-      }
-    }
-    if (me.mistStance && !k.oboroGrab && !k.peril) {
-      const lv = me.mistStance.lv;
-      a.done = true;
-      me.mistStance = null;
-      me.calm = 0;
-      me.po = Math.max(0, me.po - 25);
-      addPo(u, (44 + lv * 10) * u.y.pm);
-      u.a = null;
-      u.queue = [];
-      simTimers.clearOwner(u);
-      if (u.bossAI) onBossInterrupt(u.bossAI, 'mist_stance');
-      u.hurt = Math.max(u.hurt, 1.0);
-      face2(f);
-      spawnSlashWave(P.position, 2.5, 0xb6c8ff, 1.1);
-      burst(pt, 1850, 0.12, 0xb6c8ff);
-      me.a = {
-        k: { ...ART_MOVES.mistCounter, dm: 32 + lv * 8, po: 46 + lv * 8 },
-        t: 0,
-        prev: 0,
-        artId: 'mist_guard',
-        artLv: lv,
-        pierce: 1,
-        noBounce: true,
-        hitSet: new Set(),
-      };
-      say('وقفة الضباب: صدّ مثالي وردّ قاطع!', 1.0);
-      if (u.po >= 100) broke(u);
-      return;
-    }
-    if (k.peril === 4 && (h > 0.25 || me.a?.artId === 'sakura_dance')) {
-      catchLightning(f, a, me.a?.artId === 'sakura_dance');
-      return;
-    }
-    if (roll > 0.08 && roll < 0.7 && k.peril !== 4 && !((u.type === TAKESHI_ID || u.type === GORO_ID || u.type === KUROGANE_ID || u.type === SUIGETSU_ID || u.type === KAIEN_ID || u.type === SHINOBU_ID || u.type === HOMURA_ID || u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID) && k.peril === 2)) return;
-    if (k.peril === 2 && h > 0.25) {
-      a.done = true;
-      if (tryRegisterSweepJump(me, a)) {
-        me.sweepReady = { f, t: 0.9 };
-        addPo(u, 18 * u.y.pm);
-        say('قفزة موفقة! اضغط قفز أو هجوم للركل', 0.85);
-      }
-      return;
-    }
-    a.done = true;
-    me.calm = 0;
-    const foePoisonWeak = u.statuses.poison.active > 0 ? 0.82 : 1;
-    const playerVulnMul = (me.statuses.burn.active > 0 ? 1.15 : 1) * (me.statuses.lightning.active > 0 ? 1.2 : 1);
-    const atkStatus = getEnemyAttackStatus(u.type, k.peril, u.phase);
-    const canAirBlock = h <= 0.12 || has('mid_air_deflect');
-    if (!k.peril && me.block && canAirBlock && front && me.stun <= 0) {
-      const airDeflect = h > 0.12;
-      if (me.since < me.win) {
-        const ch = registerDeflectChain(pt, airDeflect ? 1960 : 1880);
-        const chainPoMul = 1 + Math.min(0.65, (ch - 1) * (has('chain_deflect') ? 0.22 : 0.16));
-        const airPoMul = airDeflect && has('air_master') ? 1.1 : 1;
-        const sheathPoMul = u.type === TAKESHI_ID || (u.type === KAGE_ID && k.sheathDraw) ? computeTakeshiSheathDeflectPoMul(k) : 1;
-        addPo(
-          u,
-          (k.heavy ? 30 : 22) *
-            u.y.pm *
-            (has('par2') ? 1.35 : 1) *
-            (hasRelic('mboss_kasumi') ? 1.15 : 1) *
-            chainPoMul *
-            airPoMul *
-            sheathPoMul
-        );
-        if (u.type === TAKESHI_ID) {
-          u.takeshiConsecTools = 0;
-          u.takeshiConsecToolTimer = 0;
-          if (sheathPoMul > 1) {
-            burst(pt, 2500, 0.12, 0xffe488);
-            sound(2160, 0.16);
-          }
-        } else if (u.type === GORO_ID) {
-          u.goroConsecTools = 0;
-          u.goroConsecToolTimer = 0;
-        } else if (u.type === KUROGANE_ID) {
-          u.kuroganeConsecTools = 0;
-          u.kuroganeConsecToolTimer = 0;
-        } else if (u.type === SUIGETSU_ID) {
-          u.suigetsuConsecTools = 0;
-          u.suigetsuConsecToolTimer = 0;
-        } else if (u.type === KAIEN_ID) {
-          u.kaienConsecTools = 0;
-          u.kaienConsecToolTimer = 0;
-        } else if (u.type === SHINOBU_ID) {
-          u.shinobuConsecTools = 0;
-          u.shinobuConsecToolTimer = 0;
-          u.shinobuLastSlowTool = false;
-        } else if (u.type === HOMURA_ID) {
-          u.homuraConsecTools = 0;
-          u.homuraConsecToolTimer = 0;
-          // Deflecting Homura's strike heats his blade faster toward the 2s cooling window
-          const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, 14);
-          u.homuraBladeHeat = hStep.heat;
-          if (hStep.overheated) {
-            u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
-            u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
-            u.a = null;
-            u.queue = [];
-            simTimers.clearOwner(u);
-            if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
-            burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
-            sound(118, 0.34);
-            say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
-          }
-        } else if (u.type === HAYATE_ID) {
-          u.hayateConsecTools = 0;
-          u.hayateConsecToolTimer = 0;
-        } else if (u.type === OBORO_ID) {
-          u.oboroConsecTools = 0;
-          u.oboroConsecToolTimer = 0;
-        } else if (u.type === KAGE_ID) {
-          u.kageConsecTools = 0;
-          u.kageConsecToolTimer = 0;
-          if (sheathPoMul > 1) {
-            burst(pt, 2500, 0.12, 0xffe488);
-            sound(2160, 0.16);
-          }
-        }
-        addPo(me, 3);
-        me.po = Math.min(me.po, 99);
-        if (airDeflect) vy = Math.max(vy, 2.2);
-        opening(
-          f,
-          sheathPoMul > 1
-            ? '✦ إيقاع الغمد! صدّ مثالي ×2 اتزان!'
-            : airDeflect
-              ? ch >= 2
-                ? `صدّ جوي مثالي ×${ch}! اضغط هجوم للرد`
-                : 'صدّ جوي مثالي! اضغط هجوم للرد'
-              : ch >= 2
-                ? `صدّ مثالي متتابع ×${ch}! اضغط هجوم للرد`
-                : 'صدّ مثالي! اضغط هجوم للرد',
-          'parry'
-        );
-        recordDrillEvent('parry');
-        observeCombatPattern('deflect', f);
-        if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'deflected');
-        me.last = -9;
-        if (u.po >= 100) broke(u);
-        return;
-      }
-      addPo(me, (k.heavy ? 40 : 20) * (has('def1') ? 0.75 : 1) * (hasRelic('cap') ? 0.88 : 1) * (hasRelic('mboss_tetsumori') ? 0.82 : 1) * (me.statuses.lightning.active > 0 ? 1.25 : 1));
-      if (u.type === HOMURA_ID) {
-        const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, 8);
-        u.homuraBladeHeat = hStep.heat;
-        if (hStep.overheated) {
-          u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
-          u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
-          u.a = null;
-          u.queue = [];
-          simTimers.clearOwner(u);
-          if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
-          burst(f.position.clone().setY(f.position.y + 1.2 * u.y.sc), 1600, 0.14, 0xff7020);
-          sound(118, 0.34);
-          say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
-        }
-      }
-      if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'blocked');
-      if (atkStatus) {
-        const leakScale = atkStatus.kind === 'terror' || atkStatus.kind === 'lightning' ? 0.45 : 0.25;
-        inflictPlayerStatus(atkStatus.kind, atkStatus.amount * leakScale);
-      }
-      burst(pt, 700, 0.05);
-    } else if (k.peril === 4) {
-      const wetBolt = swim || dive ? 1.35 : 1;
-      const lmRes = (has('lightning_master') ? 0.65 : 1) * (hasRelic('storm_caller') ? 0.75 : 1) * (hasRelic('mb_temple') ? 0.8 : 1);
-      me.hp -= k.dm * 1.15 * foePoisonWeak * playerVulnMul * wetBolt * lmRes * (has('def2') ? 0.85 : 1) * (hasRelic('mb_gate') ? 0.92 : 1) * (me.buffD > 0 ? 0.7 : 1);
-      addPo(me, 28 * lmRes);
-      if (h > 0.15) vy = Math.min(vy, -5.8);
-      me.a = null;
-      me.artSeq = null;
-      me.artCharge = null;
-      me.shadowFallReady = null;
-      me.ninjutsuReady = null;
-      me.stun = 0.85 * lmRes;
-      spawnLightningBolt(f.position.clone().setY(f.position.y + 1.6), pt, 0x5ce8ff);
-      burst(pt, 240, 0.12, 0x6af0ff);
-      const lightningAmt = atkStatus?.kind === 'lightning' ? atkStatus.amount : 85;
-      inflictPlayerStatus('lightning', lightningAmt * lmRes);
-      say('⚡ صاعقة! اقفز واقطع في الجو لإعادتها!', 1.2);
-    } else {
-      me.hp -= k.dm * foePoisonWeak * playerVulnMul * (has('def2') ? 0.85 : 1) * (hasRelic('mb_gate') ? 0.92 : 1) * (me.buffD > 0 ? 0.7 : 1);
-      addPo(me, 15);
-      if (h > 0.15 && (k.heavy || k.peril === 1 || k.peril === 3)) {
-        vy = Math.min(vy, -5.5);
-      }
-      me.a = null;
-      me.artSeq = null;
-      me.artCharge = null;
-      me.shadowFallReady = null;
-      me.ninjutsuReady = null;
-      me.stun = 0.35;
-      burst(pt, 110, 0.07);
-      if (u.bossAI) recordBossSwingOutcome(u.bossAI, 'hit');
-      if (atkStatus) {
-        if (u.type === SHINOBU_ID && atkStatus.kind === 'poison') {
-          const cappedPoison = clampShinobuComboPoison(u.shinobuComboPoisonAccum || 0, atkStatus.amount);
-          u.shinobuComboPoisonAccum = cappedPoison.nextAccum;
-          if (cappedPoison.applied > 0) inflictPlayerStatus('poison', cappedPoison.applied);
-        } else {
-          inflictPlayerStatus(atkStatus.kind, atkStatus.amount);
-        }
-      }
-      if (k.oboroGrab) {
-        me.stun = Math.max(me.stun, 0.52);
-        shake = Math.max(shake, 0.32);
-        burst(pt, 950, 0.14, 0xc864ff);
-        sound(112, 0.28);
-        say('💀 قبضة الحارس أوبورو أمسكت بك! راوغها لا تصدّها!', 1.15);
-      }
-      if (k.anchorPull) {
-        // Pull hit player closer to Kaien safely inside arena (stopped at 2.0m)
-        const dxP = f.position.x - P.position.x;
-        const dzP = f.position.z - P.position.z;
-        const dP = Math.hypot(dxP, dzP);
-        if (dP > 2.2) {
-          const pullDist = Math.min(3.4, dP - 2.0);
-          const nx = P.position.x + (dxP / dP) * pullDist;
-          const nz = P.position.z + (dzP / dP) * pullDist;
-          if (!blocked(nx, nz, 0.35, P.position.y)) {
-            P.position.x = nx;
-            P.position.z = nz;
-            say('⚓ سحبتك سلسلة المرساة نحو أميرال المدّ كايين!', 0.95);
-          }
-        }
-      }
-    }
-    if (me.po >= 100) {
-      me.po = 55;
-      me.stun = 1.4;
-      me.a = null;
-      me.artSeq = null;
-      me.artCharge = null;
-      me.shadowFallReady = null;
-      guardUp();
-      say('انكسر توازنك');
-    }
-    if (me.hp <= 0) die();
-  }
+  const { handleUmbrellaBlock, hitPlayer } = createPlayerDefenseController({
+    P,
+    getPlayer: () => me,
+    simTimers,
+    getHeight: () => h,
+    getVy: () => vy,
+    setVy: (v) => {
+      vy = v;
+    },
+    getRoll: () => roll,
+    getShake: () => shake,
+    setShake: (v) => {
+      shake = v;
+    },
+    isSwimming: () => swim,
+    isDiving: () => dive,
+    hasSkill: has,
+    hasRelic,
+    say,
+    sound,
+    burst,
+    spawnSlashWave,
+    spawnLightningBolt,
+    addPo: (target, n) => addPo(target as typeof me | FoeMesh['u'], n),
+    broke,
+    die,
+    face2,
+    isBlocked: blocked,
+    guardUp,
+    closeUmbrella,
+    hud,
+    registerDeflectChain,
+    opening,
+    catchLightning,
+    triggerMistRaven,
+    isBossPhaseTransitionActive,
+    inflictPlayerStatus,
+    recordDrillEvent,
+    observeCombatPattern,
+  });
 
   function hitFoe(
     f: FoeMesh,
@@ -7290,7 +6106,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   };
   const allyPool: AllyCandidate[] = [];
 
-  function sense(f: FoeMesh, dt: number, d: number, to: number) {
+  function sense(f: FoeMesh, dt: number, d: number, _to: number) {
     const u = f.u;
     if (u.ally && u.ally > 0) return;
     const p = P.position;
@@ -7571,2793 +6387,73 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     die,
   });
 
-  const farPatrolAcc = new WeakMap<FoeMesh, number>();
-  function updateFoe(f: FoeMesh, dt: number) {
-    if (!f.visible) return;
-    const u = f.u;
-    const y = u.y;
-    const fp = f.position;
-    if (u.dead) {
-      if (u.aimLine) u.aimLine.visible = false;
-      u.b.rotation.x += (-1.55 - u.b.rotation.x) * dt * 4;
-      const sinkY = y.aquatic ? groundY(fp.x, fp.z) + 0.2 : u.homeY + 0.2;
-      fp.y += (sinkY - fp.y) * dt * 4;
-      return;
-    }
-    if (u.ally && u.ally > 0) {
-      if (u.aimLine) u.aimLine.visible = false;
-      u.ally -= dt;
-      u.allyCd = Math.max(0, (u.allyCd || 0) - dt);
-      u.puppeteerRise = Math.max(0, (u.puppeteerRise || 0) - dt);
-      u.cd -= dt;
-      u.hurt -= dt;
-      u.flinch -= dt;
-      if (u.ally <= 0) {
-        u.ally = 0;
-        u.allyMax = 0;
-        u.puppeteerRise = 0;
-        u.a = null;
-        u.queue = [];
-        u.dead = true;
-        u.hp = 0;
-        u.sw.visible = false;
-        if (u.sw2) u.sw2.visible = false;
-        u.sign.visible = false;
-        burst(fp.clone().setY(fp.y + 1.1 * y.sc), 420, 0.08, 0x46d8c0);
-        // Refresh nearby non-boss enemies so no stale chase target lingers after puppet dissipates
-        for (let oi = 0; oi < foes.length; oi++) {
-          const o = foes[oi];
-          if (o !== f && !o.u.dead && !o.u.y.boss && o.u.st === 'search' && Math.hypot(o.u.lx - fp.x, o.u.lz - fp.z) < 4.5) {
-            o.u.seek = Math.min(o.u.seek, 2.5);
-          }
-        }
-        return;
-      }
-      let preyFoe: FoeMesh | null = null;
-      let bestD = 26;
-      for (let oi = 0; oi < foes.length; oi++) {
-        const o = foes[oi];
-        if (o === f || o.u.dead || (o.u.ally && o.u.ally > 0)) continue;
-        const od = o.position.distanceTo(fp);
-        if (od < bestD) {
-          bestD = od;
-          preyFoe = o;
-        }
-      }
-      let wantA: Pose = GUARD;
-      let mvA = 0;
-      const aAlly = u.a;
-      if (preyFoe) {
-        const toF = Math.atan2(preyFoe.position.x - fp.x, preyFoe.position.z - fp.z);
-        if (!aAlly || aAlly.t < aAlly.k.w * 0.7) f.rotation.y = turn(f.rotation.y, toF, dt * 9);
-        if (aAlly) {
-          aAlly.prev = aAlly.t;
-          aAlly.t += dt;
-          wantA = poseAt(aAlly.k, aAlly.t);
-          if (aAlly.k.lunge && aAlly.t > aAlly.k.w - 0.12 && aAlly.t < aAlly.k.w + aAlly.k.a && bestD > 1.1) {
-            stepFoe(f, f.rotation.y, aAlly.k.lunge * dt);
-          }
-          sweep(
-            f,
-            aAlly,
-            (seg) => {
-              if (!preyFoe || preyFoe.u.dead) return;
-              if (gap(seg, axis(preyFoe)) < 0.75 * preyFoe.scale.x) {
-                aAlly.done = true;
-                dmg(preyFoe, aAlly.k.dm * 1.15, (aAlly.k.po || 20) * 1.25, !preyFoe.u.y.boss, { fromAlly: true });
-                burst(seg[0].clone().lerp(seg[1], 0.5), 480, 0.08, 0x46d8c0);
-              }
-            },
-            u.len,
-            u.sw2
-          );
-          if (aAlly.t > aAlly.k.w + aAlly.k.a + (u.queue.length ? 0.08 : aAlly.k.r * 0.7)) {
-            if (u.queue.length) u.a = startAtk(u.queue.shift()!);
-            else {
-              u.a = null;
-              u.cd = 0.45;
-            }
-          }
-        } else if (bestD > u.reach) {
-          mvA = y.spd * 1.25;
-          stepFoe(f, f.rotation.y, mvA * dt);
-        } else if (u.cd <= 0 && u.allyCd <= 0) {
-          const nonPeril = u.moves.filter((seq) => !seq.some((m) => !!m.peril));
-          const pool = nonPeril.length ? nonPeril : u.moves;
-          const seq = pool[(Math.random() * pool.length) | 0];
-          u.a = startAtk(seq[0]);
-          u.queue = seq.slice(1);
-          u.allyCd = 0.35;
-        }
-      } else {
-        u.a = null;
-        u.queue = [];
-        const dp = Math.hypot(P.position.x - fp.x, P.position.z - fp.z);
-        if (dp > 4.2) {
-          f.rotation.y = turn(f.rotation.y, Math.atan2(P.position.x - fp.x, P.position.z - fp.z), dt * 6);
-          mvA = y.spd;
-          stepFoe(f, f.rotation.y, mvA * dt);
-        }
-      }
-      u.sign.visible = true;
-      u.sign.material = ALLY_SIGN;
-      u.sign.scale.setScalar(0.85 + Math.sin(simTime * 10) * 0.08);
-      u.ph += mvA * dt * (u.type === 'beast_wolf' ? 3.4 : 2.6);
-      if (u.type === 'beast_wolf') {
-        u.legs.forEach((l, i) => {
-          const phase = i === 0 || i === 3 ? 0 : Math.PI;
-          l.rotation.x = mvA ? Math.sin(u.ph + phase) * 0.85 : 0;
-        });
-      } else if (u.type !== 'terror_wraith') {
-        u.legs.forEach((l, i) => (l.rotation.x = mvA ? Math.sin(u.ph + i * 3.14) * 0.6 : 0));
-      }
-      fp.y = u.type === 'terror_wraith' ? u.homeY + 0.42 + Math.sin((u.hoverPh || 0) + dt) * 0.22 : u.homeY;
-      u.b.rotation.set((u.puppeteerRise || 0) > 0 ? -(u.puppeteerRise! / 0.65) * 1.15 : 0, 0, 0);
-      if (u.arms.length > 0 && u.sw.visible) {
-        if (u.sw2 && u.sw2.visible && u.arms.length > 1) {
-          u.cur = u.a ? wantA : mix(u.cur, wantA, Math.min(1, dt * 14));
-          u.cur2 = mix(u.cur2 || mir(GUARD), mir(wantA), Math.min(1, dt * 14));
-          hold(f, u.sw, u.cur, [u.arms[0]], u.b);
-          hold(f, u.sw2, u.cur2, [u.arms[1]], u.b);
-        } else {
-          u.cur = u.a ? wantA : mix(u.cur, wantA, Math.min(1, dt * 14));
-          hold(f, u.sw, u.cur, u.arms, u.b);
-        }
-      }
-      return;
-    }
-    const dx = P.position.x - fp.x;
-    const dz = P.position.z - fp.z;
-    const dSq = dx * dx + dz * dz;
-    if (dSq > (u.y.mainBoss ? 4624 : 3844) && u.st === 'patrol' && u.type !== 'boss') {
-      if (u.aimLine) u.aimLine.visible = false;
-      return;
-    }
-    if (dSq > 1600 && u.st === 'patrol') {
-      if (u.aimLine) u.aimLine.visible = false;
-      if (!u.way) return;
-      const accP = (farPatrolAcc.get(f) || 0) + dt;
-      if (accP < 0.12) {
-        farPatrolAcc.set(f, accP);
-        return;
-      }
-      farPatrolAcc.set(f, 0);
-      dt = accP;
-    }
-    const d = Math.sqrt(dSq);
-    const to = Math.atan2(dx, dz);
-    const rage = u.phase > 1;
-    u.calm += dt;
-    u.cd -= dt;
-    u.hurt -= dt;
-    u.hop -= dt;
-    u.shock = Math.max(0, (u.shock || 0) - dt);
-    u.vuln = Math.max(0, (u.vuln || 0) - dt);
-    u.specialCd = Math.max(0, (u.specialCd || 0) - dt);
-    u.blinkCd = Math.max(0, (u.blinkCd || 0) - dt);
-    if (u.bossAI) tickBossCombatState(u.bossAI, dt);
-    if (u.specialCooldowns) {
-      for (const spKey of Object.keys(u.specialCooldowns)) {
-        if (u.specialCooldowns[spKey] > 0) {
-          u.specialCooldowns[spKey] = Math.max(0, u.specialCooldowns[spKey] - dt);
-        }
-      }
-    }
-    if (u.type === TAKESHI_ID) {
-      if ((u.takeshiPerilCd || 0) > 0) u.takeshiPerilCd = Math.max(0, (u.takeshiPerilCd || 0) - dt);
-      if ((u.takeshiSmokeBlindT || 0) > 0) u.takeshiSmokeBlindT = Math.max(0, (u.takeshiSmokeBlindT || 0) - dt);
-      if ((u.takeshiConsecToolTimer || 0) > 0) {
-        u.takeshiConsecToolTimer = Math.max(0, (u.takeshiConsecToolTimer || 0) - dt);
-        if (u.takeshiConsecToolTimer <= 0) u.takeshiConsecTools = 0;
-      }
-      if ((u.takeshiPendingFakeSheath || 0) > 0 && !u.broken && !u.dead && u.hurt <= 0 && !u.phaseTransition) {
-        u.takeshiPendingFakeSheath = Math.max(0, (u.takeshiPendingFakeSheath || 0) - dt);
-        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
-        u.sign.visible = false;
-        f.rotation.y = turn(f.rotation.y, to, dt * 5);
-        if (u.arms.length > 0 && u.sw.visible) {
-          hold(f, u.sw, u.cur, u.sw2 && u.sw2.visible ? [u.arms[0]] : u.arms, u.b);
-          if (u.sw2 && u.sw2.visible && u.arms.length > 1) hold(f, u.sw2, u.cur2 || mir(GUARD), [u.arms[1]], u.b);
-        }
-        if (u.takeshiPendingFakeSheath <= 0) {
-          u.cd = 0.28;
-        }
-        return;
-      }
-      if (u.po >= 72 && !u.takeshiExhaustedShown && !u.broken && !u.dead) {
-        u.takeshiExhaustedShown = true;
-        burst(fp.clone().setY(fp.y + 1.15 * y.sc), 420, 0.05, 0xff9ab6);
-        say('تاكيشي يظهر عليه الإرهاق وتثاقل الوقفة!', 1.2);
-      } else if (u.po < 55) {
-        u.takeshiExhaustedShown = false;
-      }
-      if (u.phaseTransition) {
-        const pt = u.phaseTransition;
-        pt.t += dt;
-        const prog = Math.min(1, pt.t / pt.dur);
-        // 1) 0..0.29: kneel, 2) 0.29..0.52: rise, 3) 0.52..0.74: sheath iaido, 4) 0.74..1: draw dual blades
-        if (prog < 0.29) {
-          u.b.rotation.x = 0.58 * (prog / 0.29);
-          fp.y = u.homeY - 0.28 * (prog / 0.29);
-        } else if (prog < 0.52) {
-          const k = (prog - 0.29) / 0.23;
-          u.b.rotation.x = 0.58 * (1 - k);
-          fp.y = u.homeY - 0.28 * (1 - k);
-        } else if (prog < 0.74) {
-          u.b.rotation.x = 0.05;
-          fp.y = u.homeY;
-          u.cur = mix(u.cur, LOW, Math.min(1, dt * 8));
-        } else {
-          if (u.sw2 && !u.sw2.visible) {
-            u.sw2.visible = true;
-            spawnSlashWave(fp, 4.1, 0xff6e96, 1.1);
-            burst(fp.clone().setY(fp.y + 1.25 * y.sc), 1200, 0.1, 0xff6e96);
-            sound(145, 0.34);
-            say('تاكيشي — المرحلة ٢: عاصفة النصلين القرمزية!', 2.2);
-          }
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 10));
-          u.cur2 = mix(u.cur2 || mir(GUARD), mir(GUARD), Math.min(1, dt * 10));
-        }
-        f.rotation.y = turn(f.rotation.y, to, dt * 5);
-        u.a = null;
-        u.queue = [];
-        u.sign.visible = false;
-        if (u.arms.length > 0 && u.sw.visible) {
-          hold(f, u.sw, u.cur, u.sw2 && u.sw2.visible ? [u.arms[0]] : u.arms, u.b);
-          if (u.sw2 && u.sw2.visible && u.arms.length > 1) hold(f, u.sw2, u.cur2 || mir(GUARD), [u.arms[1]], u.b);
-        }
-        if (pt.t >= pt.dur) {
-          u.phaseTransition = undefined;
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          if (u.takeshiDoubleThrustMikiri) {
-            u.po = Math.max(u.po, TAKESHI_PHASE2_MIKIRI_PO_BONUS);
-            u.takeshiDoubleThrustMikiri = false;
-            burst(fp.clone().setY(fp.y + 1.2 * y.sc), 1500, 0.09, 0xffe488);
-            say(`✦ مكافأة ميكيري! تبدأ المرحلة الثانية بميزة +${TAKESHI_PHASE2_MIKIRI_PO_BONUS} اتزان!`, 1.8);
-          }
-          const openCtx = buildBossCtx(f, d, to);
-          const opening = chooseTakeshiPhase2Opening(openCtx);
-          if (opening.isSpecial && opening.specialId) {
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            u.specialCooldowns[opening.specialId] = opening.specialId === 'sp_crimson_wind_blade' ? 5.8 : 6.2;
-            u.lastSpecialId = opening.specialId;
-          }
-          u.lastWasPerilous = opening.moves.some((m) => !!m.peril);
-          u.a = startAtk(opening.moves[0]);
-          u.queue = opening.moves.slice(1);
-          if (u.bossAI) {
-            u.bossAI.activeComboId = opening.isSpecial ? null : opening.id;
-            u.bossAI.lastComboId = opening.id;
-            u.bossAI.stepIdx = 0;
-          }
-        }
-        return;
-      }
-    }
-    if (u.type === GORO_ID) {
-      if ((u.goroPerilCd || 0) > 0) u.goroPerilCd = Math.max(0, (u.goroPerilCd || 0) - dt);
-      if ((u.goroSmokeBlindT || 0) > 0) u.goroSmokeBlindT = Math.max(0, (u.goroSmokeBlindT || 0) - dt);
-      if ((u.goroPostComboSpecialCd || 0) > 0) u.goroPostComboSpecialCd = Math.max(0, (u.goroPostComboSpecialCd || 0) - dt);
-      if ((u.goroConsecToolTimer || 0) > 0) {
-        u.goroConsecToolTimer = Math.max(0, (u.goroConsecToolTimer || 0) - dt);
-        if (u.goroConsecToolTimer <= 0) u.goroConsecTools = 0;
-      }
-      if ((u.goroKanaboEmbedT || 0) > 0 && !u.broken && !u.dead && u.hurt <= 0 && u.shock <= 0 && !u.phaseTransition) {
-        u.goroKanaboEmbedT = Math.max(0, (u.goroKanaboEmbedT || 0) - dt);
-        u.b.rotation.x = 0.34;
-        fp.y = u.homeY - 0.14;
-        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
-        u.sign.visible = false;
-        f.rotation.y = turn(f.rotation.y, to, dt * 1.1);
-        if (u.arms.length > 0 && u.sw.visible) {
-          hold(f, u.sw, u.cur, u.arms, u.b);
-        }
-        if (u.goroKanaboEmbedT <= 0) {
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          u.cd = 0.25;
-        }
-        return;
-      }
-      if (u.po >= 72 && !u.goroExhaustedShown && !u.broken && !u.dead) {
-        u.goroExhaustedShown = true;
-        burst(fp.clone().setY(fp.y + 1.2 * y.sc), 460, 0.06, 0xff8a30);
-        say('غورو يلهث مثقلاً وتتهاوى وقفته!', 1.25);
-      } else if (u.po < 55) {
-        u.goroExhaustedShown = false;
-      }
-      if (u.phaseTransition) {
-        const pt = u.phaseTransition;
-        pt.t += dt;
-        const prog = Math.min(1, pt.t / pt.dur);
-        // 1) 0..0.28: pause & slump, 2) 0.28..0.58: lean exhausted on kanabo, 3) 0.58..0.82: raise head & conscious roar, 4) 0.82..1: ready 2-grip stance
-        if (prog < 0.28) {
-          const k = prog / 0.28;
-          u.b.rotation.x = 0.26 * k;
-          fp.y = u.homeY - 0.1 * k;
-          u.cur = mix(u.cur, LOW, Math.min(1, dt * 6));
-        } else if (prog < 0.58) {
-          u.b.rotation.x = 0.44;
-          fp.y = u.homeY - 0.22;
-          u.cur = mix(u.cur, LOW, Math.min(1, dt * 8));
-        } else if (prog < 0.82) {
-          const k = (prog - 0.58) / 0.24;
-          if (!pt.openingChosen) {
-            pt.openingChosen = true;
-            spawnSlashWave(fp, 4.4, 0xff6228, 1.2);
-            burst(fp.clone().setY(fp.y + 1.35 * y.sc), 1300, 0.12, 0xff6228);
-            shake = Math.max(shake, 0.36);
-            sound(92, 0.46);
-            say('العملاق غورو — المرحلة ٢: غضب العملاق الملعون!', 2.3);
-          }
-          u.b.rotation.x = 0.44 * (1 - k) - 0.18 * Math.sin(k * Math.PI);
-          fp.y = u.homeY - 0.22 * (1 - k);
-          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 7));
-        } else {
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 10));
-        }
-        f.rotation.y = turn(f.rotation.y, to, dt * 4);
-        u.a = null;
-        u.queue = [];
-        u.sign.visible = false;
-        if (u.arms.length > 0 && u.sw.visible) {
-          hold(f, u.sw, u.cur, u.arms, u.b);
-        }
-        if (pt.t >= pt.dur) {
-          u.phaseTransition = undefined;
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          u.goroBlockOneHand = false;
-          u.goroChargeYaw = undefined;
-          const openCtx = buildBossCtx(f, d, to);
-          const opening = chooseGoroPhase2Opening(openCtx);
-          if (opening.isSpecial && opening.specialId) {
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            u.specialCooldowns[opening.specialId] = opening.specialId === 'sp_colossus_charge' ? 6.8 : 7.2;
-            u.lastSpecialId = opening.specialId;
-          }
-          u.lastWasPerilous = opening.moves.some((m) => !!m.peril);
-          u.a = startAtk(opening.moves[0]);
-          u.queue = opening.moves.slice(1);
-          if (u.bossAI) {
-            u.bossAI.activeComboId = opening.isSpecial ? null : opening.id;
-            u.bossAI.lastComboId = opening.id;
-            u.bossAI.stepIdx = 0;
-          }
-        }
-        return;
-      }
-    }
-    if (u.type === KUROGANE_ID) {
-      if ((u.kuroganeIronFortress || 0) > 0) {
-        u.kuroganeIronFortress = Math.max(0, (u.kuroganeIronFortress || 0) - dt);
-      }
-      if ((u.kuroganePerilCd || 0) > 0) u.kuroganePerilCd = Math.max(0, (u.kuroganePerilCd || 0) - dt);
-      if ((u.kuroganeSmokeBlindT || 0) > 0) u.kuroganeSmokeBlindT = Math.max(0, (u.kuroganeSmokeBlindT || 0) - dt);
-      if ((u.kuroganePostComboSpecialCd || 0) > 0) {
-        u.kuroganePostComboSpecialCd = Math.max(0, (u.kuroganePostComboSpecialCd || 0) - dt);
-      }
-      if ((u.kuroganeWavePistolCd || 0) > 0) {
-        u.kuroganeWavePistolCd = Math.max(0, (u.kuroganeWavePistolCd || 0) - dt);
-      }
-      if ((u.kuroganeConsecToolTimer || 0) > 0) {
-        u.kuroganeConsecToolTimer = Math.max(0, (u.kuroganeConsecToolTimer || 0) - dt);
-        if (u.kuroganeConsecToolTimer <= 0) u.kuroganeConsecTools = 0;
-      }
-      // Protocol §6.3: Track time player hugs close behind Phase 1 shield for «دفعة الدرع»
-      if (u.phase === 1 && u.shieldUp && (u.shieldBroken || 0) <= 0 && u.st === 'chase' && d <= 2.2 && !u.dead) {
-        u.kuroganeCloseHoldT = (u.kuroganeCloseHoldT || 0) + dt;
-      } else {
-        u.kuroganeCloseHoldT = Math.max(0, (u.kuroganeCloseHoldT || 0) - dt * 1.4);
-      }
-      if (u.kuroganeCrackMeshes) {
-        const cracks = u.kuroganeShieldCracks || 0;
-        u.kuroganeCrackMeshes.forEach((cm, idx) => {
-          cm.visible = u.phase === 1 && !!u.shieldUp && idx < cracks;
-        });
-      }
-      // 4-Tier Posture State visual exhaustion cues (low / medium / high / near_break)
-      const kBand = getKuroganePostureBand(u.po / 100);
-      const kTier = kBand === 'near_break' ? 3 : kBand === 'high' ? 2 : kBand === 'medium' ? 1 : 0;
-      if (kTier > (u.kuroganeExhaustedTier || 0) && !u.broken && !u.dead) {
-        u.kuroganeExhaustedTier = kTier;
-        if (kTier === 3) {
-          burst(fp.clone().setY(fp.y + 1.25 * y.sc), 620, 0.09, 0xff3b22);
-          say('كوروغانيه على وشك الانهيار — فرصتك للضربة القاضية!', 1.25);
-        } else if (kTier === 2) {
-          burst(fp.clone().setY(fp.y + 1.2 * y.sc), 440, 0.06, 0xff8a30);
-          say('كوروغانيه يُظهر إجهاداً واضحاً وتتباطأ ضرباته!', 1.1);
-        }
-      } else if (kTier === 0) {
-        u.kuroganeExhaustedTier = 0;
-      }
-      // Enforce strict weapon separation: pistolMesh is ONLY visible during an active, unblocked pistolShot in Phase 3
-      const pistolWaveBlocked = (u.kuroganeWavePistolCd || 0) > 0;
-      const firingPistolNow = !!(
-        u.phase >= 3 &&
-        u.a &&
-        u.a.k.pistolShot &&
-        !pistolWaveBlocked &&
-        u.hurt <= 0 &&
-        u.broken <= 0 &&
-        u.shock <= 0
-      );
-      if (u.pistolMesh && u.yari && u.phase >= 2) {
-        u.pistolMesh.visible = firingPistolNow;
-        u.yari.visible = !firingPistolNow;
-        u.sw = firingPistolNow ? u.pistolMesh : u.yari;
-      }
-    }
-    if (u.type === SUIGETSU_ID) {
-      if ((u.suigetsuPerilCd || 0) > 0) u.suigetsuPerilCd = Math.max(0, (u.suigetsuPerilCd || 0) - dt);
-      if ((u.suigetsuSmokeBlindT || 0) > 0) u.suigetsuSmokeBlindT = Math.max(0, (u.suigetsuSmokeBlindT || 0) - dt);
-      if ((u.suigetsuPostComboSpecialCd || 0) > 0) {
-        u.suigetsuPostComboSpecialCd = Math.max(0, (u.suigetsuPostComboSpecialCd || 0) - dt);
-      }
-      if ((u.suigetsuPostBlinkCd || 0) > 0) {
-        u.suigetsuPostBlinkCd = Math.max(0, (u.suigetsuPostBlinkCd || 0) - dt);
-      }
-      if ((u.suigetsuConsecToolTimer || 0) > 0) {
-        u.suigetsuConsecToolTimer = Math.max(0, (u.suigetsuConsecToolTimer || 0) - dt);
-        if (u.suigetsuConsecToolTimer <= 0) u.suigetsuConsecTools = 0;
-      }
-    }
-    if (u.type === KAIEN_ID) {
-      if ((u.kaienPerilCd || 0) > 0) u.kaienPerilCd = Math.max(0, (u.kaienPerilCd || 0) - dt);
-      if ((u.kaienSmokeBlindT || 0) > 0) u.kaienSmokeBlindT = Math.max(0, (u.kaienSmokeBlindT || 0) - dt);
-      if ((u.kaienPostComboSpecialCd || 0) > 0) {
-        u.kaienPostComboSpecialCd = Math.max(0, (u.kaienPostComboSpecialCd || 0) - dt);
-      }
-      if ((u.kaienConsecToolTimer || 0) > 0) {
-        u.kaienConsecToolTimer = Math.max(0, (u.kaienConsecToolTimer || 0) - dt);
-        if (u.kaienConsecToolTimer <= 0) u.kaienConsecTools = 0;
-      }
-      // Signature «المدّ والجزر»: 20s cycle -> 6s high tide (wider waves) -> 4.5s panting exhaust (shorter defense)
-      if (u.st === 'chase' && !u.dead) {
-        const tide = stepKaienTideCycle(
-          u.kaienTideTimer || 0,
-          u.kaienTideActiveT || 0,
-          u.kaienTideExhaustT || 0,
-          dt
-        );
-        u.kaienTideTimer = tide.tideTimer;
-        u.kaienTideActiveT = tide.tideActiveT;
-        u.kaienTideExhaustT = tide.tideExhaustT;
-        if (tide.enteredHighTide) {
-          spawnSlashWave(V(fp.x, fp.y + 0.2, fp.z), 8.2, 0x42e0c4, 0.9);
-          burst(V(fp.x, fp.y + 0.6, fp.z), 520, 0.12, 0x4ce2f0);
-          sound(118, 0.42);
-          say('🌊 ارتفع المدّ! موجات أميرال المدّ كايين أوسع الآن!', 1.6);
-        } else if (tide.enteredExhaust) {
-          u.hurt = Math.max(u.hurt, 0.78);
-          if (u.bossAI) u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 2.2);
-          burst(V(fp.x, fp.y + 1.2 * y.sc, fp.z), 360, 0.08, 0x8ad8e4);
-          say('أميرال المدّ كايين يلهث بعد انحسار المدّ — دفاعه أضعف!', 1.4);
-        }
-        if ((u.kaienTideExhaustT || 0) > 0 && u.bossAI) {
-          u.bossAI.defenseCd = Math.max(u.bossAI.defenseCd, 0.65);
-        }
-      }
-    }
-    if (u.type === SHINOBU_ID) {
-      if ((u.shinobuPerilCd || 0) > 0) u.shinobuPerilCd = Math.max(0, (u.shinobuPerilCd || 0) - dt);
-      if ((u.shinobuSmokeBlindT || 0) > 0) u.shinobuSmokeBlindT = Math.max(0, (u.shinobuSmokeBlindT || 0) - dt);
-      if ((u.shinobuPostComboSpecialCd || 0) > 0) {
-        u.shinobuPostComboSpecialCd = Math.max(0, (u.shinobuPostComboSpecialCd || 0) - dt);
-      }
-      if ((u.shinobuJustVanishedT || 0) > 0) {
-        u.shinobuJustVanishedT = Math.max(0, (u.shinobuJustVanishedT || 0) - dt);
-      }
-      if ((u.shinobuConsecToolTimer || 0) > 0) {
-        u.shinobuConsecToolTimer = Math.max(0, (u.shinobuConsecToolTimer || 0) - dt);
-        if (u.shinobuConsecToolTimer <= 0) {
-          u.shinobuConsecTools = 0;
-          u.shinobuLastSlowTool = false;
-        }
-      }
-    }
-    if (u.type === HOMURA_ID) {
-      if ((u.homuraPerilCd || 0) > 0) u.homuraPerilCd = Math.max(0, (u.homuraPerilCd || 0) - dt);
-      if ((u.homuraSmokeBlindT || 0) > 0) u.homuraSmokeBlindT = Math.max(0, (u.homuraSmokeBlindT || 0) - dt);
-      if ((u.homuraPostComboSpecialCd || 0) > 0) {
-        u.homuraPostComboSpecialCd = Math.max(0, (u.homuraPostComboSpecialCd || 0) - dt);
-      }
-      if ((u.homuraConsecToolTimer || 0) > 0) {
-        u.homuraConsecToolTimer = Math.max(0, (u.homuraConsecToolTimer || 0) - dt);
-        if (u.homuraConsecToolTimer <= 0) u.homuraConsecTools = 0;
-      }
-      if ((u.homuraCoolTimer || 0) > 0 && !u.broken && !u.dead && u.shock <= 0 && !u.phaseTransition) {
-        u.homuraCoolTimer = Math.max(0, (u.homuraCoolTimer || 0) - dt);
-        u.b.rotation.x = 0.36;
-        fp.y = u.homeY - 0.14;
-        u.cur = mix(u.cur, LOW, Math.min(1, dt * 10));
-        u.sign.visible = false;
-        u.a = null;
-        u.queue = [];
-        f.rotation.y = turn(f.rotation.y, to, dt * 1.2);
-        if (Math.random() < dt * 7) {
-          burst(V(fp.x, fp.y + 0.45, fp.z), 360, 0.05, 0xff8c42);
-        }
-        if (u.arms.length > 0 && u.sw.visible) {
-          hold(f, u.sw, u.cur, u.arms, u.b);
-        }
-        if (u.homuraCoolTimer <= 0) {
-          u.b.rotation.x = 0;
-          fp.y = u.homeY;
-          u.cd = 0.25;
-        }
-        return;
-      }
-    }
-    if (u.type === HAYATE_ID) {
-      if ((u.hayatePerilCd || 0) > 0) u.hayatePerilCd = Math.max(0, (u.hayatePerilCd || 0) - dt);
-      if ((u.hayateSmokeBlindT || 0) > 0) u.hayateSmokeBlindT = Math.max(0, (u.hayateSmokeBlindT || 0) - dt);
-      if ((u.hayatePostComboSpecialCd || 0) > 0) {
-        u.hayatePostComboSpecialCd = Math.max(0, (u.hayatePostComboSpecialCd || 0) - dt);
-      }
-      if ((u.hayateConsecToolTimer || 0) > 0) {
-        u.hayateConsecToolTimer = Math.max(0, (u.hayateConsecToolTimer || 0) - dt);
-        if (u.hayateConsecToolTimer <= 0) u.hayateConsecTools = 0;
-      }
-    }
-    if (u.type === OBORO_ID) {
-      tickOboroTorches(dt);
-      if ((u.oboroPerilCd || 0) > 0) u.oboroPerilCd = Math.max(0, (u.oboroPerilCd || 0) - dt);
-      if ((u.oboroSmokeBlindT || 0) > 0) u.oboroSmokeBlindT = Math.max(0, (u.oboroSmokeBlindT || 0) - dt);
-      if ((u.oboroPostComboSpecialCd || 0) > 0) {
-        u.oboroPostComboSpecialCd = Math.max(0, (u.oboroPostComboSpecialCd || 0) - dt);
-      }
-      if ((u.oboroJustReappearedT || 0) > 0) {
-        u.oboroJustReappearedT = Math.max(0, (u.oboroJustReappearedT || 0) - dt);
-      }
-      if ((u.oboroConsecToolTimer || 0) > 0) {
-        u.oboroConsecToolTimer = Math.max(0, (u.oboroConsecToolTimer || 0) - dt);
-        if (u.oboroConsecToolTimer <= 0) u.oboroConsecTools = 0;
-      }
-    }
-    if (u.type === KAGE_ID) {
-      if ((u.kagePerilCd || 0) > 0) u.kagePerilCd = Math.max(0, (u.kagePerilCd || 0) - dt);
-      if ((u.kageSmokeBlindT || 0) > 0) u.kageSmokeBlindT = Math.max(0, (u.kageSmokeBlindT || 0) - dt);
-      if ((u.kagePostComboSpecialCd || 0) > 0) {
-        u.kagePostComboSpecialCd = Math.max(0, (u.kagePostComboSpecialCd || 0) - dt);
-      }
-      if ((u.kageConsecToolTimer || 0) > 0) {
-        u.kageConsecToolTimer = Math.max(0, (u.kageConsecToolTimer || 0) - dt);
-        if (u.kageConsecToolTimer <= 0) u.kageConsecTools = 0;
-      }
-    }
-    u.hoverPh = (u.hoverPh || 0) + dt * 2.2;
-    if ((u.shieldBroken || 0) > 0) {
-      u.shieldBroken = Math.max(0, (u.shieldBroken || 0) - dt);
-      if (u.shieldBroken <= 0) {
-        u.shieldUp = hasShieldFor(u);
-        if (u.type === KUROGANE_ID) {
-          u.kuroganeShieldCracks = 0;
-          if (u.kuroganeCrackMeshes) u.kuroganeCrackMeshes.forEach((cm) => (cm.visible = false));
-        }
-      }
-    }
-    if ((u.y.miniBoss || u.y.mainBoss) && u.st === 'patrol' && u.alert <= 0 && d > 34 && (u.hp < u.y.hp || u.phase > 1)) {
-      u.hp = Math.min(u.y.hp, u.hp + dt * 14);
-      if (u.phase > 1 && u.hp > (u.y.phase2HpPct || 0.55) * u.y.hp && u.lives >= (u.y.lives ?? 1)) {
-        u.phase = 1;
-        u.phase2Trig = false;
-        u.phase3Trig = false;
-        setPhase(f);
-      }
-    }
-    if ((u.ventOpen || 0) > 0) {
-      u.ventOpen = Math.max(0, (u.ventOpen || 0) - dt);
-    }
-    if (u.shieldMesh) u.shieldMesh.visible = !!u.shieldUp && (u.shieldBroken || 0) <= 0;
-    if (u.coreMesh) {
-      const mat = u.coreMesh.material as T.MeshStandardMaterial;
-      if ((u.ventOpen || 0) > 0) {
-        mat.emissive.setHex(0xff5a00);
-        mat.emissiveIntensity = 2.6 + Math.sin(simTime * 25) * 0.8;
-      } else {
-        mat.emissive.setHex(0x8a2200);
-        mat.emissiveIntensity = 0.7;
-      }
-    }
-    if (u.haloMesh) u.haloMesh.rotation.z += dt * (u.st === 'chase' ? 2.4 : 0.8);
-    if (u.beadsGroup) u.beadsGroup.rotation.y += dt * (u.aimKind === 'bolt' ? 7.5 : 1.9);
-    if (u.aimLine) u.aimLine.visible = false;
-    if (u.jumpY && u.jumpY > 0 || (u.jumpVy && u.jumpVy !== 0)) {
-      u.jumpVy = (u.jumpVy || 0) - 18 * dt;
-      u.jumpY = (u.jumpY || 0) + u.jumpVy * dt;
-      if (u.jumpY <= 0) {
-        u.jumpY = 0;
-        u.jumpVy = 0;
-      } else if (u.type === 'beast_wolf') {
-        stepFoe(f, f.rotation.y, 11 * dt);
-        if (d < 1.55 && Math.abs(P.position.y - fp.y) < 1.5 && roll < 0.08) {
-          u.jumpY = 0;
-          u.jumpVy = 0;
-          me.hp -= 16 * (me.buffD > 0 ? 0.7 : 1);
-          me.stun = Math.max(me.stun, 0.35);
-          addPo(me, 18);
-          burst(P.position.clone().setY(P.position.y + 1.0), 140, 0.07);
-          if (me.hp <= 0) die();
-        }
-      } else if (u.y.antiAir && u.hurt <= 0 && !u.broken) {
-        stepFoe(f, f.rotation.y, 6.2 * dt);
-      }
-      if (u.type === HAYATE_ID && !arenaSession && u.y.arena) {
-        const clamped = clampHayateArenaPoint(fp.x, fp.z, u.y.arena, HAYATE_ARENA_MARGIN);
-        fp.x = clamped.x;
-        fp.z = clamped.z;
-      }
-    }
-    if (u.hurt <= 0 && u.shock <= 0) u.staggerKind = undefined;
-    if (u.calm > 1.5) {
-      const poRecMul = (u.statuses.burn.active > 0 ? 0.55 : 1) * (u.statuses.poison.active > 0 ? 0.7 : 1);
-      u.po = Math.max(0, u.po - (d > 6 ? 20 : 5) * (0.3 + (u.hp / y.hp) * 0.7) * poRecMul * dt);
-    }
-    sense(f, dt, d, to);
-    let want: Pose = GUARD;
-    let mv = 0;
-    let a = u.a;
-    if ((u.turnedBackT || 0) > 0) u.turnedBackT = Math.max(0, (u.turnedBackT || 0) - dt);
-    if ((u.whistleLured || 0) > 0) u.whistleLured = Math.max(0, (u.whistleLured || 0) - dt);
-    if ((u.feralT || 0) > 0) {
-      u.feralT = Math.max(0, (u.feralT || 0) - dt);
-      const otherFoe = foes
-        .filter((o) => o !== f && !o.u.dead && !(o.u.ally && o.u.ally > 0) && o.position.distanceTo(fp) < 12)
-        .sort((x, y2) => x.position.distanceTo(fp) - y2.position.distanceTo(fp))[0];
-      if (otherFoe) {
-        const od = otherFoe.position.distanceTo(fp);
-        f.rotation.y = turn(f.rotation.y, Math.atan2(otherFoe.position.x - fp.x, otherFoe.position.z - fp.z), dt * 9);
-        if (od > u.reach + 0.6) {
-          stepFoe(f, f.rotation.y, y.spd * 1.35 * dt);
-          mv = y.spd * 1.35;
-        } else if (u.cd <= 0) {
-          u.cd = 0.95;
-          dmg(otherFoe, 16, 22, true);
-          burst(otherFoe.position.clone().setY(otherFoe.position.y + 1.1), 620, 0.08, 0xffa64d);
-          sound(280, 0.14);
-        }
-        u.ph += mv * dt * (u.type === 'beast_wolf' ? 3.4 : 2.6);
-        u.legs.forEach((l, li) => {
-          l.rotation.x = mv ? Math.sin(u.ph + li * 1.57) * 0.7 : 0;
-        });
-        return;
-      }
-    }
-    if (u.broken > 0) {
-      u.broken -= dt;
-      u.aimKind = undefined;
-      want = LOW;
-      if (u.broken <= 0) {
-        u.po = 45;
-        u.cd = 0.8;
-      }
-    } else if ((u.turnedBackT || 0) > 0 && u.hurt > 0) {
-      want = LOW;
-      u.a = null;
-      u.aimKind = undefined;
-      u.queue = [];
-    } else if (u.shock > 0) {
-      want = LOW;
-      u.a = null;
-      u.aimKind = undefined;
-      u.queue = [];
-      if (u.type === GORO_ID && (u.phaseTransition || (u.goroKanaboEmbedT || 0) > 0)) {
-        u.b.rotation.x = 0;
-        fp.y = u.homeY;
-        u.goroChargeYaw = undefined;
-      }
-      u.phaseTransition = undefined;
-      u.kuroganeIronFortress = 0;
-      u.goroKanaboEmbedT = 0;
-      if (u.bossAI) onBossInterrupt(u.bossAI, 'shock');
-      if (Math.random() < dt * 7) {
-        const pt = fp.clone().setY(fp.y + 1.2 * y.sc);
-        spawnLightningBolt(pt, pt.clone().add(V((Math.random() - 0.5) * 0.8, 0.7, (Math.random() - 0.5) * 0.8)), 0x6af0ff);
-      }
-    } else if (u.hop > 0) {
-      mv = 1;
-      stepFoe(f, f.rotation.y + Math.PI, 7 * dt);
-    } else if (u.st !== 'chase') {
-      u.a = null;
-      u.aimKind = undefined;
-      u.queue = [];
-      if (u.type === GORO_ID && (u.phaseTransition || (u.goroKanaboEmbedT || 0) > 0)) {
-        u.b.rotation.x = 0;
-        fp.y = u.homeY;
-        u.goroChargeYaw = undefined;
-      }
-      u.phaseTransition = undefined;
-      u.kuroganeIronFortress = 0;
-      u.goroKanaboEmbedT = 0;
-      const vsNow = u.aiVision;
-      const hunt = u.st !== 'patrol';
-      const goal = hunt ? [u.lx, u.lz] : u.way && u.leg ? u.way : u.home;
-      const gx = goal[0] - fp.x;
-      const gz = goal[1] - fp.z;
-      const v = u.st === 'search' ? 2.2 : vsNow?.alertState === 'investigating' ? 1.75 : 1.3;
-      if (vsNow?.alertState === 'suspicious') f.rotation.y = turn(f.rotation.y, Math.atan2(gx, gz), dt * 2.5);
-      else if (Math.hypot(gx, gz) > 0.8) {
-        f.rotation.y = turn(f.rotation.y, Math.atan2(gx, gz), dt * 4);
-        stepFoe(f, f.rotation.y, v * dt);
-        mv = v;
-      } else if (u.st === 'search') f.rotation.y += Math.sin(u.seek * 1.7) * dt * 2.5;
-      else if (u.way) u.leg ^= 1;
-      else f.rotation.y = turn(f.rotation.y, 0, dt * 3);
-    } else {
-      const adaptTurn =
-        !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && u.aiMem && u.aiProfile
-          ? computeAdaptation(u.aiMem, u.aiProfile).antiBackstabTurnMul
-          : 1;
-      if (a && a.k.lockedCharge) {
-        // Lock Colossus Charge direction before moving so Goro never tracks unfairly mid-charge
-        if (u.goroChargeYaw === undefined && a.t < a.k.w * 0.65) {
-          f.rotation.y = turn(f.rotation.y, to, dt * 6);
-        } else if (u.goroChargeYaw === undefined) {
-          u.goroChargeYaw = f.rotation.y;
-        } else {
-          f.rotation.y = u.goroChargeYaw;
-        }
-      } else {
-        if (u.goroChargeYaw !== undefined) u.goroChargeYaw = undefined;
-        if (!a || a.t < a.k.w * 0.7) f.rotation.y = turn(f.rotation.y, to, dt * 7 * adaptTurn);
-      }
-      // Handle ongoing special ranged/telegraph windups (archer, viper, wraith, storm caller)
-      if (u.aimKind && u.hurt <= 0) {
-        u.aimT = (u.aimT || 0) + dt;
-        const dur = u.aimDur || 0.8;
-        if (u.aimKind === 'snipe' && u.aimLine) {
-          const from = V(fp.x, fp.y + 1.48 * y.sc, fp.z);
-          const toP = V(P.position.x, P.position.y + 1.15, P.position.z);
-          const attr = u.aimLine.geometry.attributes.position as T.BufferAttribute;
-          attr.setXYZ(0, from.x, from.y, from.z);
-          attr.setXYZ(1, toP.x, toP.y, toP.z);
-          attr.needsUpdate = true;
-          u.aimLine.visible = true;
-          (u.aimLine.material as T.LineBasicMaterial).opacity = 0.35 + Math.sin(u.aimT * 28) * 0.3;
-        }
-        if (u.aimT >= dur) {
-          const kind = u.aimKind;
-          u.aimKind = undefined;
-          u.aimT = 0;
-          if (u.aimLine) u.aimLine.visible = false;
-          const mbCd = bossTac(u.type)?.rangedCd;
-          const cdBase = mbCd ? mbCd[0] + Math.random() * (mbCd[1] - mbCd[0]) : 0;
-          const from = V(fp.x, fp.y + 1.45 * y.sc, fp.z);
-          const aimVec = V(P.position.x - from.x, P.position.y + 1.1 - from.y, P.position.z - from.z);
-          if (kind === 'snipe') {
-            spawnFoeShot('arrow', f, from, aimVec.normalize().multiplyScalar(22), u.y.miniBoss ? 22 : 18, 2.2, 0);
-            sound(1150, 0.08);
-            u.specialCd = mbCd ? cdBase : 2.6 + Math.random() * 1.1;
-          } else if (kind === 'cannon') {
-            if (u.type === KAIEN_ID && u.phase >= 2) {
-              // Protocol §7.7: Phase 2 cannonballs follow a lofted ballistic arc
-              const grav = 11.5;
-              const flight = Math.max(0.55, Math.min(1.45, d / 13.5));
-              const vxC = aimVec.x / flight;
-              const vzC = aimVec.z / flight;
-              const vyC = (aimVec.y + 0.5 * grav * flight * flight) / flight;
-              spawnFoeShot('cannon', f, from, V(vxC, vyC, vzC), 28, 2.8, grav);
-            } else {
-              spawnFoeShot('cannon', f, from, aimVec.normalize().multiplyScalar(19), 26, 2.4, 3.2);
-            }
-            burst(from, 520, 0.14, 0xff7020);
-            sound(110, 0.28);
-            u.specialCd = mbCd ? cdBase : 3.6 + Math.random() * 1.4;
-          } else if (kind === 'tessen') {
-            const baseYaw = Math.atan2(aimVec.x, aimVec.z);
-            [-0.14, 0.14].forEach((off) => {
-              const sv = V(Math.sin(baseYaw + off), aimVec.y / (d || 1) * 0.4, Math.cos(baseYaw + off)).normalize().multiplyScalar(12.5);
-              spawnFoeShot('orb', f, from.clone(), sv, 13, 3.4, 0, { visual: 'tessen' });
-            });
-            sound(480, 0.18);
-            u.specialCd = mbCd ? cdBase : 3.4 + Math.random() * 1.2;
-          } else if (kind === 'venom') {
-            const flight = Math.max(0.55, Math.min(1.1, d / 11));
-            const vxF = aimVec.x / flight;
-            const vzF = aimVec.z / flight;
-            const vyF = (aimVec.y + 0.5 * 14 * flight * flight) / flight;
-            spawnFoeShot('flask', f, from, V(vxF, vyF, vzF), 10, 2.2, 14);
-            sound(620, 0.12);
-            u.specialCd = mbCd ? cdBase : 4.6 + Math.random() * 1.6;
-          } else if (kind === 'orb') {
-            if (u.type === OBORO_ID && u.phase >= 3) {
-              // Protocol §7.3 & §7.7: Phase 3 Oboro fires 3 curved spirit orbs
-              const baseDir = aimVec.clone().normalize();
-              const yawOffsets = [-0.24, 0, 0.24];
-              const upAxis = V(0, 1, 0);
-              for (let oi = 0; oi < OBORO_P3_ORB_COUNT; oi++) {
-                const curvedDir = baseDir.clone().applyAxisAngle(upAxis, yawOffsets[oi] ?? 0).multiplyScalar(7.6);
-                const delayMs = oi * 220;
-                if (delayMs === 0) {
-                  spawnFoeShot('orb', f, from.clone(), curvedDir, 15, 4.2, 0);
-                  sound(310, 0.2);
-                } else {
-                  laterSim(() => {
-                    if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
-                      const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
-                      spawnFoeShot('orb', f, curFrom, curvedDir, 15, 4.2, 0);
-                      sound(310 + oi * 25, 0.18);
-                    }
-                  }, delayMs / 1000, u);
-                }
-              }
-              u.specialCd = mbCd ? cdBase : 4.0 + Math.random() * 1.2;
-            } else if (u.type === OBORO_ID) {
-              // Protocol §7.7: Phase 1-2 single spirit orb launches with slight lateral curve offset
-              const curveYaw = Math.random() < 0.5 ? -0.18 : 0.18;
-              const curvedDir = aimVec.clone().normalize().applyAxisAngle(V(0, 1, 0), curveYaw).multiplyScalar(7.4);
-              spawnFoeShot('orb', f, from, curvedDir, 15, 4.2, 0);
-              sound(310, 0.24);
-              u.specialCd = mbCd ? cdBase : 3.6 + Math.random() * 1.1;
-            } else if (u.type === SUIGETSU_ID && u.phase >= 3) {
-              // Protocol §7.3: Phase 3 fires 3 staggered spirit orbs with slight lateral spread
-              const baseDir = aimVec.clone().normalize();
-              const yawOffsets = [-0.14, 0, 0.14];
-              const upAxis = V(0, 1, 0);
-              for (let oi = 0; oi < SUIGETSU_P3_ORB_COUNT; oi++) {
-                const spreadDir = baseDir.clone().applyAxisAngle(upAxis, yawOffsets[oi] ?? 0).multiplyScalar(7.2);
-                const delayMs = oi * 240;
-                if (delayMs === 0) {
-                  spawnFoeShot('orb', f, from.clone(), spreadDir, 15, 4.2, 0);
-                  sound(310, 0.2);
-                } else {
-                  laterSim(() => {
-                    if (!u.dead && u.hurt <= 0 && u.broken <= 0) {
-                      const curFrom = f.position.clone().setY(f.position.y + 1.3 * f.scale.y);
-                      spawnFoeShot('orb', f, curFrom, spreadDir, 15, 4.2, 0);
-                      sound(310 + oi * 25, 0.18);
-                    }
-                  }, delayMs / 1000, u);
-                }
-              }
-              u.specialCd = mbCd ? cdBase : 4.2 + Math.random() * 1.2;
-            } else {
-              spawnFoeShot('orb', f, from, aimVec.normalize().multiplyScalar(7.2), u.y.miniBoss ? 17 : 14, 4.2, 0);
-              sound(310, 0.25);
-              u.specialCd = mbCd ? cdBase : 3.8 + Math.random() * 1.2;
-            }
-          } else if (kind === 'bolt') {
-            const boltDur = u.type === HAYATE_ID && u.phase >= 3 ? HAYATE_P3_BOLT_DELAY_DUR : 0.95;
-            spawnBoltStrike(f, P.position.x, floorAt(P.position.x, P.position.z, P.position.y), P.position.z, 2.75, boltDur);
-            u.specialCd = mbCd ? cdBase : 4.4 + Math.random() * 1.5;
-          }
-        }
-      } else if (a) {
-        const activeAtk = a;
-        const k = activeAtk.k;
-        activeAtk.prev = activeAtk.t;
-        activeAtk.t += dt;
-        want = poseAt(k, activeAtk.t);
-        if (activeAtk.t < k.w && d > u.reach && !k.peril) stepFoe(f, f.rotation.y, 1.6 * dt);
-        if (k.lunge && activeAtk.t > k.w - 0.12 && activeAtk.t < k.w + k.a && d > 1.2) stepFoe(f, f.rotation.y, k.lunge * dt);
-        // Takeshi composite hop, flank side-step, retreat half-step, and non-homing wind blades/waves
-        if (k.hopUp && activeAtk.prev <= 0.01 && (u.jumpY || 0) <= 0) {
-          u.jumpVy = k.hopUp;
-          u.jumpY = 0.05;
-        }
-        if (k.sideStep && activeAtk.t > 0.04 && activeAtk.t < k.w * 0.92) {
-          stepFoe(f, to + 1.57 * k.sideStep, 4.4 * dt);
-        }
-        if (k.stepBack && activeAtk.t > k.w * 0.25 && activeAtk.t < k.w + k.a * 0.65) {
-          stepFoe(f, to + Math.PI, k.stepBack * 2.8 * dt);
-        }
-        if (k.windBlade && activeAtk.prev < k.w + 0.02 && activeAtk.t >= k.w + 0.02) {
-          if (!lineCrossesSmoke(fp, P.position)) {
-            const fromW = V(fp.x, fp.y + 1.25 * y.sc, fp.z);
-            const aimW = V(P.position.x - fromW.x, P.position.y + 1.05 - fromW.y, P.position.z - fromW.z);
-            const distW = Math.hypot(aimW.x, aimW.z) || 1;
-            const dirW = V(aimW.x / distW, clamp(aimW.y / distW, -0.18, 0.18), aimW.z / distW).normalize();
-            // Strictly non-homing air blade moving toward player position at release (horiz or vert)
-            const wbAxis = u.type === TAKESHI_ID ? pickTakeshiWindBladeAxis(k) : 'horiz';
-            spawnFoeShot('wind_blade', f, fromW, dirW.multiplyScalar(15.5), u.phase >= 2 ? 21 : 18, 1.35, 0, { axis: wbAxis });
-            burst(fromW, 1250, 0.07, 0xff78a2);
-            sound(560, 0.18);
-          }
-        }
-        if (k.windWave && activeAtk.prev < k.w + 0.03 && activeAtk.t >= k.w + 0.03) {
-          if (k.windWave === 'ground') {
-            spawnFoeWave(fp.x, fp.y, fp.z, 6.2, 7.6, 'wind_ground', f);
-            burst(V(fp.x, fp.y + 0.35, fp.z), 880, 0.12, 0xff78a2);
-            sound(280, 0.22);
-          } else {
-            const fromWv = V(fp.x, fp.y + 1.15 * y.sc, fp.z);
-            const fwdYaw = f.rotation.y;
-            const dirWv = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
-            const spdWv = k.hayateFanGust ? 15.0 : k.windWave === 'short' ? 12.2 : 14.2;
-            const lifeWv = k.hayateFanGust ? 0.56 : k.windWave === 'short' ? 0.52 : 0.92;
-            const gustDmg = k.hayateFanGust ? 0 : 22;
-            // Strictly non-homing wind wave
-            spawnFoeShot('wind_wave', f, fromWv, dirWv.multiplyScalar(spdWv), gustDmg, lifeWv, 0);
-            burst(fromWv, 1080, 0.08, k.hayateFanGust ? 0x82f0ff : 0xff9ab6);
-            sound(k.hayateFanGust ? 520 : 440, 0.2);
-          }
-        }
-        if (k.groundWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
-          const effWave = k.groundWave === 'circular' && u.phase >= 2 ? 'circular_p2' : k.groundWave;
-          if (effWave === 'circular' || effWave === 'circular_p2') {
-            const isP2 = effWave === 'circular_p2';
-            spawnFoeWave(fp.x, fp.y, fp.z, isP2 ? 8.8 : 6.8, isP2 ? 8.6 : 7.4, isP2 ? 'slam_p2' : 'slam', f);
-            burst(V(fp.x, fp.y + 0.4, fp.z), isP2 ? 120 : 88, isP2 ? 0.22 : 0.17, isP2 ? 0xff4c18 : 0xff7020);
-            shake = Math.max(shake, isP2 ? 0.36 : 0.26);
-            sound(isP2 ? 128 : 155, 0.28);
-          } else {
-            // Linear, jumpable, non-homing forward shockwave (short or forward)
-            const fromG = V(fp.x, fp.y + 0.12, fp.z);
-            const fwdYaw = f.rotation.y;
-            const dirG = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
-            const spdG = effWave === 'short' ? 11.4 : 13.0;
-            const lifeG = effWave === 'short' ? 0.48 : 0.78;
-            spawnFoeShot('ground_wave', f, fromG, dirG.multiplyScalar(spdG), u.phase >= 2 ? 24 : 20, lifeG, 0);
-            burst(fromG, 180, 0.12, 0xff8a30);
-            shake = Math.max(shake, 0.24);
-            sound(185, 0.24);
-          }
-        }
-        if (k.ironFortress && activeAtk.t < k.w + k.a && u.phase === 1) {
-          u.kuroganeIronFortress = Math.max(u.kuroganeIronFortress || 0, 0.25);
-        }
-        if (k.pistolShot && u.phase >= 3 && activeAtk.prev < k.w + 0.02 && activeAtk.t >= k.w + 0.02) {
-          activeAtk.done = true;
-          const waveBlocked = u.type === KUROGANE_ID && (u.kuroganeWavePistolCd || 0) > 0;
-          const smokeBlocked = lineCrossesSmoke(fp, P.position);
-          const fromP = V(fp.x, fp.y + 1.32 * y.sc, fp.z);
-          if (!smokeBlocked && !waveBlocked) {
-            const aimP = V(P.position.x - fromP.x, P.position.y + 1.08 - fromP.y, P.position.z - fromP.z);
-            const dP = Math.hypot(aimP.x, aimP.z) || 1;
-            const dirP = V(aimP.x / dP, clamp(aimP.y / dP, -0.22, 0.22), aimP.z / dP).normalize();
-            // Linear, non-homing deflectable pistol shot — deflecting NEVER raises Kurogane's posture!
-            spawnFoeShot('pistol', f, fromP, dirP.multiplyScalar(23.5), k.pistolDmg ?? k.dm, 1.35, 0);
-            burst(fromP.clone().addScaledVector(dirP, 0.55), 1150, 0.08, 0xffd070);
-            shake = Math.max(shake, 0.16);
-            sound(185, 0.14);
-          } else if (smokeBlocked && !waveBlocked) {
-            // Visible smoke-blocked misfire cue instead of a silent blank shot
-            burst(fromP, 520, 0.05, 0x9aa4b0);
-            sound(680, 0.06);
-          }
-        }
-        if (k.flameWave && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04) {
-          if (u.type === KUROGANE_ID) {
-            u.kuroganeWavePistolCd = KUROGANE_WAVE_PISTOL_MIN_GAP;
-          }
-          if (k.flameWave === 'circular') {
-            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 8.0, 'slam', f);
-            burst(V(fp.x, fp.y + 0.4, fp.z), 120, 0.2, 0xff6e24);
-            shake = Math.max(shake, 0.3);
-            sound(145, 0.28);
-          } else {
-            // Linear, jumpable, non-homing fiery ground fissure (short or forward)
-            const fromF = V(fp.x, fp.y + 0.14, fp.z);
-            const fwdYaw = f.rotation.y;
-            const dirF = V(Math.sin(fwdYaw), 0, Math.cos(fwdYaw));
-            const spdF = k.flameWave === 'short' ? 11.2 : 13.4;
-            const lifeF = k.flameWave === 'short' ? 0.52 : 0.86;
-            spawnFoeShot('ground_wave', f, fromF, dirF.multiplyScalar(spdF), u.phase >= 3 ? 28 : 24, lifeF, 0);
-            burst(fromF, 210, 0.14, 0xff6e24);
-            shake = Math.max(shake, 0.26);
-            sound(175, 0.26);
-          }
-        }
-        // Sheath Rhythm click + faint glint at iaido draw windup onset
-        if (u.type === TAKESHI_ID && k.sheathDraw && activeAtk.prev <= 0.001) {
-          sound(2400, 0.05);
-          burst(fp.clone().setY(fp.y + 1.05 * y.sc), 2200, 0.05, 0xfff4d0);
-        }
-        // Telegraph audio & lightning charge sparks tuned per attack
-        if (activeAtk.prev < k.w - 0.25 && activeAtk.t >= k.w - 0.25) {
-          if (k.peril === 4) {
-            sound(1750, 0.12);
-            burst(fp.clone().setY(fp.y + 1.8 * y.sc), 1500, 0.04, 0x6af0ff);
-          } else if (u.type === TAKESHI_ID && k.secondThrust) {
-            sound(1120, 0.14);
-            burst(fp.clone().setY(fp.y + 1.25 * y.sc), 2100, 0.09, 0xffe488);
-            spawnSlashWave(fp.clone().setY(fp.y + 1.15 * y.sc), 1.9, 0xff1a3a, 0.1);
-          } else if (k.peril === 3) sound(820, 0.09);
-          else if (k.peril === 2) sound(u.type === TAKESHI_ID ? 520 : 420, 0.1);
-          else if (k.peril === 1) sound(210, 0.12);
-          else sound(1100, 0.08);
-        }
-        // Colossus Golem & Mini-Boss Ground Slam / Terror Shockwaves
-        if (u.type === 'colossus_golem' && k.peril === 1 && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          spawnFoeWave(fp.x, fp.y, fp.z, 9.5, 8.2, 'slam', f);
-          burst(V(fp.x, fp.y + 0.4, fp.z), 90, 0.22, 0xff7020);
-          shake = 0.36;
-          u.ventOpen = 3.2;
-          say('⚠ عملاق البرونز! اقفز فوق الموجة ثم اضرب صدره الساخن!', 1.2);
-        } else if (bossTac(u.type)?.slamWave && k.peril === 1 && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          const isTideHigh = u.type === KAIEN_ID && (u.kaienTideActiveT || 0) > 0;
-          const wRad = isTideHigh ? 8.8 * KAIEN_TIDE_WAVE_RAD_MUL : 8.8;
-          const wSpd = isTideHigh ? 7.8 * KAIEN_TIDE_WAVE_SPD_MUL : 7.8;
-          spawnFoeWave(fp.x, fp.y, fp.z, wRad, wSpd, 'slam', f);
-          burst(V(fp.x, fp.y + 0.4, fp.z), isTideHigh ? 140 : 80, isTideHigh ? 0.22 : 0.18, isTideHigh ? 0x42e0c4 : 0xff7020);
-          shake = Math.max(shake, isTideHigh ? 0.34 : 0.28);
-          if (u.type === HOMURA_ID && k.homuraEruption) {
-            const pTarget = clampHomuraArenaPoint(P.position.x, P.position.z, arenaSession ? undefined : u.y.arena, 2.2);
-            const offsets: [number, number][] = [
-              [pTarget.x, pTarget.z],
-              [pTarget.x + 3.2, pTarget.z - 2.6],
-              [pTarget.x - 3.2, pTarget.z + 2.6],
-            ];
-            for (const [ox, oz] of offsets) {
-              const cp = clampHomuraArenaPoint(ox, oz, arenaSession ? undefined : u.y.arena, 2.0);
-              spawnEmberZone(cp.x, floorAt(cp.x, cp.z, fp.y), cp.z, HOMURA_EMBER_ZONE_RAD, HOMURA_EMBER_ZONE_DUR);
-            }
-            say('🌋 ثوران الأرض! تفادَ بقع الجمر المشتعلة!', 1.25);
-          }
-        } else if (bossTac(u.type)?.terrorWave && (k.peril === 1 || k.peril === 2) && activeAtk.prev < k.w + 0.05 && activeAtk.t >= k.w + 0.05) {
-          spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.8, 'terror', f);
-          burst(V(fp.x, fp.y + 0.5, fp.z), 180, 0.15, 0xb858ff);
-          sound(220, 0.26);
-        }
-        if (u.type === KAGE_ID && k.kageBarrierCast && activeAtk.prev < k.w + 0.04 && activeAtk.t >= k.w + 0.04 && !u.kageBarrierActive) {
-          u.kageBarrierActive = true;
-          setKageBarrierVisual(true);
-          clampPlayerToKageBarrier();
-          spawnFoeWave(fp.x, fp.y, fp.z, 9.2, 8.0, 'slam', f);
-          burst(V(fp.x, fp.y + 0.6, fp.z), 1600, 0.16, 0xff2c38);
-          shake = Math.max(shake, 0.34);
-          sound(98, 0.42);
-          say('⚔ حاجز القصر الإمبراطوري! تقلّصت ساحة القتال القرمزية!', 2.2);
-        }
-        if (k.peril === 4 && activeAtk.t < k.w && Math.random() < dt * 8) {
-          const tip = blade(f, want, u.len)[1];
-          spawnLightningBolt(fp.clone().setY(fp.y + 1.6 * y.sc), tip, 0x7af4ff);
-        }
-        // Perilous Attack Counter Windows (different timing per peril kind)
-        // 3: Thrust -> Mikiri Counter window (tight reaction right around thrust onset)
-        if (
-          !activeAtk.done &&
-          k.peril === 3 &&
-          roll >= 0 &&
-          roll < (has('mikiri_eye') ? 0.78 : 0.6) &&
-          activeAtk.t >= k.w - (has('mikiri_eye') ? 0.36 : 0.28) &&
-          activeAtk.t <= k.w + k.a + (has('mikiri_eye') ? 0.14 : 0.06) &&
-          d < u.reach + (has('mikiri_eye') ? 2.15 : 1.65) &&
-          (rx * dx + rz * dz) / (d || 1) < -0.35
-        ) {
-          activeAtk.done = true;
-          roll = -1;
-          face2(f);
-          const nx = fp.x + (dx / (d || 1)) * 0.95 * y.sc;
-          const nz = fp.z + (dz / (d || 1)) * 0.95 * y.sc;
-          if (!blocked(nx, nz, 0.3, P.position.y)) {
-            P.position.x = nx;
-            P.position.z = nz;
-          }
-          me.a = null;
-          me.artSeq = null;
-          me.artCharge = null;
-          me.actAnim = { kind: 'mikiri', t: 0, dur: 0.48, target: f };
-          addPo(u, 45 * y.pm * (has('mikiri_eye') ? 1.35 : 1));
-          if (u.type === TAKESHI_ID) {
-            u.takeshiDoubleThrustMikiri = true;
-            u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
-          }
-          if (u.shieldUp) {
-            if (u.type === KUROGANE_ID) {
-              const sc = advanceKuroganeShieldCracks(u.kuroganeShieldCracks || 0);
-              u.kuroganeShieldCracks = sc.cracks;
-              if (u.kuroganeCrackMeshes) {
-                u.kuroganeCrackMeshes.forEach((cm, idx) => (cm.visible = u.phase === 1 && idx < sc.cracks));
-              }
-              if (sc.shattered) {
-                u.shieldBroken = KUROGANE_SHIELD_BREAK_DUR;
-                u.shieldUp = false;
-                u.hurt = Math.max(u.hurt, 1.45);
-                addPo(u, 22 * y.pm);
-                say('💥 تحطم درع كوروغانيه (3/3) — 7 ثوانٍ مكشوف!', 1.35);
-              } else {
-                say(`تشقق الدرع (${sc.cracks}/3)!`, 1.0);
-              }
-            } else {
-              u.shieldBroken = Math.max(u.shieldBroken || 0, 4.5);
-              u.shieldUp = false;
-            }
-          }
-          u.a = null;
-          u.queue = [];
-          u.hurt = 1.25;
-          u.staggerKind = 'mikiri';
-          burst(fp.clone().setY(fp.y + 0.9 * y.sc), 1850, 0.14, 0xff5a30);
-          opening(
-            f,
-            u.type === TAKESHI_ID && k.secondThrust
-              ? 'ميكيري مثالي على الطعنة الثانية! ميزة اتزان في المرحلة 2!'
-              : 'ميكيري! دست السلاح — اضغط هجوم للطعن المضاد',
-            'mikiri'
-          );
-          recordDrillEvent('mikiri');
-          if (u.po >= 100) broke(u);
-        }
-        // 2: Sweep -> Jump clearance & Sweep Kick Counter window (deduplicated per attack instance)
-        else if (!activeAtk.done && k.peril === 2 && h > 0.26 && activeAtk.t >= k.w - 0.14 && activeAtk.t <= k.w + k.a + 0.2 && d < u.reach + 1.45) {
-          activeAtk.done = true;
-          if (tryRegisterSweepJump(me, activeAtk)) {
-            me.sweepReady = { f, t: 0.9 };
-            addPo(u, 18 * y.pm);
-            say('تجنبت المسح! اضغط قفز أو هجوم في الجو للركل', 0.9);
-            if (u.po >= 100) broke(u);
-          }
-        }
-        // 4: Lightning -> Mid-air Catch for Reversal
-        else if (!activeAtk.done && k.peril === 4 && h > 0.28 && activeAtk.t >= k.w - 0.12 && activeAtk.t <= k.w + k.a + 0.1 && d < u.reach + 2.8) {
-          catchLightning(f, activeAtk);
-        }
-        if (!k.pistolShot) {
-          sweep(
-            f,
-            activeAtk,
-            (seg) => {
-              const m = me.a;
-              if (!k.peril && m && !m.k.kill && !m.done && m.t >= m.k.w && m.t <= m.k.w + m.k.a && gap(seg, blade(P, poseAt(m.k, m.t))) < 0.22) {
-                const clashPt = seg[0].clone().lerp(seg[1], 0.5);
-                activeAtk.done = true;
-                const isArtPower = !!(m.artId || m.noBounce);
-                if (!isArtPower) {
-                  m.done = true;
-                  addPo(me, 8);
-                  me.po = Math.min(me.po, 99);
-                  const pushX = P.position.x + (dx / (d || 1)) * 0.24;
-                  const pushZ = P.position.z + (dz / (d || 1)) * 0.24;
-                  if (!blocked(pushX, pushZ, 0.35, P.position.y)) {
-                    P.position.x = pushX;
-                    P.position.z = pushZ;
-                  }
-                  say('اشتباك نصلين!', 0.6);
-                } else {
-                  u.flinch = Math.max(u.flinch, 0.18);
-                  say('كسر اشتباك النصلين!', 0.65);
-                }
-                addPo(u, (isArtPower ? 20 : 16) * y.pm);
-                stepFoe(f, to + Math.PI, isArtPower ? 0.42 : 0.28);
-                spawnSlashWave(clashPt, 1.85, 0xfff0b0, 0.05);
-                burst(clashPt, 2150, isArtPower ? 0.085 : 0.1, 0xfff2b8);
-                laterSim(() => sound(1480, 0.08), 0.038, u);
-                if (u.po >= 100) broke(u);
-                return;
-              }
-              const hitRadius = k.peril === 2 ? 0.7 : k.peril === 4 ? 0.85 : 0.45;
-              if (gap(seg, axis(P)) < hitRadius) hitPlayer(f, activeAtk, seg[0].clone().lerp(seg[1], 0.6));
-            },
-            u.len,
-            u.sw2
-          );
-        }
-        if (u.a === activeAtk && activeAtk.t > k.w + k.a + (u.queue.length ? 0.1 : k.r * (rage ? 0.6 : 1) * (activeAtk.done ? 1 : 1.7))) {
-          const bossProfStep = u.bossAI ? getBossAIProfile(u.type) : null;
-          if (bossProfStep && u.bossAI) {
-            const swingOutcome = activeAtk.done
-              ? u.bossAI.lastOutcome === 'none'
-                ? 'hit'
-                : u.bossAI.lastOutcome
-              : 'whiff';
-            recordBossSwingOutcome(u.bossAI, swingOutcome);
-            const fallbackNext = u.queue.length ? u.queue[0] : null;
-            const brRes = chooseBossComboBranch(
-              bossProfStep,
-              u.bossAI,
-              u.bossAI.stepIdx,
-              swingOutcome,
-              buildBossCtx(f, d, to),
-              fallbackNext
-            );
-            const goroWhiffedSlam =
-              u.type === GORO_ID && swingOutcome === 'whiff' && isGoroGroundSlamMove(k);
-            if (goroWhiffedSlam) {
-              // Signature mechanic: «ثقل الكانابو» — whiffed ground slam embeds kanabo for 0.8s punish window!
-              if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
-              u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
-              u.goroKanaboEmbedT = GORO_KANABO_EMBED_DUR;
-              u.goroChargeYaw = undefined;
-              u.queue = [];
-              u.a = null;
-              u.cd = 0;
-              burst(V(fp.x, fp.y + 0.25, fp.z), 1200, 0.16, 0x9b8064);
-              shake = Math.max(shake, 0.24);
-              sound(108, 0.3);
-              say('ثقل الكانابو! انغرزت الهراوة في الأرض — فرصة عقاب!', 1.15);
-            } else if (
-              brRes.move &&
-              !(u.type === TAKESHI_ID && brRes.move.peril && !k.peril && (u.takeshiPerilCd || 0) > 0) &&
-              !(u.type === GORO_ID && brRes.move.peril && (!!k.peril || (u.goroPerilCd || 0) > 0)) &&
-              !(
-                u.type === KUROGANE_ID &&
-                brRes.move.peril &&
-                (u.kuroganePerilCd || 0) > 0 &&
-                brRes.branchId !== 'b_p1_thrust_follow_close'
-              ) &&
-              !(u.type === SUIGETSU_ID && brRes.move.peril && (u.suigetsuPerilCd || 0) > 0) &&
-              !(u.type === KAIEN_ID && brRes.move.peril && (u.kaienPerilCd || 0) > 0) &&
-              !(u.type === SHINOBU_ID && brRes.move.peril && (u.shinobuPerilCd || 0) > 0) &&
-              !(u.type === HOMURA_ID && brRes.move.peril && (u.homuraPerilCd || 0) > 0) &&
-              !(u.type === HAYATE_ID && brRes.move.peril && (u.hayatePerilCd || 0) > 0) &&
-              !(u.type === OBORO_ID && brRes.move.peril && (u.oboroPerilCd || 0) > 0) &&
-              !(u.type === KAGE_ID && brRes.move.peril && (u.kagePerilCd || 0) > 0) &&
-              !(
-                u.type === SHINOBU_ID &&
-                brRes.branchId?.includes('delay') &&
-                (u.shinobuRhythmShiftsInCombo || 0) >= SHINOBU_MAX_RHYTHM_SHIFTS
-              )
-            ) {
-              if (u.type === GORO_ID && k.peril && !brRes.move.peril) {
-                u.goroPerilCd = GORO_PERIL_MIN_GAP;
-              }
-              if (u.type === KUROGANE_ID && k.peril && !brRes.move.peril) {
-                u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
-              }
-              if (u.type === SUIGETSU_ID && k.peril && !brRes.move.peril) {
-                u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
-              }
-              if (u.type === KAIEN_ID && k.peril && !brRes.move.peril) {
-                u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
-              }
-              if (u.type === SHINOBU_ID) {
-                if (k.peril && !brRes.move.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
-                if (brRes.branchId?.includes('delay')) {
-                  u.shinobuRhythmShiftsInCombo = (u.shinobuRhythmShiftsInCombo || 0) + 1;
-                }
-              }
-              if (u.type === HOMURA_ID && k.peril && !brRes.move.peril) {
-                u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
-              }
-              if (u.type === HAYATE_ID && k.peril && !brRes.move.peril) {
-                u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
-              }
-              if (u.type === OBORO_ID && k.peril && !brRes.move.peril) {
-                u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
-              }
-              if (u.type === KAGE_ID && k.peril && !brRes.move.peril) {
-                u.kagePerilCd = KAGE_PERIL_MIN_GAP;
-              }
-              if (brRes.queuedOverride) {
-                u.queue = brRes.queuedOverride.slice();
-              } else if (u.queue.length) {
-                u.queue.shift();
-              }
-              u.a = startAtk(brRes.move);
-              if (u.type === OBORO_ID && brRes.move.oboroPhantomFeint) {
-                spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.1, 0xc864ff, 0.25);
-                burst(fp.clone().setY(fp.y + 1.2 * y.sc), 420, 0.06, 0xe080ff);
-              }
-              if (brRes.move.peril) {
-                say(['', brRes.move.oboroGrab ? '💀 قبضة الحارس! راوغها لا تصدّها!' : 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][brRes.move.peril], 0.95);
-              }
-            } else {
-              if (u.type === TAKESHI_ID && k.peril) {
-                u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
-              }
-              if (u.type === GORO_ID) {
-                if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
-                u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === KUROGANE_ID) {
-                if (k.peril) u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
-                u.kuroganePostComboSpecialCd = KUROGANE_SPECIAL_LINK_MIN_GAP;
-                if (brRes.branchId === 'kurogane_ib_stop_shield' && u.phase === 1 && u.shieldUp) {
-                  u.kuroganeIronFortress = 0.85;
-                  say('🛡 كوروغانيه أوقف السلسلة ورفع درعه!', 0.95);
-                }
-              }
-              if (u.type === SUIGETSU_ID) {
-                if (k.peril) u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
-                u.suigetsuPostComboSpecialCd = SUIGETSU_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === KAIEN_ID) {
-                if (k.peril) u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
-                u.kaienPostComboSpecialCd = KAIEN_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === SHINOBU_ID) {
-                if (k.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
-                u.shinobuPostComboSpecialCd = SHINOBU_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === HOMURA_ID) {
-                if (k.peril) u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
-                u.homuraPostComboSpecialCd = HOMURA_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === HAYATE_ID) {
-                if (k.peril) u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
-                u.hayatePostComboSpecialCd = HAYATE_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === OBORO_ID) {
-                if (k.peril) u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
-                u.oboroPostComboSpecialCd = OBORO_SPECIAL_LINK_MIN_GAP;
-              }
-              if (u.type === KAGE_ID) {
-                if (k.peril) u.kagePerilCd = KAGE_PERIL_MIN_GAP;
-                u.kagePostComboSpecialCd = KAGE_SPECIAL_LINK_MIN_GAP;
-              }
-              u.queue = [];
-              u.a = null;
-              if (u.bossAI) {
-                u.bossAI.activeComboId = null;
-                u.bossAI.activeBranchId = null;
-                u.bossAI.stepIdx = 0;
-              }
-              const recMul =
-                u.type === TAKESHI_ID
-                  ? Math.max(brRes.recoveryMul, computeTakeshiRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
-                  : u.type === GORO_ID
-                    ? Math.max(brRes.recoveryMul, computeGoroRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
-                    : u.type === KUROGANE_ID
-                      ? Math.max(brRes.recoveryMul, computeKuroganeRecoveryScale([k], swingOutcome === 'whiff', u.po / 100))
-                      : brRes.recoveryMul;
-              u.cd = computeBossRecoveryCooldown(bossProfStep, u.bossAI, recMul, swingOutcome);
-              const mbSide = bossTac(u.type)?.sidestepChance;
-              if (brRes.reposition || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
-            }
-          } else if (u.queue.length) {
-            const nextQueued = u.queue.shift()!;
-            if (u.type === TAKESHI_ID && k.peril && !nextQueued.peril) {
-              u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
-            }
-            if (u.type === GORO_ID && k.peril && !nextQueued.peril) {
-              u.goroPerilCd = GORO_PERIL_MIN_GAP;
-            }
-            if (u.type === KUROGANE_ID && k.peril && !nextQueued.peril) {
-              u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
-            }
-            if (u.type === SUIGETSU_ID && k.peril && !nextQueued.peril) {
-              u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
-            }
-            if (u.type === KAIEN_ID && k.peril && !nextQueued.peril) {
-              u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
-            }
-            if (u.type === SHINOBU_ID && k.peril && !nextQueued.peril) {
-              u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
-            }
-            if (u.type === HOMURA_ID && k.peril && !nextQueued.peril) {
-              u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
-            }
-            if (u.type === HAYATE_ID && k.peril && !nextQueued.peril) {
-              u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
-            }
-            if (u.type === OBORO_ID && k.peril && !nextQueued.peril) {
-              u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
-            }
-            if (u.type === KAGE_ID && k.peril && !nextQueued.peril) {
-              u.kagePerilCd = KAGE_PERIL_MIN_GAP;
-            }
-            u.a = startAtk(nextQueued);
-          } else {
-            if (u.type === TAKESHI_ID && k.peril) {
-              u.takeshiPerilCd = TAKESHI_PERIL_MIN_GAP;
-            }
-            if (u.type === GORO_ID) {
-              if (k.peril) u.goroPerilCd = GORO_PERIL_MIN_GAP;
-              u.goroPostComboSpecialCd = GORO_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === KUROGANE_ID) {
-              if (k.peril) u.kuroganePerilCd = KUROGANE_PERIL_MIN_GAP;
-              u.kuroganePostComboSpecialCd = KUROGANE_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === SUIGETSU_ID) {
-              if (k.peril) u.suigetsuPerilCd = SUIGETSU_PERIL_MIN_GAP;
-              u.suigetsuPostComboSpecialCd = SUIGETSU_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === KAIEN_ID) {
-              if (k.peril) u.kaienPerilCd = KAIEN_PERIL_MIN_GAP;
-              u.kaienPostComboSpecialCd = KAIEN_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === SHINOBU_ID) {
-              if (k.peril) u.shinobuPerilCd = SHINOBU_PERIL_MIN_GAP;
-              u.shinobuPostComboSpecialCd = SHINOBU_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === HOMURA_ID) {
-              if (k.peril) u.homuraPerilCd = HOMURA_PERIL_MIN_GAP;
-              u.homuraPostComboSpecialCd = HOMURA_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === HAYATE_ID) {
-              if (k.peril) u.hayatePerilCd = HAYATE_PERIL_MIN_GAP;
-              u.hayatePostComboSpecialCd = HAYATE_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === OBORO_ID) {
-              if (k.peril) u.oboroPerilCd = OBORO_PERIL_MIN_GAP;
-              u.oboroPostComboSpecialCd = OBORO_SPECIAL_LINK_MIN_GAP;
-            }
-            if (u.type === KAGE_ID) {
-              if (k.peril) u.kagePerilCd = KAGE_PERIL_MIN_GAP;
-              u.kagePostComboSpecialCd = KAGE_SPECIAL_LINK_MIN_GAP;
-            }
-            u.a = null;
-            u.cd = (rage ? 0.25 : 0.6) + Math.random() * 0.8;
-            const mbSide = bossTac(u.type)?.sidestepChance;
-            if ((u.type === 'iron_dancer' && Math.random() < 0.45) || (mbSide && Math.random() < mbSide)) u.hop = 0.26;
-          }
-          // Signature «حرارة النصل»: Homura fills Blade Heat on attacks; at 100 he plunges his greatsword for a 2s cool-down punish window
-          if (u.type === HOMURA_ID && !u.dead && !u.broken && (u.homuraCoolTimer || 0) <= 0) {
-            const hStep = stepHomuraBladeHeat(u.homuraBladeHeat || 0, k.heavy || k.peril ? 16 : 10);
-            u.homuraBladeHeat = hStep.heat;
-            if (hStep.overheated) {
-              u.homuraCoolTimer = HOMURA_BLADE_COOL_DUR;
-              u.hurt = Math.max(u.hurt, HOMURA_BLADE_COOL_DUR);
-              u.a = null;
-              u.queue = [];
-              simTimers.clearOwner(u);
-              if (u.bossAI) onBossInterrupt(u.bossAI, 'homura_overheat');
-              burst(fp.clone().setY(fp.y + 1.2 * y.sc), 1600, 0.14, 0xff7020);
-              sound(118, 0.34);
-              say('🔥 امتلأت حرارة النصل! هومورا يغرس سيفه للتبريد (2ث) — هاجمه الآن!', 1.8);
-            }
-          }
-        }
-      } else if (u.hurt <= 0) {
-        const mbTac = bossTac(u.type);
-        // Archetype Special Tactical Actions
-        if (u.type === 'archer_sniper') {
-          if (d < 5.5) {
-            stepFoe(f, to + Math.PI, 3.3 * dt);
-            mv = 3.3;
-          } else if ((u.specialCd || 0) <= 0 && d <= 26) {
-            u.aimKind = 'snipe';
-            u.aimT = 0;
-            u.aimDur = 1.15;
-            say('⚠ قنّاص يصوّب عليك! راوغ أو صدّ السهم أو اسحبه بالخطاف!', 1.0);
-          } else if (d > 14) {
-            mv = y.spd * 0.85;
-            stepFoe(f, f.rotation.y, mv * dt);
-          }
-        } else if (u.type === 'beast_wolf' && (u.specialCd || 0) <= 0 && d >= 3.2 && d <= 9.5 && (u.jumpY || 0) <= 0) {
-          u.jumpVy = 6.2;
-          u.jumpY = 0.05;
-          u.specialCd = 3.4 + Math.random() * 1.4;
-          sound(440, 0.16);
-        } else if (
-          u.y.antiAir &&
-          !u.y.boss &&
-          u.type !== 'beast_wolf' &&
-          (u.specialCd || 0) <= 0 &&
-          d >= 2.8 &&
-          d <= 8.2 &&
-          (u.jumpY || 0) <= 0 &&
-          Math.random() < 0.032
-        ) {
-          u.jumpVy = u.type === 'mnk' || u.type === 'mb_temple' ? 6.4 : 5.7;
-          u.jumpY = 0.05;
-          u.specialCd = 4.6 + Math.random() * 2.2;
-          burst(fp.clone().setY(fp.y + 0.2), 540, 0.04, 0xffe49c);
-        } else if (u.type === 'venom_viper' && (u.specialCd || 0) <= 0 && d >= 3.0 && d <= 13) {
-          u.aimKind = 'venom';
-          u.aimT = 0;
-          u.aimDur = 0.55;
-        } else if (u.type === 'terror_wraith' && (u.blinkCd || 0) <= 0 && d < 12) {
-          const sDir = Math.random() < 0.5 ? -1 : 1;
-          const bx = fp.x + Math.cos(to) * sDir * 4.5;
-          const bz = fp.z - Math.sin(to) * sDir * 4.5;
-          if (!blocked(bx, bz, 0.45, fp.y)) {
-            burst(fp.clone().setY(fp.y + 1.2), 340, 0.04, 0xc864ff);
-            fp.x = bx;
-            fp.z = bz;
-            burst(fp.clone().setY(fp.y + 1.2), 340, 0.04, 0xc864ff);
-          }
-          u.blinkCd = 5.2 + Math.random() * 2;
-        } else if (u.type === 'terror_wraith' && (u.specialCd || 0) <= 0 && d <= 18) {
-          if (d < 6.8 && Math.random() < 0.55) {
-            spawnFoeWave(fp.x, fp.y, fp.z, 7.6, 5.4, 'terror', f);
-            sound(220, 0.35);
-            u.specialCd = 4.8 + Math.random() * 1.4;
-          } else {
-            u.aimKind = 'orb';
-            u.aimT = 0;
-            u.aimDur = 0.6;
-          }
-        } else if (u.type === 'storm_caller' && (u.specialCd || 0) <= 0 && d >= 3.4 && d <= 20) {
-          u.aimKind = 'bolt';
-          u.aimT = 0;
-          u.aimDur = 0.6;
-          sound(1650, 0.12);
-        } else if (
-          MAIN_BOSS_MAP[u.type]?.tactics.blinkCd &&
-          (u.blinkCd || 0) <= 0 &&
-          d >= 3.2 &&
-          d < 14 &&
-          !(u.type === SHINOBU_ID && u.shinobuLastBlinked) &&
-          !(u.type === OBORO_ID && u.oboroVanishDisabled)
-        ) {
-          const bRange = MAIN_BOSS_MAP[u.type].tactics.blinkCd!;
-          const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-          let bx = fp.x + Math.cos(to) * sDir * 4.6;
-          let bz = fp.z - Math.sin(to) * sDir * 4.6;
-          let shinobuDirLabel = '';
-          let oboroDirLabel = '';
-          if (u.type === SUIGETSU_ID) {
-            const safeDest = pickSuigetsuBlinkDest(
-              fp.x,
-              fp.z,
-              P.position.x,
-              P.position.z,
-              P.rotation.y,
-              arenaSession ? undefined : u.y.arena,
-              sDir,
-              4.6
-            );
-            bx = safeDest.x;
-            bz = safeDest.z;
-          } else if (u.type === SHINOBU_ID) {
-            const safeDest = pickShinobuBlinkDest(
-              fp.x,
-              fp.z,
-              P.position.x,
-              P.position.z,
-              P.rotation.y,
-              arenaSession ? undefined : u.y.arena,
-              sDir,
-              4.6
-            );
-            bx = safeDest.x;
-            bz = safeDest.z;
-            shinobuDirLabel = safeDest.dirLabel;
-          } else if (u.type === OBORO_ID) {
-            const safeDest = pickOboroBlinkDest(
-              fp.x,
-              fp.z,
-              P.position.x,
-              P.position.z,
-              P.rotation.y,
-              arenaSession ? undefined : u.y.arena,
-              sDir,
-              (cx, cz) => blocked(cx, cz, 0.45, fp.y),
-              4.6
-            );
-            bx = safeDest.x;
-            bz = safeDest.z;
-            oboroDirLabel = safeDest.dirLabel;
-          }
-          const ar = u.y.arena;
-          const inAr = !ar || arenaSession || (bx >= ar[0] + 1 && bx <= ar[1] - 1 && bz >= ar[2] + 1 && bz <= ar[3] - 1);
-          if (inAr && !blocked(bx, bz, 0.45, fp.y)) {
-            const fxCol = u.type === SHINOBU_ID ? 0x52e86a : 0xb858ff;
-            const oldX = fp.x;
-            const oldZ = fp.z;
-            burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, fxCol);
-            if (u.type === SHINOBU_ID) {
-              // Signature «أثر الخيزران»: directional emerald bamboo-rustle trail toward destination
-              for (let step = 1; step <= 4; step++) {
-                const frac = step / 5;
-                const tx = oldX + (bx - oldX) * frac;
-                const tz = oldZ + (bz - oldZ) * frac;
-                burst(V(tx, fp.y + 1.1 + step * 0.15, tz), 420, 0.07, 0x3cff80);
-              }
-            } else if (u.type === OBORO_ID) {
-              // Signature «الظل الصادق»: Vault torch shadows point toward Oboro's real destination
-              showOboroTorchShadowCues(bx, bz);
-            }
-            fp.x = bx;
-            fp.z = bz;
-            burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, fxCol);
-            if (u.type === SUIGETSU_ID) {
-              u.suigetsuPostBlinkCd = SUIGETSU_POST_BLINK_SAFETY;
-              u.cd = Math.max(u.cd, SUIGETSU_POST_BLINK_SAFETY);
-              say('⚠ انتقال آني!', 0.9);
-            } else if (u.type === SHINOBU_ID) {
-              u.shinobuJustVanishedT = SHINOBU_VANISH_EXPOSE_WINDOW;
-              u.shinobuLastBlinked = true;
-              sound(680, 0.11);
-              say(`🍃 اهتزّ الخيزران نحو ${shinobuDirLabel} — اختفت شينوبو!`, 1.05);
-            } else if (u.type === OBORO_ID) {
-              u.oboroJustReappearedT = OBORO_REAPPEAR_EXPOSE_WINDOW;
-              sound(540, 0.12);
-              say(`🕯 اتجهت ظلال المشاعل نحو ${oboroDirLabel} — ظهر أوبورو!`, 1.1);
-            }
-          }
-          u.blinkCd = bRange[0] + Math.random() * (bRange[1] - bRange[0]);
-        } else if (
-          canFireLegacyBossRanged(u.type, mbTac?.rangedKind, {
-            phase: u.phase,
-            hasActiveAttack: !!u.a,
-            queuedCount: u.queue.length,
-            recoveryTimer: u.bossAI?.recoveryTimer || 0,
-            specialCd: u.specialCd || 0,
-            postBlinkCd: u.suigetsuPostBlinkCd || 0,
-          }) &&
-          d >= (mbTac?.rangedMinDist ?? 4.5) &&
-          d <= (mbTac?.rangedMaxDist ?? 20)
-        ) {
-          if (u.type === SHINOBU_ID) u.shinobuLastBlinked = false;
-          u.aimKind = mbTac.rangedKind;
-          u.aimT = 0;
-          u.aimDur = mbTac.rangedKind === 'snipe' ? 1.0 : mbTac.rangedKind === 'cannon' ? 1.05 : 0.62;
-          if (mbTac.rangedKind === 'cannon') say(`⚠ ${u.y.n} يُلقّم المدفع! اقفز أو صدّ القذيفة!`, 1.0);
-          else if (mbTac.rangedKind === 'snipe') say(`⚠ ${u.y.n} يسحب القوس العظيم!`, 0.95);
-        } else if (
-          u.type !== GORO_ID &&
-          u.type !== KUROGANE_ID &&
-          mbTac?.leapChance &&
-          (u.specialCd || 0) <= 0 &&
-          d >= 4.0 &&
-          d <= 10.5 &&
-          (u.jumpY || 0) <= 0 &&
-          Math.random() < dt * mbTac.leapChance * 2.2
-        ) {
-          u.jumpVy = 6.3;
-          u.jumpY = 0.05;
-          u.specialCd = 3.8 + Math.random() * 1.4;
-          sound(460, 0.14);
-        } else if (u.aiVision && u.aiVision.retreatTimer > 0 && !u.y.boss && !u.y.miniBoss && !u.y.mainBoss) {
-          // Tactical retreat: create spacing within home tether & recover posture defensively
-          u.aiVision.retreatTimer -= dt;
-          if (d < 6.8 && Math.hypot(fp.x - u.home[0], fp.z - u.home[1]) < (u.aiProfile?.retreatMaxDist ?? 10)) {
-            stepFoe(f, to + Math.PI, y.spd * 0.85 * dt);
-            mv = y.spd * 0.85;
-          }
-          u.po = Math.max(0, u.po - dt * 16);
-          want = GUARD;
-        } else if (u.type === 'spear' && d < 1.6 && u.cd > 0) {
-          stepFoe(f, to + Math.PI, 2.2 * dt);
-          mv = 2.2;
-        } else if (d > u.reach) {
-          const foeSlow = (u.statuses.poison.active > 0 ? 0.88 : 1) * (u.statuses.lightning.active > 0 ? 0.72 : 1);
-          mv = y.spd * (rage ? 1.3 : 1) * foeSlow;
-          stepFoe(f, f.rotation.y, mv * dt);
-        } else if (u.cd <= 0 && !busy(f)) {
-          const bossProfSel = u.bossAI ? getBossAIProfile(u.type) : null;
-          if (u.type === TAKESHI_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            // Protocol §19.5: 2 consecutive prosthetic tools trigger Pursuit combo
-            if ((u.takeshiConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-              u.takeshiConsecTools = 0;
-              u.takeshiConsecToolTimer = 0;
-              const pursuit = getTakeshiDoubleToolPursuit(u.phase, u.reach);
-              u.lastWasPerilous = false;
-              u.takeshiLastHadFeint = false;
-              u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.lastComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('تاكيشي يعاقب الأدوات المتكررة بسلسلة ملاحقة!', 1.0);
-            } else {
-              const hasObsHeal = bCtx.playerHealing && shouldTakeshiPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
-              const retAct = bCtx.playerRetreating
-                ? chooseTakeshiRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
-                : 'none';
-              if (hasObsHeal || retAct === 'wind_blade') {
-                const spChoice =
-                  retAct === 'wind_blade'
-                    ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
-                    : null;
-                if (spChoice) {
-                  u.specialCooldowns[spChoice.id] = spChoice.cooldown;
-                  u.lastSpecialId = spChoice.id;
-                  u.lastWasPerilous = false;
-                  u.takeshiLastHadFeint = false;
-                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                  u.bossAI.activeComboId = null;
-                  u.a = startAtk(spChoice.moves[0]);
-                  u.queue = spChoice.moves.slice(1);
-                } else {
-                  const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                  u.takeshiLastHadFeint = false;
-                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                  u.a = startAtk(chosen.firstMove);
-                  u.queue = chosen.queuedMoves;
-                  if (hasObsHeal) u.bossAI.counterCd = 2.4;
-                }
-              } else {
-                // Moderate special attack frequency (Phase 2 specials + shared Wind Blade)
-                const trySpecial = Math.random() < (u.phase >= 2 ? 0.24 : 0.14);
-                const spPicked = trySpecial
-                  ? selectTakeshiSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
-                  : null;
-                if (spPicked) {
-                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                  u.lastSpecialId = spPicked.id;
-                  u.lastWasPerilous = false;
-                  u.takeshiLastHadFeint = false;
-                  u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                  u.bossAI.activeComboId = null;
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                } else {
-                  const perilPicked = selectTakeshiPerilous(
-                    u.phase,
-                    !!u.lastWasPerilous,
-                    bCtx.playerAirborne,
-                    bCtx.playerGuarding,
-                    u.bossAI.obsJump,
-                    d,
-                    u.reach,
-                    Math.random,
-                    u.takeshiPerilCd || 0
-                  );
-                  if (perilPicked) {
-                    u.lastWasPerilous = true;
-                    u.takeshiLastHadFeint = false;
-                    u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                    u.bossAI.activeComboId = null;
-                    u.a = startAtk(perilPicked.moves[0]);
-                    u.queue = perilPicked.moves.slice(1);
-                    if (perilPicked.moves[0].peril) {
-                      say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
-                    }
-                  } else if (
-                    shouldTakeshiFakeSheath(
-                      u.takeshiCombosSinceFeint || 0,
-                      !!u.takeshiLastHadFeint,
-                      false
-                    )
-                  ) {
-                    // Protocol §15.5: Empty-sheath bait (max 1 per 3 combos, never back-to-back, never with perilous)
-                    u.takeshiPendingFakeSheath = 0.42;
-                    u.takeshiCombosSinceFeint = 0;
-                    u.takeshiLastHadFeint = true;
-                    sound(2400, 0.045);
-                    burst(fp.clone().setY(fp.y + 1.0 * y.sc), 2100, 0.04, 0xfff4d0);
-                  } else if (
-                    u.phase >= 2 &&
-                    d > u.reach + 1.8 &&
-                    d <= u.reach + 4.0 &&
-                    u.bossAI.lastComboId !== 'takeshi_p1_wind_piercer' &&
-                    Math.random() < 0.22
-                  ) {
-                    // Protocol §16.11: Shared Phase 2 bridge using Wind Piercer (keeps p2.comboIds at 6)
-                    const bridge = getTakeshiWindPiercerBridge(u.reach);
-                    u.lastWasPerilous = false;
-                    u.takeshiLastHadFeint = false;
-                    u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                    u.bossAI.activeComboId = null;
-                    u.bossAI.lastComboId = bridge.id;
-                    u.a = startAtk(bridge.moves[0]);
-                    u.queue = bridge.moves.slice(1);
-                  } else {
-                    const chosen = chooseBossCombo(
-                      bossProfSel,
-                      u.bossAI,
-                      bCtx,
-                      Math.random,
-                      undefined,
-                      (c) => !(c.id === 'takeshi_p2_crimson_tempest' && (u.specialCooldowns!.crimson_tempest || 0) > 0)
-                    );
-                    if (chosen.combo.id === 'takeshi_p2_crimson_tempest') {
-                      u.specialCooldowns.crimson_tempest = TAKESHI_CRIMSON_TEMPEST_COOLDOWN;
-                    }
-                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                    const delayed = shouldTakeshiDelayOpener(hasPeril, !!u.takeshiLastHadFeint);
-                    const firstMv = delayed
-                      ? { ...chosen.firstMove, w: chosen.firstMove.w + TAKESHI_OPENER_FEINT_DELAY }
-                      : chosen.firstMove;
-                    if (delayed) {
-                      u.takeshiCombosSinceFeint = 0;
-                      u.takeshiLastHadFeint = true;
-                    } else {
-                      u.takeshiLastHadFeint = false;
-                      u.takeshiCombosSinceFeint = (u.takeshiCombosSinceFeint || 0) + 1;
-                    }
-                    u.lastWasPerilous = hasPeril;
-                    u.a = startAtk(firstMv);
-                    u.queue = chosen.queuedMoves;
-                  }
-                }
-              }
-            }
-          } else if (u.type === GORO_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            // Protocol §19.5: 2 consecutive prosthetic tools trigger Pursuit combo
-            if ((u.goroConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-              u.goroConsecTools = 0;
-              u.goroConsecToolTimer = 0;
-              const pursuit = getGoroDoubleToolPursuit(u.phase, u.reach);
-              u.lastWasPerilous = false;
-              u.goroLastHadFeint = false;
-              u.goroChargeYaw = undefined;
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.lastComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('غورو يعاقب الأدوات المتكررة بسلسلة ملاحقة!', 1.0);
-            } else {
-              const hasObsHeal = bCtx.playerHealing && shouldGoroPunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
-              const retAct = bCtx.playerRetreating
-                ? chooseGoroRetreatReaction(d, bCtx.hasLOS, u.bossAI.obsRetreat, u.specialCooldowns, u.lastSpecialId)
-                : 'none';
-              if (retAct === 'charge' && (u.goroPostComboSpecialCd || 0) <= 0) {
-                const chChoice = selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId);
-                if (chChoice && chChoice.id === 'sp_colossus_charge') {
-                  u.specialCooldowns[chChoice.id] = chChoice.cooldown;
-                  u.lastSpecialId = chChoice.id;
-                  u.lastWasPerilous = false;
-                  u.goroLastHadFeint = false;
-                  u.bossAI.activeComboId = null;
-                  u.goroChargeYaw = undefined;
-                  u.a = startAtk(chChoice.moves[0]);
-                  u.queue = chChoice.moves.slice(1);
-                } else {
-                  const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                  u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                  u.goroLastHadFeint = false;
-                  u.a = startAtk(chosen.firstMove);
-                  u.queue = chosen.queuedMoves;
-                }
-              } else if (hasObsHeal) {
-                const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-                u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                u.goroLastHadFeint = false;
-                u.a = startAtk(chosen.firstMove);
-                u.queue = chosen.queuedMoves;
-                u.bossAI.counterCd = 2.6;
-              } else {
-                const trySpecial = (u.goroPostComboSpecialCd || 0) <= 0 && Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
-                const spPicked = trySpecial
-                  ? selectGoroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId)
-                  : null;
-                if (spPicked) {
-                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                  u.lastSpecialId = spPicked.id;
-                  u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                  u.goroLastHadFeint = false;
-                  u.bossAI.activeComboId = null;
-                  u.goroChargeYaw = undefined;
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                  if (spPicked.moves[0].peril) {
-                    say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
-                  }
-                } else {
-                  const perilPicked = selectGoroPerilous(
-                    u.phase,
-                    !!u.lastWasPerilous,
-                    bCtx.playerAirborne,
-                    bCtx.playerGuarding,
-                    u.bossAI.obsJump,
-                    d,
-                    u.reach,
-                    Math.random,
-                    u.goroPerilCd || 0
-                  );
-                  if (perilPicked) {
-                    u.lastWasPerilous = true;
-                    u.goroLastHadFeint = false;
-                    u.bossAI.activeComboId = null;
-                    u.a = startAtk(perilPicked.moves[0]);
-                    u.queue = perilPicked.moves.slice(1);
-                    if (perilPicked.moves[0].peril) {
-                      say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][perilPicked.moves[0].peril], 0.95);
-                    }
-                  } else {
-                    const chosen = chooseBossCombo(
-                      bossProfSel,
-                      u.bossAI,
-                      bCtx,
-                      Math.random,
-                      undefined,
-                      (c) => !(c.id === 'goro_p2_wrath_of_cursed_giant' && (u.specialCooldowns!.goro_wrath_combo || 0) > 0)
-                    );
-                    if (chosen.combo.id === 'goro_p2_wrath_of_cursed_giant') {
-                      u.specialCooldowns.goro_wrath_combo = GORO_WRATH_COMBO_COOLDOWN;
-                    }
-                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                    const delayed = shouldGoroDelayOpener(hasPeril, !!u.goroLastHadFeint);
-                    const firstMv = delayed
-                      ? { ...chosen.firstMove, w: chosen.firstMove.w + GORO_OPENER_FEINT_DELAY, feintPause: GORO_OPENER_FEINT_DELAY }
-                      : chosen.firstMove;
-                    if (delayed) {
-                      u.goroLastHadFeint = true;
-                      sound(165, 0.09);
-                    } else {
-                      u.goroLastHadFeint = false;
-                    }
-                    u.lastWasPerilous = hasPeril;
-                    u.a = startAtk(firstMv);
-                    u.queue = chosen.queuedMoves;
-                    if (chosen.firstMove.peril) {
-                      say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
-                    }
-                  }
-                }
-              }
-            }
-          } else if (u.type === KUROGANE_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            const hasObsHeal = bCtx.playerHealing && shouldKuroganePunishHeal(d, bCtx.hasLOS, u.bossAI.counterCd, u.bossAI.recoveryTimer > 0);
-            const retCtr = bCtx.playerRetreating
-              ? chooseKuroganeRetreatReaction(u.phase, d, bCtx.hasLOS, u.bossAI.obsRetreat, u.kuroganeLastCounterId)
-              : null;
-            const whiffCtr = !retCtr && bCtx.playerWhiffRecent && u.bossAI.counterCd <= 0 && Math.random() < 0.48
-              ? selectKuroganeCounter(u.phase, 'whiff', u.kuroganeLastCounterId, d, bCtx.hasLOS)
-              : null;
-            if ((u.kuroganeConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
-              u.kuroganeConsecTools = 0;
-              u.kuroganeConsecToolTimer = 0;
-              const pursuit = getKuroganeDoubleToolPursuit(u.phase, u.reach);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('كوروغانيه يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
-            } else if (
-              u.phase === 1 &&
-              u.shieldUp &&
-              (u.shieldBroken || 0) <= 0 &&
-              (u.kuroganeCloseHoldT || 0) >= KUROGANE_CLOSE_BASH_TRIG &&
-              bCtx.hasLOS
-            ) {
-              // Protocol §6.3: «دفعة الدرع» — hugging close 2s triggers shield bash -> thrust pushback
-              u.kuroganeCloseHoldT = 0;
-              const bashCombo = getKuroganeShieldBashCombo();
-              u.bossAI.activeComboId = bashCombo.id;
-              u.bossAI.stepIdx = 0;
-              u.lastWasPerilous = true;
-              u.a = startAtk(bashCombo.moves[0]);
-              u.queue = bashCombo.moves.slice(1);
-              say('🛡 دفعة الدرع! ابتعد أو استعد لميكيري!', 1.05);
-            } else if (retCtr) {
-              u.kuroganeLastCounterId = retCtr.id;
-              u.bossAI.activeComboId = retCtr.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.6;
-              u.lastWasPerilous = retCtr.moves.some((m) => !!m.peril);
-              u.goroChargeYaw = undefined;
-              u.a = startAtk(retCtr.moves[0]);
-              u.queue = retCtr.moves.slice(1);
-            } else if (whiffCtr) {
-              u.kuroganeLastCounterId = whiffCtr.id;
-              u.bossAI.activeComboId = whiffCtr.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = whiffCtr.moves.some((m) => !!m.peril);
-              u.goroChargeYaw = undefined;
-              u.a = startAtk(whiffCtr.moves[0]);
-              u.queue = whiffCtr.moves.slice(1);
-              if (whiffCtr.moves[0].peril === 3) say('طعنة خطيرة: اندفع نحوها (ميكيري)!', 0.95);
-            } else if (hasObsHeal) {
-              const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-              u.lastWasPerilous = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-              u.a = startAtk(chosen.firstMove);
-              u.queue = chosen.queuedMoves;
-              u.bossAI.counterCd = 2.6;
-            } else {
-              const trySpecial =
-                (u.kuroganePostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.16);
-              const spPicked = trySpecial
-                ? selectKuroganeSpecial(
-                    u.phase,
-                    d,
-                    bCtx.hasLOS,
-                    u.specialCooldowns,
-                    u.lastSpecialId,
-                    Math.random,
-                    u.kuroganeWavePistolCd || 0
-                  )
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                u.goroChargeYaw = undefined;
-                u.a = startAtk(spPicked.moves[0]);
-                u.queue = spPicked.moves.slice(1);
-                if (spPicked.moves[0].peril) {
-                  say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
-                } else if (spPicked.id === 'sp_iron_fortress') {
-                  say('🛡 كوروغانيه يتخذ وقفة الحصن الحديدي!', 1.0);
-                }
-              } else {
-                const wavePistolBlocked = (u.kuroganeWavePistolCd || 0) > 0;
-                const phaseTuneKuro = getBossPhaseTuning(bossProfSel, u.bossAI.phase);
-                const phaseHasNonPistol = bossProfSel.combos.some(
-                  (c) =>
-                    phaseTuneKuro.comboIds.includes(c.id) &&
-                    !(c.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns!.kurogane_fivefold || 0) > 0) &&
-                    !c.moves.some((m) => !!m.pistolShot)
-                );
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (c) => {
-                    if (c.id === 'kurogane_p3_fivefold_gunfire' && (u.specialCooldowns!.kurogane_fivefold || 0) > 0) {
-                      return false;
-                    }
-                    if (wavePistolBlocked && phaseHasNonPistol && c.moves.some((m) => !!m.pistolShot)) {
-                      return false;
-                    }
-                    return true;
-                  }
-                );
-                if (chosen.combo.id === 'kurogane_p3_fivefold_gunfire') {
-                  u.specialCooldowns.kurogane_fivefold = KUROGANE_FIVEFOLD_COMBO_COOLDOWN;
-                }
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const hasPistol = !!chosen.firstMove.pistolShot || chosen.queuedMoves.some((m) => !!m.pistolShot);
-                const delayOpener = shouldKuroganeDelayOpener(hasPeril, hasPistol, !!u.kuroganeLastHadFeint);
-                u.kuroganeLastHadFeint = delayOpener;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + KUROGANE_OPENER_FEINT_DELAY, feintPause: KUROGANE_OPENER_FEINT_DELAY }
-                  : chosen.firstMove;
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === SUIGETSU_ID && bossProfSel && u.bossAI) {
-            // Protocol §12.10 / §15.8: enforce 0.4s post-blink safety delay before attacking
-            if ((u.suigetsuPostBlinkCd || 0) > 0) {
-              u.cd = Math.max(u.cd, u.suigetsuPostBlinkCd || 0);
-            } else {
-              const bCtx = buildBossCtx(f, d, to);
-              if (!u.specialCooldowns) u.specialCooldowns = {};
-              if ((u.suigetsuConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-                // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
-                u.suigetsuConsecTools = 0;
-                u.suigetsuConsecToolTimer = 0;
-                const pursuit = getSuigetsuDoubleToolPursuit(u.phase, u.reach);
-                u.bossAI.activeComboId = pursuit.id;
-                u.bossAI.stepIdx = 0;
-                u.bossAI.counterCd = 2.4;
-                const chimes = getSuigetsuBellChimeCount(pursuit);
-                if (chimes > 0) {
-                  for (let ci = 0; ci < chimes; ci++) {
-                    laterSim(() => {
-                      sound(740, 0.14);
-                      sound(1480, 0.08);
-                    }, (ci * 115) / 1000, u);
-                  }
-                  burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
-                  say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
-                } else {
-                  say('سويغيتسو يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
-                }
-                u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-                u.a = startAtk(pursuit.moves[0]);
-                u.queue = pursuit.moves.slice(1);
-              } else {
-                const trySpecial =
-                  (u.suigetsuPostComboSpecialCd || 0) <= 0 &&
-                  Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.15);
-                const spPicked = trySpecial
-                  ? selectSuigetsuSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
-                  : null;
-                if (spPicked) {
-                  u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                  u.lastSpecialId = spPicked.id;
-                  u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                  u.bossAI.activeComboId = null;
-                  if (spPicked.id === 'sp_blink_strike') {
-                    const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-                    const dest = pickSuigetsuBlinkDest(
-                      fp.x,
-                      fp.z,
-                      P.position.x,
-                      P.position.z,
-                      P.rotation.y,
-                      arenaSession ? undefined : u.y.arena,
-                      sDir,
-                      4.6
-                    );
-                    if (!blocked(dest.x, dest.z, 0.45, fp.y)) {
-                      burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
-                      fp.x = dest.x;
-                      fp.z = dest.z;
-                      burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
-                    }
-                    u.suigetsuPostBlinkCd = SUIGETSU_POST_BLINK_SAFETY;
-                    u.cd = Math.max(u.cd, SUIGETSU_POST_BLINK_SAFETY + 0.05);
-                    say('⚠ انتقال آني!', 0.95);
-                    laterSim(() => {
-                      if (!u.dead && u.st === 'chase' && u.hurt <= 0 && u.broken <= 0 && u.shock <= 0 && !u.a) {
-                        u.a = startAtk(spPicked.moves[0]);
-                        u.queue = spPicked.moves.slice(1);
-                        say('طعنة خطيرة: اندفع نحوها (ميكيري)!', 0.95);
-                      }
-                    }, SUIGETSU_POST_BLINK_SAFETY, u);
-                  } else {
-                    u.a = startAtk(spPicked.moves[0]);
-                    u.queue = spPicked.moves.slice(1);
-                    if (spPicked.moves[0].peril) {
-                      say(['', 'خطر: ابتعد عن موجة الرعب!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السماء: اقفز واقطع في الجو!'][spPicked.moves[0].peril], 0.95);
-                    }
-                  }
-                } else {
-                  const chosen = chooseBossCombo(
-                    bossProfSel,
-                    u.bossAI,
-                    bCtx,
-                    Math.random,
-                    undefined,
-                    (u.suigetsuPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                  );
-                  const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                  const hasBolt = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
-                  const delayOpener = shouldSuigetsuDelayOpener(hasPeril, hasBolt, !!u.suigetsuLastHadFeint);
-                  u.suigetsuLastHadFeint = delayOpener;
-                  const firstMove = delayOpener
-                    ? { ...chosen.firstMove, w: chosen.firstMove.w + SUIGETSU_OPENER_FEINT_DELAY, feintPause: SUIGETSU_OPENER_FEINT_DELAY }
-                    : chosen.firstMove;
-                  const chimes = getSuigetsuBellChimeCount(chosen.combo);
-                  if (chimes > 0) {
-                    for (let ci = 0; ci < chimes; ci++) {
-                      laterSim(() => {
-                        sound(740, 0.14);
-                        sound(1480, 0.08);
-                      }, (ci * 115) / 1000, u);
-                    }
-                    burst(fp.clone().setY(fp.y + 1.4 * y.sc), 420, 0.06, 0xb858ff);
-                    say(`🔔 دقّات الجرس (${chimes}) — استعد للصد!`, 1.05);
-                  } else if (chosen.firstMove.peril) {
-                    say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
-                  }
-                  u.lastWasPerilous = hasPeril;
-                  u.a = startAtk(firstMove);
-                  u.queue = chosen.queuedMoves;
-                }
-              }
-            }
-          } else if (u.type === KAIEN_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            if ((u.kaienConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
-              u.kaienConsecTools = 0;
-              u.kaienConsecToolTimer = 0;
-              const pursuit = getKaienDoubleToolPursuit(u.phase, u.reach);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('أميرال المدّ كايين يعاقب استخدام الأدوات المتكرر بملاحقة!', 1.0);
-            } else {
-              const trySpecial =
-                (u.kaienPostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 2 ? 0.22 : 0.16);
-              const spPicked = trySpecial
-                ? selectKaienSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                if (spPicked.id === 'sp_fleet_cannon') {
-                  u.aimKind = 'cannon';
-                  u.aimT = 0;
-                  u.aimDur = 1.05;
-                  say('⚠ أميرال المدّ كايين يُلقّم مدفع الأسطول!', 1.05);
-                } else {
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                  if (spPicked.id === 'sp_anchor_pull') {
-                    say('⚓ سحب المرساة! اقفز فوق السلسلة!', 1.05);
-                  } else if (spPicked.moves[0].peril) {
-                    say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
-                  }
-                }
-              } else {
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (u.kaienPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                );
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const combosSince = u.kaienCombosSinceFeint || 0;
-                const delayOpener = shouldKaienDelayOpener(hasPeril, combosSince);
-                u.kaienCombosSinceFeint = delayOpener ? 0 : combosSince + 1;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + KAIEN_OPENER_FEINT_DELAY, feintPause: KAIEN_OPENER_FEINT_DELAY }
-                  : chosen.firstMove;
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === SHINOBU_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            u.shinobuComboPoisonAccum = 0;
-            u.shinobuRhythmShiftsInCombo = 0;
-            if ((u.shinobuConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.2) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit (extra pressure on slow tools)
-              const usedSlow = !!u.shinobuLastSlowTool;
-              u.shinobuConsecTools = 0;
-              u.shinobuConsecToolTimer = 0;
-              u.shinobuLastSlowTool = false;
-              u.shinobuLastBlinked = false;
-              const pursuit = getShinobuDoubleToolPursuit(u.phase, u.reach, usedSlow);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.2;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say(
-                usedSlow
-                  ? '⚡ شينوبو تعاقب الأدوات البطيئة بملاحقة خاطفة!'
-                  : 'شينوبو تعاقب استخدام الأدوات المتكرر بملاحقة!',
-                1.05
-              );
-            } else {
-              const trySpecial =
-                (u.shinobuPostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 3 ? 0.28 : u.phase === 2 ? 0.24 : 0.18);
-              const spPicked = trySpecial
-                ? selectShinobuSpecial(
-                    u.phase,
-                    d,
-                    bCtx.enemyPoRatio,
-                    bCtx.hasLOS,
-                    u.specialCooldowns,
-                    u.lastSpecialId,
-                    !!u.shinobuLastBlinked,
-                    Math.random
-                  )
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                if (spPicked.id === 'sp_venom_flask') {
-                  u.shinobuLastBlinked = false;
-                  u.aimKind = 'venom';
-                  u.aimT = 0;
-                  u.aimDur = 0.58;
-                  say('☣ شينوبو ترمي قارورة سمّ الضباب!', 0.95);
-                } else if (spPicked.id === 'sp_mist_vanish') {
-                  const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-                  const dest = pickShinobuBlinkDest(
-                    fp.x,
-                    fp.z,
-                    P.position.x,
-                    P.position.z,
-                    P.rotation.y,
-                    arenaSession ? undefined : u.y.arena,
-                    sDir,
-                    4.6
-                  );
-                  if (!blocked(dest.x, dest.z, 0.45, fp.y)) {
-                    const oldX = fp.x;
-                    const oldZ = fp.z;
-                    burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0x52e86a);
-                    for (let step = 1; step <= 4; step++) {
-                      const frac = step / 5;
-                      burst(V(oldX + (dest.x - oldX) * frac, fp.y + 1.1 + step * 0.15, oldZ + (dest.z - oldZ) * frac), 420, 0.07, 0x3cff80);
-                    }
-                    fp.x = dest.x;
-                    fp.z = dest.z;
-                    burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0x52e86a);
-                  }
-                  u.shinobuJustVanishedT = SHINOBU_VANISH_EXPOSE_WINDOW;
-                  u.shinobuLastBlinked = true;
-                  sound(680, 0.11);
-                  say(`🍃 اهتزّ الخيزران نحو ${dest.dirLabel} — شينوبو تنقضّ بعد الاختفاء!`, 1.05);
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                } else if (spPicked.id === 'sp_shadow_dance') {
-                  // Protocol §6 & §17.7: 3 shadow silhouettes (2 decoys + 1 real with footstep sound)
-                  u.shinobuLastBlinked = false;
-                  spawnShinobuShadowClones(fp.x, fp.y, fp.z, P.position.x, P.position.z);
-                  sound(320, 0.08);
-                  laterSim(() => sound(240, 0.07), 0.115, u);
-                  burst(fp.clone().setY(fp.y + 1.25 * y.sc), 480, 0.08, 0x3cff80);
-                  say('👣 رقصة الألف ظل! اتبع صوت الخطوات لكشف شينوبو الحقيقية!', 1.25);
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                }
-              } else {
-                u.shinobuLastBlinked = false;
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (u.shinobuPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                );
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const delayOpener = shouldShinobuDelayOpener(hasPeril, !!u.shinobuLastHadFeint);
-                u.shinobuLastHadFeint = delayOpener;
-                if (delayOpener) u.shinobuRhythmShiftsInCombo = 1;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + SHINOBU_OPENER_FEINT_DELAY, feintPause: SHINOBU_OPENER_FEINT_DELAY }
-                  : chosen.firstMove;
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === HOMURA_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            if ((u.homuraConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.6) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
-              u.homuraConsecTools = 0;
-              u.homuraConsecToolTimer = 0;
-              const pursuit = getHomuraDoubleToolPursuit(u.phase, u.reach);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('🔥 هومورا يعاقب استخدام الأدوات المتكرر بملاحقة مشتعلة!', 1.0);
-            } else {
-              const trySpecial =
-                (u.homuraPostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 3 ? 0.24 : u.phase === 2 ? 0.2 : 0.16);
-              const spPicked = trySpecial
-                ? selectHomuraSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                if (spPicked.id === 'sp_ember_shell') {
-                  u.aimKind = 'cannon';
-                  u.aimT = 0;
-                  u.aimDur = 1.05;
-                  say('⚠ هومورا يُلقّم مدفع الجمر! اقفز أو صدّ القذيفة!', 1.05);
-                } else {
-                  u.a = startAtk(spPicked.moves[0]);
-                  u.queue = spPicked.moves.slice(1);
-                  if (spPicked.id === 'sp_ground_eruption') {
-                    say('🌋 هومورا يغرس سيف الجحيم! استعد للقفز والابتعاد!', 1.05);
-                  } else if (spPicked.moves[0].peril) {
-                    say(['', 'خطر: ابتعد واقفز فوق موجة الجمر!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][spPicked.moves[0].peril], 0.95);
-                  }
-                }
-              } else {
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (u.homuraPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                );
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const delayOpener = shouldHomuraDelayOpener(hasPeril, !!u.homuraLastHadFeint);
-                u.homuraLastHadFeint = delayOpener;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + HOMURA_OPENER_FEINT_DELAY, feintPause: HOMURA_OPENER_FEINT_DELAY }
-                  : chosen.firstMove;
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد واقفز فوق موجة الجمر!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', ''][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === HAYATE_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            if ((u.hayateConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger phase pursuit
-              u.hayateConsecTools = 0;
-              u.hayateConsecToolTimer = 0;
-              const pursuit = getHayateDoubleToolPursuit(u.phase, u.reach);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('⚡ هاياتي يعاقب استخدام الأدوات المتكرر بسلسلة ملاحقة!', 1.0);
-            } else {
-              const trySpecial =
-                (u.hayatePostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 3 ? 0.25 : u.phase === 2 ? 0.21 : 0.17);
-              const spPicked = trySpecial
-                ? selectHayateSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, Math.random)
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                u.a = startAtk(spPicked.moves[0]);
-                u.queue = spPicked.moves.slice(1);
-                if (spPicked.id === 'sp_fan_gust') {
-                  say('🌪 هاياتي يلوّح بمروحة العاصفة — استعد لهبّة تدفعك!', 0.95);
-                } else if (spPicked.moves[0].peril) {
-                  say(['', 'خطر: ابتعد واقفز فوق موجة السحق!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السيف: اقفز واقطع في الجو لردّها!'][spPicked.moves[0].peril], 0.95);
-                }
-              } else {
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (u.hayatePerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                );
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
-                const delayOpener = shouldHayateDelayOpener(hasPeril, hasLightning, !!u.hayateLastHadFeint);
-                u.hayateLastHadFeint = delayOpener;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + HAYATE_OPENER_FEINT_DELAY, feintPause: HAYATE_OPENER_FEINT_DELAY }
-                  : chosen.firstMove;
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ صاعقة السيف: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === OBORO_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            if ((u.oboroConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
-              // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit combo
-              u.oboroConsecTools = 0;
-              u.oboroConsecToolTimer = 0;
-              const pursuit = getOboroDoubleToolPursuit(u.phase, u.reach);
-              u.bossAI.activeComboId = pursuit.id;
-              u.bossAI.stepIdx = 0;
-              u.bossAI.counterCd = 2.4;
-              u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-              u.a = startAtk(pursuit.moves[0]);
-              u.queue = pursuit.moves.slice(1);
-              say('🕯 أوبورو يعاقب استخدام الأدوات المتكرر بملاحقة طيفية!', 1.05);
-            } else {
-              const trySpecial =
-                (u.oboroPostComboSpecialCd || 0) <= 0 &&
-                Math.random() < (u.phase >= 3 ? 0.25 : u.phase === 2 ? 0.21 : 0.18);
-              const spPicked = trySpecial
-                ? selectOboroSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, !!u.oboroVanishDisabled, Math.random)
-                : null;
-              if (spPicked) {
-                u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                u.lastSpecialId = spPicked.id;
-                u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                u.bossAI.activeComboId = null;
-                if (spPicked.id === 'sp_spectral_shift' && !u.oboroVanishDisabled) {
-                  const sDir: -1 | 1 = Math.random() < 0.5 ? -1 : 1;
-                  const safeDest = pickOboroBlinkDest(
-                    fp.x,
-                    fp.z,
-                    P.position.x,
-                    P.position.z,
-                    P.rotation.y,
-                    arenaSession ? undefined : u.y.arena,
-                    sDir,
-                    (cx, cz) => blocked(cx, cz, 0.45, fp.y),
-                    4.4
-                  );
-                  showOboroTorchShadowCues(safeDest.x, safeDest.z);
-                  burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
-                  fp.x = safeDest.x;
-                  fp.z = safeDest.z;
-                  burst(fp.clone().setY(fp.y + 1.2), 340, 0.05, 0xb858ff);
-                  u.oboroJustReappearedT = OBORO_REAPPEAR_EXPOSE_WINDOW;
-                  say(`🕯 انتقال طيفي! ظلال المشاعل تشير إلى ${safeDest.dirLabel}!`, 1.05);
-                }
-                u.a = startAtk(spPicked.moves[0]);
-                u.queue = spPicked.moves.slice(1);
-                if (spPicked.moves[0].oboroGrab) {
-                  say('💀 قبضة الحارس أوبورو! راوغها بالمراوغة لا بالصد!', 1.05);
-                } else if (spPicked.moves[0].peril) {
-                  say(['', 'خطر: ابتعد واقفز فوق موجة الرعب!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][spPicked.moves[0].peril], 0.95);
-                }
-              } else {
-                const chosen = chooseBossCombo(
-                  bossProfSel,
-                  u.bossAI,
-                  bCtx,
-                  Math.random,
-                  undefined,
-                  (u.oboroPerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                );
-                const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
-                const delayOpener = shouldOboroDelayOpener(hasPeril, hasLightning, !!u.oboroLastHadFeint);
-                u.oboroLastHadFeint = delayOpener;
-                const firstMove = delayOpener
-                  ? { ...chosen.firstMove, w: chosen.firstMove.w + OBORO_OPENER_FEINT_DELAY, feintPause: OBORO_OPENER_FEINT_DELAY, oboroPhantomFeint: true }
-                  : chosen.firstMove;
-                if (delayOpener) {
-                  spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.0, 0xc864ff, 0.24);
-                  burst(fp.clone().setY(fp.y + 1.2 * y.sc), 380, 0.05, 0xe080ff);
-                }
-                u.lastWasPerilous = hasPeril;
-                u.a = startAtk(firstMove);
-                u.queue = chosen.queuedMoves;
-                if (chosen.firstMove.peril) {
-                  say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
-                }
-              }
-            }
-          } else if (u.type === KAGE_ID && bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            if (!u.specialCooldowns) u.specialCooldowns = {};
-            // Protocol §12.10: Edge limit — after 2 consecutive combos near arena edge, hop away & reset
-            if (bCtx.nearArenaEdge && (u.kageEdgeComboCount || 0) >= KAGE_MAX_EDGE_COMBOS) {
-              u.kageEdgeComboCount = 0;
-              u.hop = 0.34;
-              u.cd = 0.85;
-            } else {
-              u.kageEdgeComboCount = bCtx.nearArenaEdge ? (u.kageEdgeComboCount || 0) + 1 : 0;
-              if ((u.kageConsecTools || 0) >= 2 && bCtx.hasLOS && d <= u.reach + 5.8) {
-                // Protocol §19.5: Two consecutive prosthetic tools trigger pursuit combo
-                u.kageConsecTools = 0;
-                u.kageConsecToolTimer = 0;
-                const pursuit = getKageDoubleToolPursuit(u.phase, u.reach);
-                u.bossAI.activeComboId = pursuit.id;
-                u.bossAI.stepIdx = 0;
-                u.bossAI.counterCd = 2.4;
-                u.lastWasPerilous = pursuit.moves.some((m) => !!m.peril);
-                u.a = startAtk(pursuit.moves[0]);
-                u.queue = pursuit.moves.slice(1);
-                say('⚔ الشوغون كاغي يعاقب استخدام الأدوات المتكرر باندفاع قاطع!', 1.05);
-              } else {
-                const memSig =
-                  (u.kagePostComboSpecialCd || 0) <= 0 &&
-                  u.kageMemoryUsedPhase !== u.phase &&
-                  Math.random() < 0.38
-                    ? selectKageMemorySignature(u.phase, u.kageMemoryUsedPhase, bCtx.hasLOS, d)
-                    : null;
-                if (memSig) {
-                  u.kageMemoryUsedPhase = u.phase;
-                  u.bossAI.activeComboId = null;
-                  u.lastWasPerilous = !!memSig.move.peril;
-                  if (memSig.move.hopUp) {
-                    u.jumpVy = memSig.move.hopUp;
-                    u.jumpY = 0.05;
-                  }
-                  u.a = startAtk(memSig.move);
-                  u.queue = [];
-                  spawnSlashWave(fp.clone().setY(fp.y + 1.2 * y.sc), 2.4, 0xffc850, 0.3);
-                  burst(fp.clone().setY(fp.y + 1.25 * y.sc), 960, 0.09, 0xffc850);
-                  say(`★ ${memSig.title}!`, 1.45);
-                } else {
-                  const trySpecial =
-                    (u.kagePostComboSpecialCd || 0) <= 0 &&
-                    Math.random() < (u.phase >= 3 ? 0.28 : u.phase === 2 ? 0.22 : 0.18);
-                  const spPicked = trySpecial
-                    ? selectKageSpecial(u.phase, d, bCtx.hasLOS, u.specialCooldowns, u.lastSpecialId, !!u.kageBarrierActive, Math.random)
-                    : null;
-                  if (spPicked) {
-                    u.specialCooldowns[spPicked.id] = spPicked.cooldown;
-                    u.lastSpecialId = spPicked.id;
-                    u.lastWasPerilous = spPicked.moves.some((m) => !!m.peril);
-                    u.bossAI.activeComboId = null;
-                    u.a = startAtk(spPicked.moves[0]);
-                    u.queue = spPicked.moves.slice(1);
-                    if (spPicked.moves[0].peril) {
-                      say(['', 'خطر: ابتعد واقفز فوق الموجة!', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ برق الخسوف: اقفز في الجو لردّه!'][spPicked.moves[0].peril], 0.95);
-                    }
-                  } else {
-                    const chosen = chooseBossCombo(
-                      bossProfSel,
-                      u.bossAI,
-                      bCtx,
-                      Math.random,
-                      undefined,
-                      (u.kagePerilCd || 0) > 0 ? (c) => !c.moves[0]?.peril : undefined
-                    );
-                    const hasPeril = !!chosen.firstMove.peril || chosen.queuedMoves.some((m) => !!m.peril);
-                    const hasLightning = chosen.firstMove.peril === 4 || chosen.queuedMoves.some((m) => m.peril === 4);
-                    const delayOpener = shouldKageDelayOpener(hasPeril, hasLightning, !!u.kageLastHadFeint);
-                    u.kageLastHadFeint = delayOpener;
-                    const firstMove = delayOpener
-                      ? { ...chosen.firstMove, w: chosen.firstMove.w + KAGE_OPENER_FEINT_DELAY, feintPause: KAGE_OPENER_FEINT_DELAY }
-                      : chosen.firstMove;
-                    u.lastWasPerilous = hasPeril;
-                    if (firstMove.hopUp) {
-                      u.jumpVy = firstMove.hopUp;
-                      u.jumpY = 0.05;
-                    }
-                    u.a = startAtk(firstMove);
-                    u.queue = chosen.queuedMoves;
-                    if (chosen.firstMove.peril) {
-                      say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ برق الخسوف: اقفز في الجو لردّه!'][chosen.firstMove.peril], 0.95);
-                    }
-                  }
-                }
-              }
-            }
-          } else if (bossProfSel && u.bossAI) {
-            const bCtx = buildBossCtx(f, d, to);
-            const chosen = chooseBossCombo(bossProfSel, u.bossAI, bCtx);
-            u.a = startAtk(chosen.firstMove);
-            u.queue = chosen.queuedMoves;
-            if (chosen.firstMove.peril) {
-              say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][chosen.firstMove.peril], 0.95);
-            }
-          } else {
-            const set = u.moves;
-            const perilSet = set.filter((seq) => seq.some((m) => !!m.peril));
-            const wideSet = set.filter((seq) => seq.some((m) => m.peril === 2 || m.heavy));
-            const boltSet = set.filter((seq) => seq.some((m) => m.peril === 4));
-            const antiJumpSet = set.filter((seq) => seq.some((m) => m.peril === 4 || m.peril === 3 || m.peril === 1 || m.heavy));
-            const isAdaptiveEligible = !u.y.boss && !u.y.miniBoss && !u.y.mainBoss && !!u.aiMem && !!u.aiProfile;
-            const adapt = isAdaptiveEligible ? computeAdaptation(u.aiMem!, u.aiProfile!) : null;
-            let c: MoveKey[];
-            if (u.type === 'training_dummy' && arenaSession) {
-              if (arenaSession.pattern === 'parry') c = [set[0], set[1]][(Math.random() * 2) | 0];
-              else if (arenaSession.pattern === 'mikiri') c = set[2];
-              else if (arenaSession.pattern === 'sweep') c = set[3];
-              else if (arenaSession.pattern === 'lightning') c = set[4];
-              else c = set[(Math.random() * set.length) | 0];
-            } else if (h > 0.45 && antiJumpSet.length && d < u.reach + 2.8 && Math.random() < (u.y.boss ? 0.72 : 0.5)) {
-              c = antiJumpSet[(Math.random() * antiJumpSet.length) | 0];
-            } else if (boltSet.length && d > 1.7 && Math.random() < (rage ? 0.34 : 0.24)) {
-              c = boltSet[(Math.random() * boltSet.length) | 0];
-            } else if (perilSet.length && (me.blockTime > 0.55 || (adapt && Math.random() < adapt.counterBias)) && Math.random() < 0.68) {
-              c = perilSet[(Math.random() * perilSet.length) | 0];
-            } else if (adapt && wideSet.length && Math.random() < adapt.wideMoveBias) {
-              c = wideSet[(Math.random() * wideSet.length) | 0];
-            } else {
-              const avail = set.length > 1 && u.lastMoveIdx !== undefined && u.lastMoveIdx >= 0 ? set.filter((_, idx) => idx !== u.lastMoveIdx) : set;
-              c = avail[(Math.random() * avail.length) | 0];
-            }
-            u.lastMoveIdx = set.indexOf(c);
-            // Slight bounded windup timing variation on adaptive non-boss foes against deflect spam
-            const baseMove = adapt && adapt.timingMul > 1.02 && !c[0].peril ? { ...c[0], w: c[0].w * adapt.timingMul } : c[0];
-            u.a = startAtk(baseMove);
-            u.queue = c.slice(1);
-            if (c[0].peril) {
-              say(['', 'خطر: ابتعد', 'مسح خطير: اقفز ثم اركل!', 'طعنة خطيرة: اندفع نحوها (ميكيري)!', '⚡ هجوم برق: اقفز واقطع في الجو!'][c[0].peril], 0.95);
-            }
-          }
-        } else if (u.type === 'dual' || u.type === 'iron_dancer' || u.type === 'venom_viper' || !!mbTac?.sidestepChance) {
-          stepFoe(f, to + 1.57 * u.side, 1.8 * dt);
-          mv = 1.8;
-        } else if (
-          u.aiProfile &&
-          u.aiVision &&
-          !u.y.boss &&
-          !u.y.miniBoss &&
-          !u.y.mainBoss &&
-          shouldTacticalRetreat(u.aiProfile, {
-            hpRatio: u.hp / y.hp,
-            poRatio: u.po / 100,
-            distToPlayer: d,
-            distFromHome: Math.hypot(fp.x - u.home[0], fp.z - u.home[1]),
-            alliesNearby: foes.filter((o) => o !== f && !o.u.dead && o.position.distanceToSquared(fp) < 144).length,
-            retreatCd: u.aiVision.retreatCd,
-            whiffedHeavy: false,
-          })
-        ) {
-          u.aiVision.retreatTimer = 1.6;
-          u.aiVision.retreatCd = 7.5;
-        }
-      }
-    }
-    a = u.a;
-    const danger = a && a.k.peril && a.t < a.k.w + a.k.a;
-    const isAA = antiAirVictim === f;
-    u.sign.visible = !!(isAA || danger || u.aimKind || u.st !== 'patrol' || u.alert > 0.1);
-    u.sign.material = isAA
-      ? ANTI_AIR_SIGN
-      : danger
-        ? a!.k.peril === 4
-          ? THUNDER
-          : u.type === TAKESHI_ID || u.type === SHINOBU_ID
-            ? a!.k.peril === 2
-              ? DANGER_SWEEP
-              : DANGER_THRUST
-            : u.type === GORO_ID || u.type === KUROGANE_ID || u.type === SUIGETSU_ID || u.type === KAIEN_ID || u.type === HOMURA_ID || u.type === HAYATE_ID || u.type === OBORO_ID || u.type === KAGE_ID
-              ? a!.k.peril === 1
-                ? DANGER_SLAM
-                : a!.k.peril === 2
-                  ? DANGER_SWEEP
-                  : DANGER_THRUST
-              : DANGER
-        : u.aimKind === 'bolt'
-          ? THUNDER
-          : u.aimKind
-            ? DANGER
-            : u.st === 'chase'
-              ? ALERT
-              : QUEST;
-    u.sign.scale.setScalar(isAA ? 1.15 + Math.sin(simTime * 30) * 0.18 : danger || u.aimKind ? 0.85 + Math.sin(simTime * 25) * 0.15 : 0.8);
-    u.ph += mv * dt * (u.type === 'beast_wolf' ? 3.4 : 2.6);
-    if (u.type === 'beast_wolf') {
-      u.legs.forEach((l, i) => {
-        const phase = i === 0 || i === 3 ? 0 : Math.PI;
-        l.rotation.x = u.jumpY ? (i < 2 ? -0.9 : 0.9) : mv ? Math.sin(u.ph + phase) * 0.85 : 0;
-      });
-      if (u.tailMesh) u.tailMesh.rotation.y = Math.sin(simTime * 10) * (u.st === 'chase' ? 0.3 : 0.12);
-      if (u.headMesh) u.headMesh.rotation.x = u.jumpY ? -0.35 : 0;
-    } else if (u.type !== 'terror_wraith') {
-      u.legs.forEach((l, i) => (l.rotation.x = mv ? Math.sin(u.ph + i * 3.14) * 0.6 : 0));
-    }
-    if (y.aquatic) {
-      const seaFloor = groundY(fp.x, fp.z) + 0.25;
-      const targetUy = u.st === 'chase' ? clamp(P.position.y, seaFloor, -1.25) : u.homeY + Math.sin(simTime * 2 + fp.x) * 0.25;
-      fp.y += (targetUy - fp.y) * Math.min(1, dt * 4);
-    } else if (u.type === 'terror_wraith') {
-      fp.y = u.homeY + 0.42 + Math.sin(u.hoverPh || 0) * 0.22 + (u.broken > 0 ? -0.45 : 0);
-    } else {
-      fp.y = u.homeY + (u.jumpY || 0) + (u.broken > 0 ? -0.4 * y.sc : 0);
-    }
-    u.flinch -= dt;
-    const fl_ = Math.max(0, u.flinch);
-    if (fl_ && !y.boss) stepFoe(f, to + Math.PI, fl_ * 6 * dt);
-    if (u.shock > 0) {
-      u.b.rotation.x = 0.28;
-      u.b.rotation.z = Math.sin(u.shock * 45) * 0.16;
-    } else if (u.broken > 0) {
-      u.b.rotation.x = 0.45;
-      u.b.rotation.z = 0;
-    } else if (fl_) {
-      u.b.rotation.x = -fl_ * 1.4;
-      u.b.rotation.z = fl_ * u.side * 1.2 || 0;
-    } else if (u.hurt > 0) {
-      u.b.rotation.x = u.staggerKind === 'mikiri' ? 0.36 : u.staggerKind === 'sweep' ? -0.3 : -0.2 + Math.sin(u.hurt * 12) * 0.08;
-      u.b.rotation.z = 0;
-    } else {
-      u.b.rotation.x = y.aquatic ? 0.35 : u.type === 'beast_wolf' && mv > 0 ? 0.1 : 0;
-      u.b.rotation.z = 0;
-    }
-    if (u.bossAI && u.bossAI.defenseState !== 'none' && u.shock <= 0 && u.broken <= 0 && u.hurt <= 0) {
-      want = u.bossAI.defenseState === 'perfect_deflect' ? BLOCK : GUARD;
-    }
-    if (dSq <= 1764 && u.arms.length > 0 && u.sw.visible) {
-      const atkMode = a ? a.k.m || 0 : 0;
-      const goroFeintPose =
-        u.type === GORO_ID && a && a.t < a.k.w && (a.k.feintPause || 0) > 0
-          ? [want[0], want[1] + 0.16, want[2], want[3], Math.min(2.85, want[4] + 0.22)]
-          : want;
-      if (u.sw2 && u.sw2.visible && u.arms.length > 1) {
-        if (atkMode === 1) {
-          u.cur = mix(u.cur, GUARD, Math.min(1, dt * 14));
-          u.cur2 = want;
-        } else if (atkMode === 2) {
-          u.cur = want;
-          u.cur2 = mir(want);
-        } else {
-          u.cur = a ? want : mix(u.cur, want, Math.min(1, dt * 14));
-          u.cur2 = mix(u.cur2 || mir(GUARD), mir(want), Math.min(1, dt * 14));
-        }
-        hold(f, u.sw, u.cur, [u.arms[0]], u.b);
-        hold(f, u.sw2, u.cur2, [u.arms[1]], u.b);
-      } else if (
-        u.type === GORO_ID &&
-        u.phase >= 2 &&
-        u.arms.length > 1 &&
-        ((a && !!a.k.oneHand) || (!a && u.bossAI?.defenseState === 'blocking' && !!u.goroBlockOneHand))
-      ) {
-        // Goro Phase 2 visual 1H kanabo grip (fast strikes & light-attack Normal Block) with braced off-hand
-        u.cur = a ? goroFeintPose : mix(u.cur, want, Math.min(1, dt * 14));
-        hold(f, u.sw, u.cur, [u.arms[0]], u.b);
-        u.arms[1].s.rotation.set(0.35, 0, -0.35);
-        u.arms[1].e.rotation.set(-0.55, 0, 0);
-      } else {
-        u.cur = a ? goroFeintPose : mix(u.cur, want, Math.min(1, dt * 14));
-        hold(f, u.sw, u.cur, u.arms, u.b);
-      }
-    }
-    if (d < 0.85 * y.sc && roll < 0 && Math.abs(P.position.y - fp.y) < 1.5) {
-      P.position.x = fp.x + (dx / (d || 1)) * 0.85 * y.sc;
-      P.position.z = fp.z + (dz / (d || 1)) * 0.85 * y.sc;
-    }
-  }
+  const { updateFoe } = createFoeUpdateController({
+    P,
+    getPlayer: () => me,
+    getFoes: () => foes,
+    getArenaSession: () => arenaSession,
+    getAntiAirVictim: () => antiAirVictim,
+    getSimTime: () => simTime,
+    simTimers,
+    getHeight: () => h,
+    getRoll: () => roll,
+    setRoll: (r) => {
+      roll = r;
+    },
+    getRollDir: () => ({ rx, rz }),
+    getShake: () => shake,
+    setShake: (v) => {
+      shake = v;
+    },
+    signs: {
+      DANGER,
+      DANGER_SLAM,
+      DANGER_SWEEP,
+      DANGER_THRUST,
+      THUNDER,
+      ALERT,
+      QUEST,
+      ALLY_SIGN,
+      ANTI_AIR_SIGN,
+    },
+    sense,
+    hitPlayer,
+    dmg,
+    addPo: (target, n) => addPo(target as typeof me | FoeMesh['u'], n),
+    broke,
+    die,
+    face2,
+    opening,
+    catchLightning,
+    recordDrillEvent,
+    setPhase,
+    stepFoe,
+    startAtk,
+    sweep,
+    busy,
+    buildBossCtx,
+    bossTac,
+    hasShieldFor,
+    hasSkill: has,
+    isBlocked: blocked,
+    floorAt: (x, z, refY) => floorAt(x, z, refY ?? P.position.y),
+    lineCrossesSmoke,
+    laterSim,
+    tickOboroTorches,
+    showOboroTorchShadowCues,
+    setKageBarrierVisual,
+    clampPlayerToKageBarrier,
+    spawnShinobuShadowClones,
+    spawnFoeShot,
+    spawnFoeWave,
+    spawnEmberZone,
+    spawnBoltStrike,
+    spawnSlashWave,
+    spawnLightningBolt,
+    burst,
+    sound,
+    say,
+  });
 
   // Prosthetic tool actions (base & advanced forms + enemy defense-breaking + airborne + combo links)
   function effect(t: { i: number; aim: FoeMesh | null; air?: boolean; formId?: ProstheticFormId }) {
@@ -11122,16 +7218,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (aim) face2(aim);
     // [5] Loaded Umbrella opens immediately and supports hold/toggle + spin-deflect
     if (cur === 5) {
-      guardUp();
-      me.since = 0;
-      me.win = form.id === 'umbrella_magnet' ? 0.36 : form.id === 'umbrella_lilac' ? 0.32 : 0.25;
-      me.last = performance.now() / 1000;
-      me.umbrella = { t: 0, held: true, toggled: false, formId: form.id, charges: 0, spinCd: 0 };
-      const uCol = form.id === 'umbrella_lilac' ? 0xc068ff : form.id === 'umbrella_magnet' ? 0x5aa8ff : 0x8e9ca8;
-      umbrellaMat.color.setHex(uCol);
-      umbrellaRimMat.emissive.setHex(form.id === 'umbrella_lilac' ? 0x561888 : form.id === 'umbrella_magnet' ? 0x164488 : 0x16202b);
-      sound(760, 0.12);
-      hud();
+      umbrellaCtrl.openUmbrella(form.id);
       return;
     }
     // [6] Mist Raven enters vanish-ready stance
@@ -11164,29 +7251,6 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       stage: cur === 9 ? 0 : undefined,
     };
     hud();
-  }
-
-  function releaseTool() {
-    if (!me.umbrella || !me.umbrella.held) return;
-    me.umbrella.held = false;
-    // Quick tap (< 0.24s) keeps the umbrella toggled open; holding >= 0.24s closes on release!
-    if (me.umbrella.t >= 0.24) {
-      closeUmbrella(true);
-    } else {
-      me.umbrella.toggled = true;
-    }
-  }
-
-  function swap() {
-    if (tool || me.umbrella || me.raven || paused) return;
-    const unlocked = getUnlockedToolIndices(sv);
-    if (!unlocked.length) return;
-    const pos = unlocked.indexOf(cur);
-    cur = unlocked[(pos + 1) % unlocked.length];
-    hud();
-    sound(600, 0.06);
-    const form = getActiveToolForm(sv, cur);
-    say(`${form.name} (م${sv.lv[cur]} · ${toolFormCost(sv, form)} أرواح)`, 0.9);
   }
 
   function upgrade() {
@@ -11334,7 +7398,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   }
 
   // Skill Tree & Prosthetic Tools Upgrade Tree Modals
-  const { getTreeTab, openTree, openProsth, bindUpgradeHandlers } = createUpgradePanelsController({
+  const { getTreeTab, openTree, openProsth, bindUpgradeHandlers, unbindHandlers: unbindUpgradeHandlers } = createUpgradePanelsController({
     $,
     sv,
     me,
@@ -11549,6 +7613,46 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     if (paused || externalPause || titleMode || me.dead) return;
     lock(target ? null : near());
   };
+  const hudUnbinders: Array<() => void> = [];
+  const bindClick = (el: HTMLElement | null, handler: (e: MouseEvent) => void) => {
+    if (!el) return;
+    el.onclick = handler;
+    hudUnbinders.push(() => {
+      el.onclick = null;
+    });
+  };
+  const canOpenHudPanel = () => !titleMode && !externalPause && !me.dead;
+  const handleCrouchOrWallToggle = () => {
+    if (ledge) {
+      ledge = null;
+      ledgeCd = 0.4;
+      vy = -1.8;
+      base = floorAt(P.position.x, P.position.z, P.position.y);
+      h = Math.max(0.01, P.position.y - base);
+    } else if (climb) {
+      climb = null;
+      climbCd = 0.4;
+      vy = -1.4;
+      base = floorAt(P.position.x, P.position.z, P.position.y);
+      h = Math.max(0.01, P.position.y - base);
+    } else if (swim) {
+      if (!hasMibu()) say('تحتاج تقنية تنفس ميبو للغوص العميق (من حارس غابة الشرق)', 2.0);
+    } else if (wallHug) {
+      detachWallHug(0.28);
+      setSneak(false);
+    } else if (nearHugWall && !h && !me.dead && !me.a && roll < 0) {
+      wallHug = { ...nearHugWall };
+      wallHugPull = 0;
+      wallHugPeek = 0;
+      setSneak(true);
+      P.position.x = wallHug.anchorX;
+      P.position.z = wallHug.anchorZ;
+      vx = vz = 0;
+      sound(210, 0.08);
+    } else {
+      setSneak(!sneak);
+    }
+  };
   const tap = (id: string, down: () => void, up?: () => void) => {
     const b = $(id);
     let activePid: number | null = null;
@@ -11573,6 +7677,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       down();
     };
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = release;
+    hudUnbinders.push(() => {
+      b.onpointerdown = null;
+      b.onpointerup = null;
+      b.onpointercancel = null;
+      b.onlostpointercapture = null;
+      b.classList.remove('pressed');
+    });
   };
 
   cvs.onpointerdown = (e) => {
@@ -11629,6 +7740,13 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     if (e.pointerId === lid) lid = null;
   };
+  hudUnbinders.push(() => {
+    cvs.onpointerdown = null;
+    cvs.onpointermove = null;
+    cvs.onpointerup = null;
+    cvs.onpointercancel = null;
+    cvs.onlostpointercapture = null;
+  });
 
   tap(
     'jump',
@@ -11650,35 +7768,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     'sneak',
     () => {
       diveHeld = true;
-      if (ledge) {
-        ledge = null;
-        ledgeCd = 0.4;
-        vy = -1.8;
-        base = floorAt(P.position.x, P.position.z, P.position.y);
-        h = Math.max(0.01, P.position.y - base);
-      } else if (climb) {
-        climb = null;
-        climbCd = 0.4;
-        vy = -1.4;
-        base = floorAt(P.position.x, P.position.z, P.position.y);
-        h = Math.max(0.01, P.position.y - base);
-      } else if (swim) {
-        if (!hasMibu()) say('تحتاج تقنية تنفس ميبو للغوص العميق (من حارس غابة الشرق)', 2.0);
-      } else if (wallHug) {
-        detachWallHug(0.28);
-        setSneak(false);
-      } else if (nearHugWall && !h && !me.dead && !me.a && roll < 0) {
-        wallHug = { ...nearHugWall };
-        wallHugPull = 0;
-        wallHugPeek = 0;
-        setSneak(true);
-        P.position.x = wallHug.anchorX;
-        P.position.z = wallHug.anchorZ;
-        vx = vz = 0;
-        sound(210, 0.08);
-      } else {
-        setSneak(!sneak);
-      }
+      handleCrouchOrWallToggle();
     },
     () => {
       diveHeld = false;
@@ -11698,24 +7788,28 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   tap('heavy', () => strike(3));
   tap('block', guardDown, guardUp);
 
-  $('pstat').onclick = (e) => {
+  bindClick($('pstat'), (e) => {
     const el = (e.target as HTMLElement).closest('[data-cure]') as HTMLElement | null;
     if (!el) return;
     const cureId = el.dataset.cure;
     if (cureId) consume(cureId);
-  };
+  });
 
-  $('bagb').onclick = () => bag('use');
-  $('sk').onclick = () => openTree(Boolean($('tree').hidden));
-  $('qlogb').onclick = () => narUI.openQuestLog(Boolean($('qlog').hidden));
-  $('loreb').onclick = () => narUI.openLoreLog(Boolean($('lore').hidden));
-  $('artb').onclick = () => openTree(Boolean($('tree').hidden) || getTreeTab() !== 'التقنيات', 'التقنيات');
-  $('prosthBtn').onclick = () => openProsth(Boolean($('prosth').hidden));
-  $('dojob').onclick = () => (arenaSession ? exitArena(true) : dojoUI.openDojo(Boolean($('dojo').hidden)));
-  $('dojoClose').onclick = () => dojoUI.openDojo(false);
-  $('dojoRetry').onclick = () => retryArena();
-  $('dojoExit').onclick = () => exitArena(false);
-  $('dojoPatBtns').onclick = (e) => {
+  bindClick($('bagb'), () => { if (canOpenHudPanel()) bag('use'); });
+  bindClick($('sk'), () => { if (canOpenHudPanel()) openTree(Boolean($('tree').hidden)); });
+  bindClick($('qlogb'), () => { if (canOpenHudPanel()) narUI.openQuestLog(Boolean($('qlog').hidden)); });
+  bindClick($('loreb'), () => { if (canOpenHudPanel()) narUI.openLoreLog(Boolean($('lore').hidden)); });
+  bindClick($('artb'), () => { if (canOpenHudPanel()) openTree(Boolean($('tree').hidden) || getTreeTab() !== 'التقنيات', 'التقنيات'); });
+  bindClick($('prosthBtn'), () => { if (canOpenHudPanel()) openProsth(Boolean($('prosth').hidden)); });
+  bindClick($('dojob'), () => {
+    if (!canOpenHudPanel()) return;
+    if (arenaSession) exitArena(true);
+    else dojoUI.openDojo(Boolean($('dojo').hidden));
+  });
+  bindClick($('dojoClose'), () => dojoUI.openDojo(false));
+  bindClick($('dojoRetry'), () => retryArena());
+  bindClick($('dojoExit'), () => exitArena(false));
+  bindClick($('dojoPatBtns'), (e) => {
     const bt = (e.target as HTMLElement).closest('button[data-pat]') as HTMLButtonElement | null;
     if (!bt || !arenaSession) return;
     arenaSession.pattern = bt.dataset.pat as DojoPattern;
@@ -11726,74 +7820,16 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     syncDojoBar();
     say(`نمط التدريب: ${bt.textContent}`, 0.85);
-  };
-  $('trk').onclick = () => {
+  });
+  bindClick($('trk'), () => {
     const actList = activeQuestIds();
     if (actList.length < 2) return;
     const idx = actList.indexOf(trackId || actList[0]);
     trackId = actList[(idx + 1) % actList.length];
-  };
+  });
 
-  const applyUiStyle = () => {
-    const r = document.documentElement.style;
-    const btnScale = Math.max(0.65, Math.min(1.5, settings.btnSize / 58));
-    r.setProperty('--btn-scale', btnScale.toFixed(3));
-    r.setProperty('--o', String(settings.btnOpacity / 100));
-    const szEl = $('sz') as HTMLInputElement | null;
-    const opEl = $('op') as HTMLInputElement | null;
-    if (szEl) szEl.value = String(settings.btnSize);
-    if (opEl) opEl.value = String(settings.btnOpacity);
-    const hEl = $('hint');
-    if (hEl) hEl.hidden = !settings.showHints;
-    soundVol = settings.volume / 100;
-  };
   applyUiStyle();
-  const szIn = $('sz') as HTMLInputElement | null;
-  const opIn = $('op') as HTMLInputElement | null;
-  if (szIn && opIn) {
-    szIn.oninput = opIn.oninput = () => {
-      settings = { ...settings, btnSize: Number(szIn.value), btnOpacity: Number(opIn.value) };
-      applyUiStyle();
-    };
-  }
-  const optBtn = $('opt') as HTMLButtonElement | null;
-  if (optBtn) optBtn.onclick = () => ($('panel').hidden = !$('panel').hidden);
-  const pauseBtn = $('pauseBtn') as HTMLButtonElement | null;
-  if (pauseBtn) {
-    pauseBtn.onclick = () => {
-      if (titleMode) return;
-      if (options.onPauseRequest) options.onPauseRequest();
-      else setPaused(!paused);
-    };
-  }
-  const fsBtn = $('fsBtn') as HTMLButtonElement | null;
-  if (fsBtn) {
-    fsBtn.onclick = async () => {
-      const res = await toggleFullscreen();
-      options.onFullscreenChanged?.(res.active, res.blocked);
-      if (res.blocked) say('قد يمنع المتصفح ملء الشاشة تلقائيًا هنا', 2.4);
-    };
-  }
-  const sideToggle = $('sideToggle') as HTMLButtonElement | null;
-  if (sideToggle) {
-    sideToggle.onclick = () => {
-      const dock = $('sideBtns');
-      const open = dock.classList.toggle('open');
-      sideToggle.classList.toggle('on', open);
-    };
-  }
-  const wipeBtn = $('wipe') as HTMLButtonElement | null;
-  if (wipeBtn) {
-    wipeBtn.onclick = () => {
-      if (!wiping) {
-        wiping = true;
-        wipeBtn.textContent = 'اضغط ثانية للتأكيد';
-        return;
-      }
-      deleteSlotSave(activeSlot);
-      options.onReturnTitle?.();
-    };
-  }
+  unbindUtilityButtons = bindUtilityButtons();
 
   const scale = Math.min(devicePixelRatio, 1.4);
   const size = () => {
@@ -11821,204 +7857,108 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   let manual = settings.quality > 0;
   setQ(settings.quality);
   const qBtn = $('q') as HTMLButtonElement | null;
-  if (qBtn) {
-    qBtn.onclick = () => {
-      manual = true;
-      setQ((q + 1) % 3);
-    };
-  }
+  bindClick(qBtn, () => {
+    manual = true;
+    setQ((q + 1) % 3);
+  });
   size();
 
-  const hasAnyModalOpen = () =>
-    ['tree', 'prosth', 'loot', 'map', 'dlg', 'qlog', 'lore', 'dojo'].some((id) => !$(id).hidden);
-
-  const closeTopModal = (): boolean => {
-    const order = ['dojo', 'prosth', 'tree', 'qlog', 'lore', 'map', 'dlg', 'loot'];
-    for (const id of order) {
-      if (!$(id).hidden) {
-        $(id).hidden = true;
-        setPaused(externalPause);
-        return true;
-      }
-    }
-    if (!$('panel').hidden) {
-      $('panel').hidden = true;
-      return true;
-    }
-    return false;
-  };
-
   // Event listeners with clean teardown
-  const onWheel = (e: WheelEvent) => {
-    if (paused || externalPause || titleMode || hasAnyModalOpen() || !$('panel').hidden) return;
-    dist = clamp(dist + e.deltaY * 0.005, 3, 10);
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (titleMode) return;
-    if (!e.repeat && e.code === 'Escape') {
-      if (me.dead) return;
-      if (hasAnyModalOpen() || !$('panel').hidden) {
-        closeTopModal();
-        return;
+  const inputCtrl = createInputController({
+    getEl: (id) => document.getElementById(id),
+    isTitleMode: () => titleMode,
+    isPaused: () => paused,
+    isExternalPause: () => externalPause,
+    isDead: () => !!me.dead,
+    hasAnyModalOpen,
+    closeTopModal,
+    setPaused: (v) => setPaused(v),
+    onPauseRequest: options.onPauseRequest,
+    adjustCameraDist: (delta) => {
+      dist = clamp(dist + delta, 3, 10);
+    },
+    setKey: (code, down) => {
+      keys[code] = down;
+    },
+    setJumpHeld: (held) => {
+      jumpHeld = held;
+    },
+    queueJump: (sec) => {
+      jumpQ = sec;
+    },
+    queueDodge: (sec) => {
+      dodgeQ = sec;
+    },
+    setDiveHeld: (held) => {
+      diveHeld = held;
+    },
+    openTree: (show, tab) => openTree(show, tab),
+    getTreeTab: () => getTreeTab(),
+    openProsth: (show, slot) => openProsth(show, slot),
+    getCurTool: () => cur,
+    setCurTool: (idx) => {
+      cur = idx;
+    },
+    isToolActive: () => !!tool,
+    openMap: (show) => mapCtrl.openMap(show),
+    handleInventoryKey: () => {
+      if (paused && !$('loot').hidden) {
+        $('loot').hidden = true;
+        setPaused(false);
+      } else {
+        bag('use');
       }
-      options.onPauseRequest?.();
-      return;
-    }
-    if (externalPause) return;
-    if (!e.repeat && !me.dead) {
-      if (e.code === 'KeyB') {
-        openTree(Boolean($('tree').hidden) || getTreeTab() !== 'التقنيات', 'التقنيات');
-        return;
-      }
-      if (e.code === 'KeyU') {
-        openProsth(Boolean($('prosth').hidden), cur + 1);
-        return;
-      }
-      if (e.code === 'KeyP') {
-        openTree(Boolean($('tree').hidden));
-        return;
-      }
-      if (e.code === 'KeyM') {
-        mapCtrl.openMap(Boolean($('map').hidden));
-        return;
-      }
-      if (e.code === 'KeyI') {
-        paused && !$('loot').hidden ? (($('loot').hidden = true), setPaused(false)) : bag('use');
-        return;
-      }
-      if (e.code === 'KeyO') {
-        narUI.openQuestLog(Boolean($('qlog').hidden));
-        return;
-      }
-      if (e.code === 'KeyY') {
-        narUI.openLoreLog(Boolean($('lore').hidden));
-        return;
-      }
-      if (e.code === 'F2') {
-        e.preventDefault();
-        arenaSession ? exitArena(true) : dojoUI.openDojo(Boolean($('dojo').hidden));
-        return;
-      }
-    }
-    if (paused) return;
-    keys[e.code] = 1;
-    if (e.repeat) return;
-    if (e.code === 'Space') {
-      e.preventDefault();
-      jumpQ = 0.16;
-      jumpHeld = true;
-    }
-    if (e.code === 'KeyE') dodgeQ = 0.2;
-    if (e.code === 'KeyQ') toggleLock();
-    if (e.code === 'Tab') {
-      e.preventDefault();
+    },
+    openQuestLog: (show) => narUI.openQuestLog(show),
+    openLoreLog: (show) => narUI.openLoreLog(show),
+    handleDojoKey: () => {
+      if (arenaSession) exitArena(true);
+      else dojoUI.openDojo(Boolean($('dojo').hidden));
+    },
+    toggleLock: () => toggleLock(),
+    cycleLockTarget: () => {
       if (target) {
         const nxt = near(target, 1);
         if (nxt) lock(nxt);
       } else {
         toggleLock();
       }
-    }
-    if (e.code === 'KeyR') drink();
-    if (e.code === 'KeyG') grapple();
-    if (e.code === 'KeyF') {
+    },
+    drink: () => drink(),
+    grapple: () => grapple(),
+    interact: () => {
       if (act) useAct();
       else talk();
-    }
-    if (e.code === 'KeyC') {
-      diveHeld = true;
-      if (ledge) {
-        ledge = null;
-        ledgeCd = 0.4;
-        vy = -1.8;
-        base = floorAt(P.position.x, P.position.z, P.position.y);
-        h = Math.max(0.01, P.position.y - base);
-      } else if (climb) {
-        climb = null;
-        climbCd = 0.4;
-        vy = -1.4;
-        base = floorAt(P.position.x, P.position.z, P.position.y);
-        h = Math.max(0.01, P.position.y - base);
-      } else if (swim) {
-        if (!hasMibu()) say('تحتاج تقنية تنفس ميبو للغوص العميق (من حارس غابة الشرق)', 2.0);
-      } else if (wallHug) {
-        detachWallHug(0.28);
-        setSneak(false);
-      } else if (nearHugWall && !h && !me.dead && !me.a && roll < 0) {
-        wallHug = { ...nearHugWall };
-        wallHugPull = 0;
-        wallHugPeek = 0;
-        setSneak(true);
-        P.position.x = wallHug.anchorX;
-        P.position.z = wallHug.anchorZ;
-        vx = vz = 0;
-        sound(210, 0.08);
-      } else {
-        setSneak(!sneak);
-      }
-    }
-    if (e.code === 'KeyT') useTool();
-    if (e.code === 'KeyH' && !e.repeat) pressCombatArt();
-    if (e.code === 'KeyN') swapCombatArt();
-    if (e.code === 'Digit6') swapNinjutsu();
-    if (e.code === 'KeyX') swap();
-    if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code) && !tool) {
-      cur = Number(e.code.slice(5)) - 1;
+    },
+    handleCrouchOrWallKey: handleCrouchOrWallToggle,
+    useTool: () => useTool(),
+    releaseTool: () => releaseTool(),
+    pressCombatArt: () => pressCombatArt(),
+    releaseCombatArt: () => releaseCombatArt(),
+    swapCombatArt: () => swapCombatArt(),
+    swapNinjutsu: () => swapNinjutsu(),
+    swapTool: () => swap(),
+    selectToolSlotFeedback: (idx) => {
       hud();
       sound(600, 0.06);
-      const fm = getActiveToolForm(sv, cur);
-      say(`${fm.name} (م${sv.lv[cur]} · ${toolFormCost(sv, fm)} أرواح)`, 0.8);
-    }
-    if (e.code === 'KeyZ') consume(sv.quick);
-    if (e.code === 'KeyJ') strike(0);
-    if (e.code === 'KeyK') strike(3);
-    if (e.code === 'KeyL') guardDown();
-  };
-  const onKeyUp = (e: KeyboardEvent) => {
-    keys[e.code] = 0;
-    if (e.code === 'Space') jumpHeld = false;
-    if (e.code === 'KeyC') diveHeld = false;
-    if (e.code === 'KeyT') releaseTool();
-    if (e.code === 'KeyH') releaseCombatArt();
-    if (e.code === 'KeyL') guardUp();
-  };
-  const onBlur = () => {
-    clearTouchInput();
-  };
-  const onVisibilityChange = () => {
-    if (document.hidden) {
-      clearTouchInput();
-      if (ac && ac.state === 'running') {
-        ac.suspend().catch(() => {});
-      }
-      if (!titleMode) {
-        persist();
-        if (!me.dead && !externalPause && !paused) {
-          if (options.onPauseRequest) options.onPauseRequest();
-          else setPaused(true);
-        }
-      }
-    }
-  };
-  const onPointerDownGlobal = () => {
-    if (!ac) {
-      try {
-        ac = new AudioContext();
-      } catch {
-        // ignore
-      }
-    } else if (ac.state === 'suspended') {
-      ac.resume().catch(() => {});
-    }
-  };
-
-  window.addEventListener('resize', size);
-  window.addEventListener('wheel', onWheel);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  window.addEventListener('pointerdown', onPointerDownGlobal, true);
+      const fm = getActiveToolForm(sv, idx);
+      say(`${fm.name} (م${sv.lv[idx]} · ${toolFormCost(sv, fm)} أرواح)`, 0.8);
+    },
+    useQuickItem: () => consume(sv.quick),
+    strike: (kind) => strike(kind),
+    guardDown: () => guardDown(),
+    guardUp: () => guardUp(),
+    clearTouchInput: () => clearTouchInput(),
+    suspendAudio: () => {
+      audio.suspend();
+    },
+    unlockAudio: () => {
+      audio.unlock();
+    },
+    persist: () => persist(),
+    onResize: size,
+  });
+  inputCtrl.attach();
 
   if (sv.door) openDoor();
   if (sv.keys.includes('opened_sc_aokiba_takehara')) openScAokibaTakehara();
@@ -12040,2672 +7980,501 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   apply();
   hud();
 
-  // Main loop
-  const LBL: Record<string, string> = {
-    sus: ALERT_STATE_LABELS.suspicious,
-    search: ALERT_STATE_LABELS.searching,
-    chase: ALERT_STATE_LABELS.combat,
-  };
-  let place = '';
-  let pt = 0;
-  let last = performance.now();
-  let ph = 0;
-  let fr = 0;
-  let acc = 0;
-  const tmp = new T.Vector3();
-  let rafId = 0;
-  let destroyed = false;
+  const explorationCtrl = createExplorationController({
+    $,
+    setHidden,
+    setText,
+    P,
+    sv,
+    getPlayer: () => me,
+    getFoes: () => foes,
+    getArenaSession: () => arenaSession,
+    getSimTime: () => simTime,
+    getYaw: () => yaw,
+    getRoll: () => roll,
+    getDodgeQ: () => dodgeQ,
+    getBase: () => base,
+    setBase: (v) => {
+      base = v;
+    },
+    getHeight: () => h,
+    setHeight: (v) => {
+      h = v;
+    },
+    getVy: () => vy,
+    setVy: (v) => {
+      vy = v;
+    },
+    getFallPeakY: () => fallPeakY,
+    setFallPeakY: (v) => {
+      fallPeakY = v;
+    },
+    getLand: () => land,
+    setLand: (v) => {
+      land = v;
+    },
+    setHeavyLand: (v) => {
+      heavyLand = v;
+    },
+    setJumpStompDone: (v) => {
+      jumpStompDone = v;
+    },
+    getShake: () => shake,
+    setShake: (v) => {
+      shake = v;
+    },
+    getMove: () => move,
+    setMove: (m) => {
+      move = m;
+    },
+    getLedge: () => ledge,
+    getClimb: () => climb,
+    isSwimming: () => swim,
+    setSwimming: (v) => {
+      swim = v;
+    },
+    setDiving: (v) => {
+      dive = v;
+    },
+    getOxy: () => oxy,
+    setOxy: (v) => {
+      oxy = v;
+    },
+    getUwHazardCd: () => uwHazardCd,
+    setUwHazardCd: (v) => {
+      uwHazardCd = v;
+    },
+    getHeal: () => heal,
+    setHeal: (v) => {
+      heal = v;
+    },
+    getNearWall: () => nearWall,
+    getTool: () => tool,
+    setGp: (g) => {
+      gp = g;
+    },
+    getAct: () => act,
+    setAct: (a) => {
+      act = a;
+    },
+    setNearNpc: (n) => {
+      near_ = n;
+    },
+    getTrackId: () => trackId,
+    w,
+    collectedEmblemNodes,
+    hasSkill: has,
+    hasRelic,
+    hasMibu,
+    gain,
+    gainEmblems,
+    apply,
+    hud,
+    persist,
+    sound,
+    say,
+    burst,
+    emitParticles,
+    spawnSlashWave,
+    dmg,
+    power,
+    getAirDamageMul,
+    inflictPlayerStatus,
+    die,
+    travel,
+    triggerRegionCheck,
+    triggerCutscene,
+    activeQuestIds,
+    getQuestState: narUI.qs,
+    updateNpcInstances: (p, t, getQs) => npcMgr.updateNpcInstances(p, t, getQs),
+  });
 
-  function explore(dt: number, m: number, dir: number) {
-    const p = P.position;
-    if (move) {
-      const v = move;
-      v.t += dt / v.d;
-      const t = Math.min(1, v.t);
-      p.lerpVectors(v.a, v.b, ease(t));
-      p.y += Math.sin(t * Math.PI) * v.arc;
-      h = vy = 0;
-      fallPeakY = p.y;
-      me.stun = 0.05;
-      if (rope.visible) {
-        const a = rope.geometry.attributes.position as T.BufferAttribute;
-        a.setXYZ(0, p.x, p.y + 1.4, p.z);
-        a.needsUpdate = true;
-      }
-      if (t >= 1) {
-        base = v.b.y;
-        fallPeakY = base;
-        move = null;
-        rope.visible = false;
-        land = 0.18;
-        heavyLand = false;
-      }
-    } else if (!ledge && !climb && !swim) {
-      const gy = floorAt(p.x, p.z, base + h);
-      if (h > 0 || base - gy > 0.35) h = Math.max(0.001, base + h - gy);
-      base = gy;
-      if (h) {
-        fallPeakY = Math.max(fallPeakY, p.y);
-        vy -= (me.lightning ? 11 : 18) * dt;
-        // Wall slide friction while airborne against vertical wall
-        if (nearWall && vy < -3.2 && m > 0.15 && -Math.sin(dir) * nearWall.nx - Math.cos(dir) * nearWall.nz > 0.1) {
-          vy = Math.max(vy, -3.2);
-        }
-        h += vy * dt;
-        const wzLand = waterAtAt(p.x, p.z);
-        if (wzLand && base + h < wzLand.y - 0.95) {
-          // Splash into water with zero fall damage
-          h = 0;
-          swim = true;
-          dive = false;
-          vy = clamp(vy * 0.4, -4, 0);
-          p.y = Math.max(gy + 0.1, wzLand.y - 1.15);
-          base = p.y;
-          fallPeakY = p.y;
-          burst(V(p.x, wzLand.y + 0.1, p.z), 310, 0.05, 0x6ce8ff);
-        } else if (h <= 0) {
-          h = 0;
-          vy = 0;
-          const dropH = fallPeakY - base;
-          fallPeakY = base;
-          me.sweepReady = null;
-          resetSweepTracker(me);
-          me.shadowFallReady = null;
-          jumpStompDone = false;
-          me.airStep = 0;
-          if (me.a?.plungeSlam || tool?.airSlam) {
-            const isShadow = !!me.a?.shadowFall;
-            const isAxe = !!tool?.airSlam;
-            const slamRad = isAxe ? 3.2 : isShadow ? 3.0 : me.a?.aoe ? Math.max(2.6, me.a.aoe) : 2.6;
-            const slamCol = isAxe ? 0xff9848 : isShadow ? 0x9cb4ff : me.a?.artId ? COMBAT_ART_MAP[me.a.artId]?.color || 0x9ef078 : 0xffd27a;
-            const slamMul = getAirDamageMul(true, isAxe ? 'tool' : me.a?.artId ? 'art' : 'katana');
-            const baseSlamDm = isAxe ? 24 : me.a?.plungeDm ?? 18;
-            const baseSlamPo = isAxe ? 44 : me.a?.plungePo ?? 30;
-            spawnSlashWave(p.clone(), slamRad, slamCol, 0.35);
-            burst(p.clone().setY(p.y + 0.3), 180, 0.14, slamCol);
-            shake = Math.max(shake, isAxe || (me.a?.plungePo || 0) >= 44 ? 0.32 : 0.22);
-            foes.forEach((f) => {
-              if (f.u.dead || (f.u.ally && f.u.ally > 0)) return;
-              if (me.a?.hitSet && me.a.hitSet.has(f)) return;
-              if (Math.hypot(f.position.x - p.x, f.position.z - p.z) <= slamRad && Math.abs(f.position.y - p.y) < 2.4) {
-                dmg(f, baseSlamDm * power() * slamMul, baseSlamPo * slamMul, true);
-                f.u.flinch = Math.max(f.u.flinch, 0.35);
-                if (me.a?.hitSet) me.a.hitSet.add(f);
-              }
-            });
-            if (me.a) me.a.plungeSlam = false;
-            if (tool) tool.airSlam = false;
-          }
-          if (me.lightning) {
-            me.lightning = null;
-            me.hp -= 20;
-            me.stun = 0.65;
-            burst(P.position.clone().setY(P.position.y + 1), 240, 0.1, 0x6af0ff);
-            say('⚡ تأخرت! صُعقت عند الهبوط', 1.4);
-            if (me.hp <= 0) die();
-          } else if (dropH > 5.2) {
-            heavyLand = true;
-            land = 0.55;
-            burst(p.clone(), 160, 0.08, 0xc2b298);
-            if (dropH > 7.5 && !me.inv) {
-              let fDmg = Math.round((dropH - 7.0) * 6.5);
-              if (roll >= 0 || me.block || dodgeQ > 0) fDmg = Math.round(fDmg * 0.45);
-              me.hp -= fDmg;
-              say(`سقوط عنيف من ارتفاع عالٍ! -${fDmg}`, 1.2);
-              if (me.hp <= 0) die();
-            }
-          } else {
-            heavyLand = false;
-            land = 0.18;
-          }
-        }
-      } else {
-        fallPeakY = base;
-        const wzWalk = waterAtAt(p.x, p.z);
-        if (wzWalk && base < wzWalk.y - 1.0) {
-          swim = true;
-          dive = false;
-          p.y = wzWalk.y - 1.08;
-          burst(V(p.x, wzWalk.y + 0.05, p.z), 280, 0.03, 0x6ce8ff);
-        }
-      }
-      if (!swim) p.y = base + h;
-      if (h && m && !swim) {
-        const x = p.x + Math.sin(dir) * 0.7;
-        const z = p.z + Math.cos(dir) * 0.7;
-        const b = w.plats.find((pl) => x > pl[0] && x < pl[1] && z > pl[2] && z < pl[3] && pl[4] - p.y > 0.35 && pl[4] - p.y < 1.7);
-        if (b) {
-          P.rotation.y = dir;
-          travel(x, b[4], z, 0.45, 0.25);
-        }
-      }
-    }
+  const tickCtrl = createTickController({
+    $,
+    setHidden,
+    setText,
+    setPct,
+    setCls,
+    S,
+    P,
+    pivot,
+    torso,
+    kat,
+    psw,
+    pswBladeMat,
+    bestowalAura,
+    bestowalAuraMat,
+    A,
+    RIG,
+    sv,
+    getPlayer: () => me,
+    getFoes: () => foes,
+    getArenaSession: () => arenaSession,
+    getSimTime: () => simTime,
+    getHeight: () => h,
+    setHeight: (v) => {
+      h = v;
+    },
+    getVy: () => vy,
+    setVy: (v) => {
+      vy = v;
+    },
+    getRoll: () => roll,
+    getYaw: () => yaw,
+    getShake: () => shake,
+    setShake: (v) => {
+      shake = v;
+    },
+    setStam: (v) => {
+      stam = v;
+    },
+    getTarget: () => target,
+    getPrey: () => prey,
+    setPrey: (f) => {
+      prey = f;
+    },
+    getAntiAirVictim: () => antiAirVictim,
+    setAntiAirVictim: (f) => {
+      antiAirVictim = f;
+    },
+    getAct: () => act,
+    getSpirit: () => spirit,
+    getCurToolSlot: () => cur,
+    getTool: () => tool,
+    setTool: (t) => {
+      tool = t;
+    },
+    getMove: () => move,
+    getLedge: () => ledge,
+    getClimb: () => climb,
+    isSwimming: () => swim,
+    isSneaking: () => sneak,
+    isSprinting: () => sprint,
+    getHeal: () => heal,
+    getGuardQ: () => guardQ,
+    setGuardQ: (v) => {
+      guardQ = v;
+    },
+    getArtQ: () => artQ,
+    setArtQ: (v) => {
+      artQ = v;
+    },
+    getStrikeQ: () => strikeQ,
+    setStrikeQ: (sq) => {
+      strikeQ = sq;
+    },
+    getMsgT: () => msgT,
+    setMsgT: (v) => {
+      msgT = v;
+    },
+    shots,
+    DUR,
+    HIT,
+    fl,
+    fp3,
+    fg,
+    fireMat,
+    glow,
+    venomZones,
+    updateUmbrellaVisual: (dt) => umbrellaCtrl.updateVisual(dt),
+    closeUmbrella,
+    guardDown,
+    guardUp,
+    useCombatArt,
+    strike,
+    effect,
+    spawnArtWave,
+    spawnSlashWave,
+    spawnLightningBolt,
+    igniteOboroTorchesNear,
+    sweep,
+    hitFoe,
+    deathblow,
+    dmg,
+    addPo: (_target, n) => addPo(me, n),
+    inflictPlayerStatus,
+    inflictFoeStatus,
+    die,
+    respawn,
+    face2,
+    near,
+    fwd,
+    inFront,
+    isBlocked: blocked,
+    isHiddenFromFoes: hidden,
+    isPuppeteerEligible,
+    findPrey,
+    findAntiAirTarget,
+    toDragonFangTargetInfo,
+    getDragonFangBounds,
+    getAirDamageMul,
+    bossTac,
+    spendEmblems,
+    syncEmblemHud,
+    renderStatusBar,
+    resetEnemyStatusSig,
+    renderNinjutsuBuffs,
+    recordDrillEvent,
+    clampPlayerToKageBarrier,
+    updateFoe,
+    updateVfx: (dt) => vfx.update(dt),
+    hasSkill: has,
+    hasRelic,
+    needText,
+    qty,
+    hud,
+    sound,
+    say,
+    burst,
+  });
 
-    // Water surface ripple & underwater hazards simulation
-    if (!arenaSession) {
-      const tNow = simTime;
-      for (let idx = 0; idx < waterMeshes.length; idx++) {
-        const wm = waterMeshes[idx];
-        wm.mesh.position.y = wm.wz.y - 0.04 + Math.sin(tNow * 2.1 + idx * 1.4) * 0.025;
-      }
-      uwHazardCd = Math.max(0, uwHazardCd - dt);
-      for (let idx = 0; idx < hazardMeshes.length; idx++) {
-        const { def, core } = hazardMeshes[idx];
-        const dSqHz = (p.x - def.x) ** 2 + (p.z - def.z) ** 2;
-        if (dSqHz > 1600) continue;
-        if (def.kind === 'geyser') {
-          const cyc = (tNow + def.phase) % 3.6;
-          const active = cyc > 2.8;
-          const warn = cyc > 2.0 && !active;
-          core.scale.set(active ? 1.5 : warn ? 1.18 : 1, active ? 3.2 + Math.sin(tNow * 25) * 0.6 : warn ? 1.4 : 1, active ? 1.5 : warn ? 1.18 : 1);
-          if (active && dSqHz < 576 && Math.random() < dt * 6) {
-            emitParticles(V(def.x, def.y + 1.2, def.z), 0xff8040, 3.8);
-          }
-          if (active && !me.dead && uwHazardCd <= 0 && dSqHz < def.r * def.r && p.y < def.y + 3.2) {
-            me.hp -= 14;
-            if (!hasMibu()) oxy = Math.max(0, oxy - 15);
-            vy = Math.max(vy, 5.2);
-            uwHazardCd = 1.1;
-            burst(p.clone().setY(p.y + 0.8), 140, 0.1, 0xff6a28);
-            inflictPlayerStatus('burn', 52, { bypassWet: true });
-            say('تيار بركاني ساخن تحت الماء! -14', 1.1);
-            if (me.hp <= 0) die();
-          }
-        } else {
-          core.rotation.y += dt * 1.5;
-          if (!me.dead && uwHazardCd <= 0 && dSqHz < (def.r * 0.78) ** 2 && Math.abs(p.y - def.y) < 1.35) {
-            me.hp -= 10;
-            if (!hasMibu()) oxy = Math.max(0, oxy - 10);
-            uwHazardCd = 1.0;
-            burst(p.clone().setY(p.y + 0.7), 160, 0.08, 0xc864ff);
-            inflictPlayerStatus('poison', 62);
-            say('أشواك بحرية سامة! -10', 1.0);
-            if (me.hp <= 0) die();
-          }
-        }
-      }
-    }
-
-    if (heal > 0) {
-      const before = heal;
-      heal -= dt;
-      if (me.stun > 0 && !move) heal = 0;
-      else if (before > 0.4 && heal <= 0.4) {
-        const poisonHealMul = me.statuses.poison.active > 0 ? 0.65 : 1;
-        const baseHeal = (has('heal1') ? 80 : 50) + (hasRelic('mnk') ? 15 : 0);
-        me.hp = Math.min(me.max, me.hp + Math.round(baseHeal * poisonHealMul));
-        if (poisonHealMul < 1) say('التسمم قلّل مفعول القرعة!', 0.9);
-        sound(880, 0.3);
-      }
-    }
-    for (const o of ITEMS) {
-      if (!o.m.visible) continue;
-        o.m.rotation.y += dt * 2;
-        if ((p.x - o.x) ** 2 + (p.z - o.z) ** 2 < 1.69 && Math.abs(p.y - o.y) < 1.2) {
-          sv.got.push(o.i);
-          apply();
-          hud();
-          persist();
-          sound(o.k === 'r' ? 1480 : 1300, 0.6);
-          if (o.k === 'r') {
-            const meta = RARE_WORLD_RELICS[o.i];
-            say(meta ? `أثر مخفي نادر: ${meta.name} (${meta.desc})` : 'أثر مخفي نادر!', 3.2);
-          } else {
-            say(o.k === 'b' ? 'سرّ: خرزة صلاة (4 تصنع العقد)' : 'سرّ: بذرة قرعة، استعملها عند معبد', 2.5);
-          }
-          triggerRegionCheck();
-        }
-      }
-      for (const ch of CHEST_PICKUPS) {
-        if (ch.orb.visible) ch.orb.rotation.y += dt * 2.5;
-      }
-      for (const ep of EMBLEM_PICKUPS) {
-        if (!ep.g.visible) continue;
-        ep.core.rotation.y += dt * 2.8;
-        ep.halo.rotation.z += dt * 1.9;
-        ep.g.position.y = ep.def.y + 0.85 + Math.sin(ep.core.rotation.y + ep.def.x) * 0.14;
-        if (
-          !arenaSession &&
-          !collectedEmblemNodes.has(ep.def.id) &&
-          (p.x - ep.def.x) ** 2 + (p.z - ep.def.z) ** 2 < 2.7225 &&
-          Math.abs(p.y - ep.def.y) < 1.8
-        ) {
-          collectedEmblemNodes.add(ep.def.id);
-          ep.g.visible = false;
-          gainEmblems(ep.def.qty);
-          sound(980, 0.25);
-          say(`+${ep.def.qty} رموز أرواح · ${ep.def.label}`, 1.8);
-        }
-      }
-      for (const sp of STORY_PICKUPS) {
-        if (!sp.g.visible) continue;
-        sp.g.rotation.y += dt * 1.4;
-        const it = sp.item;
-        if ((p.x - it.x) ** 2 + (p.z - it.z) ** 2 < 2.56 && Math.abs(p.y - it.y) < 1.9) {
-          sv.storyItems = [...sv.storyItems, it.id];
-          unlockLore(sv, it.loreId);
-          addWorldEvent(sv, `item_${it.id}`, `أثر قصة: ${it.title}`, it.summary);
-          if (it.id === 'miko_letter') {
-            sv.found = true;
-            if ((sv.q.ruins || 0) === 1 && (sv.qStage.ruins || 1) < 2) sv.qStage = { ...sv.qStage, ruins: 2 };
-          }
-          if (it.id === 'moon_tablet' && (sv.q.moon_bell || 0) === 1 && (sv.qStage.moon_bell || 1) < 2) {
-            sv.qStage = { ...sv.qStage, moon_bell: 2 };
-          }
-          if (it.id === 'goro_carving' && (sv.q.giant_hunt || 0) === 1 && (sv.qStage.giant_hunt || 1) < 2) {
-            sv.qStage = { ...sv.qStage, giant_hunt: 2 };
-          }
-          if (it.id === 'guard_ledger' && (sv.q.spy_network || 0) === 1) {
-            sv.qStage = { ...sv.qStage, spy_network: sv.claimed.includes('cap') ? 3 : 2 };
-          }
-          if (it.id === 'bamboo_pact' && (sv.q.blade || 0) === 1 && (sv.qStage.blade || 1) < 2) {
-            sv.qStage = { ...sv.qStage, blade: 2 };
-          }
-          if (['kage_altar_tablet', 'sunken_edict', 'tsune_blueprint'].includes(it.id)) {
-            unlockLore(sv, 'lore_true_ending_hint');
-            if ((sv.q.dragon_truth || 0) === 0) {
-              sv.q = { ...sv.q, dragon_truth: 1 };
-              sv.qStage = { ...sv.qStage, dragon_truth: 1 };
-              addWorldEvent(sv, 'q_start_dragon_truth', 'بدء التحقيق السري: قطع ميثاق التنين', 'كشف أحد ألواح الميثاق عن نهاية سرية لتحرير مملكة كاغيتسورو.');
-            }
-            const tabsCount = ['kage_altar_tablet', 'sunken_edict', 'tsune_blueprint'].filter((id) => sv.storyItems.includes(id)).length;
-            if (tabsCount >= 3 && (sv.qStage.dragon_truth || 1) < 2) {
-              sv.qStage = { ...sv.qStage, dragon_truth: 2 };
-            }
-            if (it.id === 'kage_altar_tablet') triggerCutscene('cut_royal_covenant');
-            if (checkSecretEndingProgress(sv).unlocked) triggerCutscene('cut_true_dawn_ready');
-          }
-          const scrollArtRes = claimScrollCombatArtReward(sv, it.id);
-          if (scrollArtRes.unlocked && scrollArtRes.spec) {
-            addWorldEvent(
-              sv,
-              `unlock_art_${scrollArtRes.spec.artId}`,
-              `تقنية قتال جديدة: ${scrollArtRes.spec.name}`,
-              `تعلّمت «${scrollArtRes.spec.name}» من ${it.title}.`
-            );
-            hud();
-          }
-          apply();
-          persist();
-          sound(1150, 0.5);
-          say(
-            scrollArtRes.unlocked && scrollArtRes.spec
-              ? `أثر قصة وتقنية جديدة: ${scrollArtRes.spec.name}!`
-              : `أثر قصة جديد: ${it.title} (أُضيف لسجل التاريخ)`,
-            3
-          );
-          triggerRegionCheck();
-        }
-      }
-    let gpHit: { x: number; y: number; z: number; m: T.Mesh } | null = null;
-    let best = 1.1;
-    for (const g of GRAP) {
-      g.m.rotation.y += dt;
-      const dSq = (g.x - p.x) ** 2 + (g.z - p.z) ** 2;
-      if (dSq > 6.25 && dSq < 324 && g.y - p.y < 7) {
-        let a = Math.atan2(p.x - g.x, p.z - g.z) - yaw;
-        a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-        if (a < best) {
-          best = a;
-          gpHit = g;
-        }
-      }
-      if (g.m.scale.x !== 1) g.m.scale.setScalar(1);
-    }
-    gp = gpHit;
-    if (gpHit) gpHit.m.scale.setScalar(1.5);
-    setHidden($('grap'), !gp || !!move);
-
-    for (const qm of QUEST_SPOT_MARKERS) {
-      if (qm.orb.visible) {
-        qm.orb.rotation.y += dt * 2.1;
-        qm.ring.rotation.z -= dt * 1.6;
-        if (
-          !arenaSession &&
-          !sv.visitedSpots.includes(qm.def.id) &&
-          (p.x - qm.def.x) ** 2 + (p.z - qm.def.z) ** 2 < 5.29 &&
-          Math.abs(p.y - qm.def.y) < 2.0
-        ) {
-          sv.visitedSpots = [...sv.visitedSpots, qm.def.id];
-          sv.xp += qm.def.xp;
-          sv.coin += qm.def.coin;
-          gainEmblems(qm.def.emblems);
-          if (qm.def.itemId) gain(qm.def.itemId, qm.def.itemQty || 1);
-          addWorldEvent(sv, `spot_${qm.def.id}`, `موقع مهمّة سري: ${qm.def.name}`, `${qm.def.discoveryText} (مرتبط بـ ${qm.def.npcName})`);
-          apply();
-          persist();
-          sound(1260, 0.55);
-          say(`موقع سري (${qm.def.npcName}): ${qm.def.name} · +${qm.def.xp} خبرة و+${qm.def.emblems} رموز`, 3.4);
-          triggerRegionCheck();
-        }
-      }
-    }
-
-    const i = SHR.findIndex((s) => (p.x - s.x) ** 2 + (p.z - s.z) ** 2 < 6.25 && Math.abs(p.y - s.y) < 1);
-    const chestHit = CHEST_PICKUPS.find(
-      (c) => !sv.chests.includes(c.def.id) && (p.x - c.def.x) ** 2 + (p.z - c.def.z) ** 2 < 6.25 && Math.abs(p.y - c.def.y) < 2.2
-    );
-    const nearMountainGate =
-      !sv.keys.includes('opened_gate_tetsumori_kasumi') && Math.hypot(p.x - 112, p.z - 15) < 3.4 && Math.abs(p.y - 3.2) < 1.6;
-    const nearIcePass =
-      !sv.keys.includes('opened_sc_yukitsume_tsukishiro') && Math.hypot(p.x - 118, p.z + 195) < 3.8 && Math.abs(p.y - 7.0) < 1.8;
-    const nearKokuenGate =
-      !sv.keys.includes('opened_sc_kagaribi_kokuen') && Math.hypot(p.x + 48, p.z + 95) < 3.6;
-    const nearKokuenRoyalDoor =
-      !sv.keys.includes('opened_kokuen_royal_door') && Math.hypot(p.x + 42, p.z + 195) < 4.2 && Math.abs(p.y + 3.0) < 2.0;
-    const nearTsukishiroSealGate =
-      !sv.keys.includes('opened_tsukishiro_seal_gate') &&
-      Math.abs(p.x) < 20.5 &&
-      Math.abs(p.z + 250.4) < 3.6 &&
-      Math.abs(p.y - 3.6) < 2.2;
-    const nearScAokibaTakehara =
-      !sv.keys.includes('opened_sc_aokiba_takehara') && Math.hypot(p.x + 45, p.z - 118) < 3.2;
-    const nearScTetsumoriKagaribi =
-      !sv.keys.includes('opened_sc_tetsumori_kagaribi') && Math.hypot(p.x - 36, p.z - 8) < 3.6 && Math.abs(p.y + 2.2) < 1.8;
-    const nearScNamikageKagaribi =
-      !sv.keys.includes('opened_sc_namikage_kagaribi') && Math.hypot(p.x + 125, p.z + 18) < 3.6;
-    const nearSealEast =
-      !sv.keys.includes('seal_kokuen_east') && Math.hypot(p.x - 18, p.z + 138) < 3.2 && Math.abs(p.y + 3.0) < 1.8;
-    const nearSealWest =
-      !sv.keys.includes('seal_kokuen_west') && Math.hypot(p.x + 86, p.z + 148) < 3.2 && Math.abs(p.y + 6.0) < 1.8;
-
-    act =
-      i >= 0
-        ? { i }
-        : chestHit
-          ? { chestId: chestHit.def.id }
-          : nearMountainGate
-            ? { lockGate: 'mountain_pass' }
-            : nearIcePass
-              ? { lockGate: 'cliff' }
-              : nearKokuenGate
-                ? { lockGate: 'crypt' }
-                : nearKokuenRoyalDoor
-                  ? { lockGate: 'kokuen_royal' }
-                  : nearTsukishiroSealGate
-                    ? { lockGate: 'tsukishiro_seal' }
-                    : nearSealEast
-                      ? { shortcut: 'seal_east' }
-                      : nearSealWest
-                        ? { shortcut: 'seal_west' }
-                        : nearScAokibaTakehara
-                          ? { shortcut: 'sc_aokiba_takehara' }
-                          : nearScTetsumoriKagaribi
-                            ? { shortcut: 'sc_tetsumori_kagaribi' }
-                            : nearScNamikageKagaribi
-                              ? { shortcut: 'sc_namikage_kagaribi' }
-                              : !sv.door && p.x > 112.4 && Math.hypot(p.x - 112, p.z - 38) < 3.2 && p.y < 1.5
-                                ? { door: 1 }
-                                : null;
-    const actEl = $('act');
-    setHidden(actEl, !act);
-    if (act) {
-      const sealCount = countRegionalSeals(sv.keys || []);
-      const actLabel = act.chestId
-        ? 'افتح الصندوق'
-        : act.lockGate === 'mountain_pass'
-          ? sv.keys.includes('key_mountain_pass')
-            ? 'افتح الممر الجبلي'
-            : 'يتطلب مفتاح الممر الجبلي'
-          : act.lockGate === 'cliff'
-            ? sv.keys.includes('key_cliff_gem')
-              ? 'فعّل الممر الجليدي'
-              : 'يتطلب جوهرة الممر الجليدي'
-            : act.lockGate === 'crypt'
-              ? sv.keys.includes('key_north_crypt')
-                ? 'افتح سراديب كوكوين'
-                : 'يتطلب مفتاح السراديب'
-              : act.lockGate === 'kokuen_royal'
-                ? sv.keys.includes('seal_kokuen_east') && sv.keys.includes('seal_kokuen_west')
-                  ? 'افتح الباب الملكي الثقيل'
-                  : 'باب مختوم بآليتين'
-                : act.lockGate === 'tsukishiro_seal'
-                  ? sealCount >= MAIN_BOSS_REQUIRED_SEALS
-                    ? 'كسر ختم القصر الإمبراطوري'
-                    : `مختوم: اجمع أختام زعماء (${sealCount}/${MAIN_BOSS_REQUIRED_SEALS})`
-                  : act.shortcut === 'seal_east'
-                    ? 'فعّل الختم الشرقي'
-                    : act.shortcut === 'seal_west'
-                      ? 'فعّل الختم الغربي'
-                      : act.shortcut === 'sc_aokiba_takehara'
-                        ? 'افتح ممر الجذور السري'
-                        : act.shortcut === 'sc_tetsumori_kagaribi'
-                          ? 'افتح نفق القناة الحديدية'
-                          : act.shortcut === 'sc_namikage_kagaribi'
-                            ? 'افتح نفق الكهف الساحلي'
-                            : act.door
-                              ? 'افتح بوابة الحصن الداخلية'
-                              : IDOL_DEFS[act.i!]?.name || 'تمثال النحّات';
-      setText(actEl, actLabel);
-    }
-    if (!sv.door && !act && p.x < 111.5 && Math.hypot(p.x - 112, p.z - 38) < 2.8 && p.y < 1.5) say('تُفتح من الجهة الأخرى', 0.3);
-  }
-
-  function fightTick(dt: number) {
-    me.since += dt;
-    me.calm += dt;
-    me.stun -= dt;
-    me.chain -= dt;
-    me.airChain = Math.max(0, me.airChain - dt);
-    me.counter -= dt;
-    if (h > 0.12 && me.block && !has('mid_air_deflect')) guardUp();
-    if (me.shadowFallReady) {
-      me.shadowFallReady.t -= dt;
-      if (me.shadowFallReady.t <= 0 || h <= 0.05) me.shadowFallReady = null;
-    }
-    if (me.ninjutsuReady) {
-      me.ninjutsuReady.t -= dt;
-      const rf = me.ninjutsuReady.f;
-      if (
-        me.ninjutsuReady.t <= 0 ||
-        !rf ||
-        !rf.visible ||
-        rf.position.distanceTo(P.position) > 6.5 ||
-        (me.ninjutsuReady.nid === 'puppeteer' && !isPuppeteerEligible(rf))
-      ) {
-        me.ninjutsuReady = null;
-      }
-    }
-    if (me.bestowalBlade > 0) {
-      me.bestowalBlade = Math.max(0, me.bestowalBlade - dt);
-      if (Math.random() < dt * 18) {
-        const bp = P.position.clone().setY(P.position.y + 1.35).addScaledVector(fwd(), 0.95);
-        burst(bp, 140, 0.035, 0xd82034);
-      }
-    }
-    guardQ = Math.max(0, guardQ - dt);
-    artQ = Math.max(0, artQ - dt);
-    if (strikeQ) {
-      strikeQ.t -= dt;
-      if (strikeQ.t <= 0) strikeQ = null;
-    }
-    if (!me.dead && me.stun <= 0 && !move && heal <= 0 && roll < 0 && !me.a && !me.mistStance && (!tool || tool.done)) {
-      if (guardQ > 0 && !me.block) {
-        guardQ = 0;
-        guardDown();
-      } else if (artQ > 0) {
-        artQ = 0;
-        useCombatArt();
-      } else if (strikeQ) {
-        const sq = strikeQ;
-        strikeQ = null;
-        strike(sq.i);
-      }
-    }
-    if (me.deflectChainT > 0) {
-      me.deflectChainT = Math.max(0, me.deflectChainT - dt);
-      if (me.deflectChainT <= 0) me.deflectChain = 0;
-    }
-    me.blockTime = me.block ? me.blockTime + dt : 0;
-    if (me.umbrella) {
-      if (me.dead || me.stun > 0 || move || ledge || climb || swim || roll >= 0) {
-        closeUmbrella(false);
-      } else {
-        me.umbrella.t += dt;
-        me.umbrella.spinCd = Math.max(0, me.umbrella.spinCd - dt);
-      }
-    }
-    if (me.raven) {
-      me.raven.t += dt;
-      if (Math.random() < dt * 16) {
-        const rp = P.position.clone().setY(P.position.y + 0.9 + Math.random() * 0.7);
-        rp.x += (Math.random() - 0.5) * 0.65;
-        rp.z += (Math.random() - 0.5) * 0.65;
-        burst(rp, 140, 0.03, me.raven.formId === 'raven_great' ? 0xff6830 : 0x7c5cd6);
-      }
-      if (me.raven.t >= me.raven.dur) {
-        me.raven = null;
-        hud();
-      }
-    }
-    if (me.abductionReady) {
-      me.abductionReady.t -= dt;
-      if (me.abductionReady.t <= 0) {
-        me.abductionReady = null;
-        hud();
-      }
-    }
-    if (me.sabimaruCombo) {
-      me.sabimaruCombo.t -= dt;
-      if (me.sabimaruCombo.t <= 0) {
-        me.sabimaruCombo = null;
-        hud();
-      }
-    }
-    if (me.spearPull) {
-      me.spearPull.t -= dt;
-      if (me.spearPull.t <= 0) {
-        me.spearPull = null;
-        hud();
-      }
-    }
-    if (me.toolCombo) {
-      me.toolCombo.t -= dt;
-      if (me.toolCombo.t <= 0) me.toolCombo = null;
-    }
-    if (me.flameBlade > 0) {
-      me.flameBlade = Math.max(0, me.flameBlade - dt);
-      if (Math.random() < dt * 16) {
-        const bp = P.position.clone().setY(P.position.y + 1.3).addScaledVector(fwd(), 0.7);
-        burst(bp, 140, 0.03, me.flameAzure ? 0x62e8ff : 0xff7a1a);
-      }
-      if (me.flameBlade <= 0) me.flameAzure = false;
-    }
-    if (me.actAnim) {
-      me.actAnim.t += dt;
-      if (me.actAnim.t >= me.actAnim.dur) me.actAnim = null;
-    }
-    if (me.sweepReady) {
-      me.sweepReady.t -= dt;
-      if (me.sweepReady.t <= 0 || h <= 0.05) me.sweepReady = null;
-    }
-    if (h <= 0.05 && !me.sweepReady && me.lastSweepAtk) {
-      resetSweepTracker(me);
-    }
-    if (me.lightning) {
-      me.lightning.t += dt;
-      if (Math.random() < dt * 12) {
-        const bp = P.position.clone().setY(P.position.y + 1.8);
-        spawnLightningBolt(bp, bp.clone().add(V((Math.random() - 0.5) * 0.7, 0.5, (Math.random() - 0.5) * 0.7)), 0x76f6ff);
-      }
-      if (me.lightning.t >= me.lightning.dur) {
-        me.lightning = null;
-        const lmRes =
-          (has('lightning_master') ? 0.65 : 1) *
-          (hasRelic('storm_caller') ? 0.75 : 1) *
-          (hasRelic('mb_temple') ? 0.8 : 1);
-        me.hp -= 22 * lmRes * (me.buffD > 0 ? 0.7 : 1);
-        addPo(me, 24 * lmRes);
-        me.stun = Math.max(me.stun, 0.7 * lmRes);
-        inflictPlayerStatus('lightning', 70 * lmRes);
-        burst(P.position.clone().setY(P.position.y + 1.3), 1650, 0.12, 0x6af0ff);
-        sound(155, 0.25);
-        say('⚡ تأخّرت في ردّ الصاعقة — صُعقت بالكهرباء!', 1.2);
-        if (me.po >= 100) {
-          me.po = 55;
-          me.stun = 1.4;
-          guardUp();
-          say('انكسر توازنك');
-        }
-        if (me.hp <= 0) die();
-      }
-    }
-    if (me.mistStance) {
-      me.mistStance.t += dt;
-      me.po = Math.max(0, me.po - 14 * dt);
-      if (me.mistStance.t >= me.mistStance.dur) {
-        const lv = me.mistStance.lv;
-        me.mistStance = null;
-        me.a = {
-          k: { ...ART_MOVES.passageFinisher, dm: 18 + lv * 4, po: 22 + lv * 4 },
-          t: 0,
-          prev: 0,
-          artId: 'mist_guard',
-          artLv: lv,
-          noBounce: true,
-          pierce: 0.5,
-          hitSet: new Set(),
-        };
-      }
-    }
-    if (me.dead) {
-      me.dead -= dt;
-      if (me.dead <= 0) {
-        me.dead = 0;
-        me.hp = 100;
-        me.po = 0;
-        me.stun = 0;
-        stam = 100;
-        respawn();
-      }
-    }
-    let near1: FoeMesh | null = null;
-    let ndSq = 9801;
-    for (let idx = 0; idx < foes.length; idx++) {
-      const f = foes[idx];
-      if (f.u.dead || (f.u.ally && f.u.ally > 0)) continue;
-      const dSq = (f.position.x - P.position.x) ** 2 + (f.position.z - P.position.z) ** 2 + (f.position.y - P.position.y) ** 2;
-      if (dSq < ndSq) {
-        ndSq = dSq;
-        near1 = f;
-      }
-    }
-    const nd = near1 ? Math.sqrt(ndSq) : 99;
-    if (me.calm > 1.5 && !me.a) {
-      const burnPoSlow = me.statuses.burn.active > 0 ? 0.55 : 1;
-      const relicPoFast = hasRelic('rare_bamboo_shrine') ? 1.15 : 1;
-      me.po = Math.max(0, me.po - (nd > 8 ? 30 : me.block ? 14 : 8) * burnPoSlow * relicPoFast * dt);
-    }
-    if (me.a) {
-      const a = me.a;
-      const k = a.k;
-      a.prev = a.t;
-      a.t += dt;
-      if (k.kill) {
-        if (!a.done && a.t >= k.w) {
-          a.done = true;
-          if (a.victim) deathblow(a.victim, a.stealthChunk);
-        }
-      } else {
-        if (a.isWrapStep && me.dragonFangState?.wrap?.active) {
-          const st = me.dragonFangState;
-          const wr = st.wrap!;
-          const targetFoe = st.target;
-          const lockStillMatches = !st.hadLock || target === targetFoe;
-          const stepRes = stepDragonFangWrap({
-            progress: wr.progress,
-            dur: wr.dur,
-            dt,
-            startAngle: wr.startAngle,
-            startRadius: wr.startRadius,
-            sideSign: wr.sideSign,
-            playerPos: P.position,
-            foe: targetFoe ? toDragonFangTargetInfo(targetFoe) : null,
-            lockStillMatches,
-            isBlocked: blocked,
-            arenaBounds: getDragonFangBounds(targetFoe),
-          });
-          if (stepRes.aborted) {
-            me.dragonFangState = null;
-            me.artSeq = null;
-            me.a = null;
-            if (stepRes.reason) say(stepRes.reason, 1.2);
-          } else {
-            wr.progress = stepRes.nextProgress;
-            wr.active = stepRes.active;
-            P.position.x = stepRes.x;
-            P.position.z = stepRes.z;
-            P.rotation.y = stepRes.faceRotY;
-            if (Math.random() < dt * 28) {
-              burst(P.position.clone().setY(P.position.y + 0.9), 720, 0.02, 0xff8a65);
-            }
-            if (stepRes.completed) {
-              wr.active = false;
-              a.t = k.w + k.a;
-            }
-          }
-        } else {
-          if (k.lunge && a.t < k.w + k.a && nd > (a.artId === 'dragon_fang' ? 1.45 : 1.2)) {
-            const nx = P.position.x + Math.sin(P.rotation.y) * k.lunge * dt;
-            const nz = P.position.z + Math.cos(P.rotation.y) * k.lunge * dt;
-            if (!blocked(nx, nz, 0.35, P.position.y)) {
-              P.position.x = nx;
-              P.position.z = nz;
-            }
-          }
-          if (a.backLunge && a.t < k.w + k.a + k.r * 0.45) {
-            const nx = P.position.x - Math.sin(P.rotation.y) * a.backLunge * dt;
-            const nz = P.position.z - Math.cos(P.rotation.y) * a.backLunge * dt;
-            if (!blocked(nx, nz, 0.35, P.position.y)) {
-              P.position.x = nx;
-              P.position.z = nz;
-            }
-          }
-          if (a.t < k.w && nd < 3.2 && nd > 1.5 && !a.backLunge && !a.isWrapStep) {
-            const nx = P.position.x + Math.sin(P.rotation.y) * 2 * dt;
-            const nz = P.position.z + Math.cos(P.rotation.y) * 2 * dt;
-            if (!blocked(nx, nz, 0.35)) {
-              P.position.x = nx;
-              P.position.z = nz;
-            }
-          }
-        }
-        if ((a.artId === 'diving_swallow' || a.shadowFall || a.stepTag === 'heaven_plunge') && a.t >= k.w * 0.55 && h > 0) {
-          vy = Math.min(vy, a.stepTag === 'heaven_plunge' ? -10.5 : -9.8);
-        }
-        if ((a.stepTag === 'heaven_air1' || a.stepTag === 'heaven_air2') && h > 0.1) {
-          vy = Math.max(vy, 1.4);
-        }
-        if (a.artId === 'sakura_dance' && h > 0.1) {
-          // Keep player gracefully airborne throughout Sakura Dance so aerial follow-ups & lightning catch flow cleanly
-          vy = Math.max(vy, a.spinCount === 3 ? -1.8 : 0.8);
-        }
-        if (a.spawnWave && !a.spawnWave.spawned && a.t >= k.w) {
-          a.spawnWave.spawned = true;
-          spawnArtWave(a.spawnWave.charged, a.spawnWave.lv, 0);
-          if (a.spawnWave.charged) spawnArtWave(true, a.spawnWave.lv, -1.35);
-          sound(a.spawnWave.charged ? 175 : 320, 0.24);
-          shake = Math.max(shake, a.spawnWave.charged ? 0.32 : 0.18);
-        }
-        if (a.t >= k.w && !a.fxDone && a.artId) {
-          a.fxDone = true;
-          const col = COMBAT_ART_MAP[a.artId]?.color || 0xffc855;
-          if (a.artId === 'whirlwind' || a.artId === 'mortal_draw') {
-            spawnSlashWave(P.position, a.aoe || 2.9, col, 1.1);
-            sound(a.artId === 'mortal_draw' ? 200 : 620, 0.16);
-          } else if (a.artId === 'crescent_reaper') {
-            const isSpin = a.stepTag === 'crescent_spin';
-            const isHigh = a.stepTag === 'crescent_high';
-            const wavePos = isSpin ? P.position : P.position.clone().addScaledVector(fwd(), isHigh ? 1.45 : 1.25);
-            wavePos.y += isSpin ? 1.0 : isHigh ? 1.25 : 0.65;
-            spawnSlashWave(wavePos, a.aoe || 3.4, isSpin ? 0xffa838 : col, isSpin ? 1.25 : 1.0);
-            burst(wavePos, isSpin ? 340 : 880, isSpin ? 0.1 : 0.04, col);
-            if (isSpin) shake = Math.max(shake, 0.24);
-            sound(isSpin ? 240 : isHigh ? 760 : 620, isSpin ? 0.22 : 0.12);
-          } else if (a.artId === 'heaven_splitter') {
-            const isPlunge = a.stepTag === 'heaven_plunge';
-            const fp = P.position.clone().addScaledVector(fwd(), isPlunge ? 1.35 : 1.2);
-            spawnSlashWave(fp, a.aoe || (isPlunge ? 3.1 : 2.8), isPlunge ? 0xb4ecff : col, isPlunge ? 0.4 : 1.05);
-            burst(fp.clone().setY(fp.y + (isPlunge ? 0.5 : 1.2)), isPlunge ? 240 : 860, isPlunge ? 0.09 : 0.035, col);
-            sound(isPlunge ? 220 : a.stepTag === 'heaven_air2' ? 920 : 780, isPlunge ? 0.2 : 0.1);
-          } else if (a.artId === 'dragon_fang') {
-            if (!a.isWrapStep) {
-              const isAsc = a.stepTag === 'df_ascension';
-              const fp = P.position.clone().addScaledVector(fwd(), isAsc ? 1.25 : 1.35);
-              spawnSlashWave(fp, isAsc ? 3.2 : 2.1, isAsc ? 0xffc470 : col, isAsc ? 1.2 : 0.95);
-              burst(fp.clone().setY(fp.y + (isAsc ? 1.45 : 1.05)), isAsc ? 320 : 920, isAsc ? 0.09 : 0.035, isAsc ? 0xffc470 : col);
-              sound(isAsc ? 420 : a.stepTag === 'df_thrust2' ? 1120 : 980, isAsc ? 0.2 : 0.12);
-            }
-          } else if (a.artId === 'ichimonji' || a.artId === 'diving_swallow' || a.shadowFall) {
-            const fp = P.position.clone().addScaledVector(fwd(), 1.3);
-            spawnSlashWave(fp, a.aoe || 2.4, col, 0.3);
-            burst(fp.clone().setY(fp.y + 0.4), 190, 0.08, col);
-          } else if (a.artId === 'ashina_cross') {
-            const fp = P.position.clone().addScaledVector(fwd(), 1.45);
-            spawnSlashWave(fp, 3.0, 0xdceeff, 1.15);
-            burst(fp.clone().setY(fp.y + 1.1), 1650, 0.055, 0xe8f4ff);
-            sound(1420, 0.11);
-          } else if (a.artId === 'one_mind') {
-            const isFin = !!a.shockwave;
-            const fp = P.position.clone().addScaledVector(fwd(), isFin ? 1.7 : 1.25);
-            spawnSlashWave(fp, isFin ? 3.8 : 2.3, 0xffdc6e, isFin ? 1.1 : 1.2);
-            burst(fp.clone().setY(fp.y + 1.1), isFin ? 320 : 1280, isFin ? 0.1 : 0.028, 0xffdc6e);
-            sound(isFin ? 280 : 1180 + Math.random() * 240, isFin ? 0.22 : 0.08);
-          } else if (a.artId === 'sakura_dance') {
-            spawnSlashWave(P.position, 2.9 + (a.spinCount || 1) * 0.25, 0xffa6d2, 1.15);
-            burst(P.position.clone().setY(P.position.y + 1.2), 920, 0.035, 0xffb6d8);
-            sound(760 + (a.spinCount || 1) * 140, 0.12);
-          } else if (a.artId === 'nightjar_slash' || a.artId === 'nightjar_reversal') {
-            const fp = P.position.clone().addScaledVector(fwd(), 1.1);
-            spawnSlashWave(fp, 2.1, col, 1.0);
-            burst(fp.clone().setY(fp.y + 0.9), 760, 0.03, col);
-          } else if (a.artId === 'praying_strikes' || a.artId === 'praying_exorcism') {
-            const fp = P.position.clone().addScaledVector(fwd(), 1.05);
-            const isEx = !!a.shockwave;
-            if (isEx) spawnSlashWave(fp, 3.2, 0xffc048, 1.0);
-            burst(fp.clone().setY(fp.y + 1.15), isEx ? 240 : 620, isEx ? 0.095 : 0.035, col);
-            sound(isEx ? 185 : 520, isEx ? 0.2 : 0.1);
-          } else if (a.artId === 'spiral_cloud') {
-            const isFin = (a.stage || 0) === 2 && (a.spinCount || 0) === 3;
-            spawnSlashWave(P.position, isFin ? 3.9 : 2.6 + (a.stage || 0) * 0.3, 0x7ce6ff, 1.1);
-            burst(P.position.clone().setY(P.position.y + 1.15), isFin ? 360 : 960, isFin ? 0.09 : 0.025, 0x9cf4ff);
-            sound(isFin ? 260 : 880 + (a.stage || 0) * 160, isFin ? 0.2 : 0.08);
-          }
-        }
-        if (a.noHit) {
-          // Non-damaging maneuver step (e.g., Dragon Fang wrap-around dash)
-        } else if (a.aoe && !a.done && a.t >= k.w && a.t <= k.w + k.a + 0.04) {
-          const aoeBonus = me.bestowalBlade > 0 ? 0.65 : 0;
-          foes.forEach((f) => {
-            if (a.done || f.u.dead || (f.u.ally && f.u.ally > 0)) return;
-            const dF = Math.hypot(f.position.x - P.position.x, f.position.z - P.position.z);
-            const yRange = a.fromAir || h > 0.2 ? 3.2 : 2.6;
-            if (dF > a.aoe! + aoeBonus + 0.5 * f.scale.x || Math.abs(f.position.y - P.position.y) > yRange) return;
-            if (a.aoeCone !== undefined) {
-              const dot = ((f.position.x - P.position.x) * Math.sin(P.rotation.y) + (f.position.z - P.position.z) * Math.cos(P.rotation.y)) / (dF || 1);
-              if (dF > 1.2 && dot < a.aoeCone) return;
-            }
-            hitFoe(f, a, f.position.clone().setY(f.position.y + 1.1 * f.scale.y));
-          });
-        } else if (!a.done) {
-          const hitPad = a.bareHand ? 0.85 : me.bestowalBlade > 0 ? 0.72 : 0.45;
-          const pBladeLen: [number, number] | undefined = a.bareHand
-            ? [0.12, 1.55]
-            : me.bestowalBlade > 0
-              ? BESTOWAL_BLADE_LEN
-              : undefined;
-          foes.forEach((f) => {
-            if (!a.done && !f.u.dead && !(f.u.ally && f.u.ally > 0)) {
-              sweep(
-                P,
-                a,
-                (seg) => {
-                  if (!a.done && gap(seg, axis(f)) < hitPad * f.scale.x) hitFoe(f, a, seg[0].clone().lerp(seg[1], 0.6));
-                },
-                pBladeLen
-              );
-            }
-          });
-          if (me.flameBlade > 0) {
-            const pFwd = fwd();
-            igniteOboroTorchesNear(P.position.x + pFwd.x * 1.4, P.position.y, P.position.z + pFwd.z * 1.4, 2.2);
-          }
-        }
-      }
-      if (me.a === a) {
-        if (me.artSeq && a.artId !== me.artSeq.id) {
-          me.artSeq = null;
-        }
-        const matchingArtSeq = !!(me.artSeq && me.artSeq.queue.length && a.artId === me.artSeq.id);
-        const end = k.w + k.a + (matchingArtSeq ? 0.02 : k.r);
-        if (matchingArtSeq && me.artSeq && a.t >= k.w + k.a) {
-          const nxt = me.artSeq.queue.shift()!;
-          if (me.artSeq.id === 'dragon_fang' && nxt.isWrapStep) {
-            const st = me.dragonFangState;
-            const targetFoe = st?.target || nxt.artTarget || null;
-            const lockOk = st ? !st.hadLock || target === targetFoe : true;
-            const info = targetFoe ? toDragonFangTargetInfo(targetFoe) : null;
-            const perm = info ? canWrapBehindTarget(info) : { allowed: false, reason: 'فُقد الهدف!' };
-            const dest = info && lockOk && perm.allowed
-              ? computeWrapDestination(P.position, info, blocked, getDragonFangBounds(targetFoe))
-              : null;
-            if (!targetFoe || !info || !lockOk || !perm.allowed || !dest || !dest.ok) {
-              const reason = !lockOk
-                ? 'تم إلغاء قفل الهدف — توقف الالتفاف بأمان'
-                : !perm.allowed
-                  ? perm.reason
-                  : dest?.reason || 'لا يمكن الالتفاف خلف الهدف الآن';
-              me.dragonFangState = null;
-              me.artSeq = null;
-              me.a = null;
-              if (reason) say(reason, 1.3);
-            } else {
-              const startAngle = normalizeAngle(Math.atan2(P.position.x - info.x, P.position.z - info.z));
-              const startRadius = Math.max(DRAGON_FANG_MIN_BODY_RADIUS, Math.hypot(P.position.x - info.x, P.position.z - info.z));
-              const rawDelta = normalizeAngle(dest.destAngle - startAngle);
-              st!.wrap = {
-                active: true,
-                progress: 0,
-                dur: nxt.k.w + nxt.k.a,
-                startAngle,
-                startRadius,
-                sideSign: rawDelta >= 0 ? 1 : -1,
-              };
-              sound(720, 0.11);
-              me.a = {
-                k: nxt.k,
-                t: 0,
-                prev: 0,
-                artId: me.artSeq.id,
-                artLv: me.artSeq.lv,
-                noBounce: false,
-                noHit: true,
-                isWrapStep: true,
-                stepTag: nxt.stepTag,
-                artTarget: targetFoe,
-                hitSet: new Set(),
-              };
-            }
-          } else {
-            if (me.artSeq.id === 'dragon_fang') {
-              if (me.dragonFangState) me.dragonFangState.wrap = null;
-              if (nxt.ascensionUp) {
-                vy = Math.max(vy, 3.2);
-                h = Math.max(h, 0.08);
-              }
-              const dfT = me.dragonFangState?.target || nxt.artTarget;
-              if (dfT && !dfT.u.dead) face2(dfT);
-            } else if (me.artSeq.id === 'shadowrush') {
-              vy = 6.2;
-              h = Math.max(h, 0.14);
-            } else if (me.artSeq.id === 'senpou_kick' && h > 0.05) {
-              vy = Math.max(vy, 2.4);
-            } else if (me.artSeq.id === 'sakura_dance') {
-              vy = Math.max(vy, nxt.spinCount === 2 ? 3.2 : 1.6);
-              h = Math.max(h, 0.25);
-            } else if (me.artSeq.id === 'heaven_splitter') {
-              if (nxt.stepTag === 'heaven_air2') {
-                vy = Math.max(vy, 2.4);
-                h = Math.max(h, 0.22);
-              } else if (nxt.stepTag === 'heaven_plunge') {
-                vy = Math.min(vy, -1.5);
-                h = Math.max(h, 0.14);
-              }
-            }
-            if (me.a !== null) {
-              me.a = {
-                k: nxt.k,
-                t: 0,
-                prev: 0,
-                artId: me.artSeq.id,
-                artLv: me.artSeq.lv,
-                pierce: nxt.pierce,
-                noBounce: nxt.noBounce,
-                aoe: nxt.aoe,
-                aoeCone: nxt.aoeCone,
-                shockwave: nxt.shockwave,
-                fromAir: nxt.fromAir,
-                plungeSlam: nxt.plungeSlam,
-                plungeDm: nxt.plungeDm,
-                plungePo: nxt.plungePo,
-                shadowFall: nxt.shadowFall,
-                sheathe: nxt.sheathe,
-                bareHand: nxt.bareHand,
-                backLunge: nxt.backLunge,
-                flipDir: nxt.flipDir,
-                spinCount: nxt.spinCount,
-                stage: nxt.stage,
-                chainWindow: nxt.chainWindow,
-                chainNext: a.chainNext,
-                stepTag: nxt.stepTag,
-                isWrapStep: nxt.isWrapStep,
-                ascensionUp: nxt.ascensionUp,
-                artTarget: nxt.artTarget,
-                noHit: nxt.noHit,
-                hitSet: new Set(),
-              };
-            }
-            const e = target || near();
-            if (e && e.position.distanceTo(P.position) < 4.5) face2(e);
-          }
-        } else if (
-          a.chainNext &&
-          a.t >= k.w + k.a &&
-          (a.artId === 'praying_strikes' || a.artId === 'praying_exorcism' || a.artId === 'spiral_cloud')
-        ) {
-          const lv = a.artLv || 1;
-          const mBoost = has('martial_root') ? 1.2 : 1;
-          if ((a.artId === 'praying_strikes' || a.artId === 'praying_exorcism') && (a.stage || 0) === 0) {
-            me.a = {
-              k: { ...ART_MOVES.prayingElbow, dm: Math.round((13 + lv * 3) * mBoost), po: Math.round((32 + lv * 7) * mBoost) },
-              t: 0,
-              prev: 0,
-              artId: a.artId,
-              artLv: lv,
-              bareHand: true,
-              noBounce: true,
-              pierce: 0.48,
-              stage: 1,
-              chainWindow: 0.05,
-              hitSet: new Set(),
-            };
-            sound(560, 0.1);
-            const e = target || near();
-            if (e && e.position.distanceTo(P.position) < 5) face2(e);
-          } else if (a.artId === 'praying_exorcism' && (a.stage || 0) === 1 && !me.artCharge) {
-            const isChargedEx = !!a.charged;
-            me.a = {
-              k: {
-                ...ART_MOVES.exorcismFinisher,
-                dm: Math.round(((isChargedEx ? 30 : 22) + lv * 6) * mBoost),
-                po: Math.round(((isChargedEx ? 62 : 48) + lv * 10) * mBoost),
-              },
-              t: 0,
-              prev: 0,
-              artId: 'praying_exorcism',
-              artLv: lv,
-              bareHand: true,
-              noBounce: true,
-              pierce: isChargedEx ? 0.65 : 0.55,
-              aoe: isChargedEx ? 3.3 : 2.7,
-              aoeCone: 0.05,
-              shockwave: true,
-              charged: isChargedEx,
-              stage: 2,
-              hitSet: new Set(),
-            };
-            sound(240, 0.18);
-            say(isChargedEx ? 'ضربة الطرد المشحونة!' : 'ختام الطرد!', 0.75);
-            const e = target || near();
-            if (e && e.position.distanceTo(P.position) < 5.5) face2(e);
-          } else if (a.artId === 'spiral_cloud' && (a.stage || 0) < 2 && !matchingArtSeq) {
-            const nextStage = (a.stage || 0) + 1;
-            if (arenaSession?.mode === 'training' || spirit >= 1) {
-              spendEmblems(1);
-              const qNext = [1, 2].map((hi) => ({
-                k: { ...ART_MOVES.spiralStep(nextStage, hi), dm: 11 + nextStage * 3 + lv * 3, po: 13 + nextStage * 4 + lv * 4 },
-                noBounce: true,
-                pierce: 0.45 + nextStage * 0.08,
-                aoe: 3.1 + nextStage * 0.25,
-                stage: nextStage,
-                spinCount: hi + 1,
-                chainWindow: 0.05,
-              }));
-              me.a = {
-                k: { ...ART_MOVES.spiralStep(nextStage, 0), dm: 11 + nextStage * 3 + lv * 3, po: 13 + nextStage * 4 + lv * 4 },
-                t: 0,
-                prev: 0,
-                artId: 'spiral_cloud',
-                artLv: lv,
-                noBounce: true,
-                pierce: 0.45 + nextStage * 0.08,
-                aoe: 3.1 + nextStage * 0.25,
-                stage: nextStage,
-                spinCount: 1,
-                chainWindow: 0.05,
-                hitSet: new Set(),
-              };
-              me.artSeq = { id: 'spiral_cloud', lv, queue: qNext };
-              sound(940 + nextStage * 120, 0.14);
-              const e = target || near();
-              if (e && e.position.distanceTo(P.position) < 5.5) face2(e);
-              hud();
-            } else {
-              a.chainNext = false;
-            }
-          }
-        } else if (a.artId === 'shadowrush' && !a.shadowFall && !me.artSeq && a.t >= k.w + k.a && h <= 0.15) {
-          // Lv1 Shadowrush still vaults over enemy and opens manual Shadowfall window!
-          vy = 6.0;
-          h = Math.max(h, 0.14);
-          me.shadowFallReady = { t: 1.0, lv: a.artLv || 1 };
-          me.a = null;
-          say('ارتداد فوق الخصم! اضغط هجوم لـ Shadowfall!', 0.9);
-        } else if (a.next !== undefined && a.t > k.w + k.a + k.r * 0.35) {
-          const n = a.next;
-          me.a = null;
-          me.artSeq = null;
-          me.chain = 0.45;
-          if (h > 0.1) me.airChain = 0.65;
-          strike(n);
-        } else if (a.t >= end) {
-          const wasSheathe = !!(a.artId === 'ashina_cross' || a.artId === 'one_mind');
-          me.a = null;
-          me.artSeq = null;
-          me.dragonFangState = null;
-          me.chain = 0.35;
-          if (wasSheathe) sound(1520, 0.06);
-        }
-      }
-    }
-    // Live hold-charge progression for Dragon Flash & Praying Strikes - Exorcism
-    if (
-      me.artCharge &&
-      (me.dead ||
-        me.stun > 0 ||
-        move ||
-        ledge ||
-        climb ||
-        tool ||
-        (me.artCharge.id === 'praying_exorcism' && (!me.a || me.a.artId !== 'praying_exorcism')))
-    ) {
-      me.artCharge = null;
-    }
-    const artBtnEl = $('art');
-    if (me.artCharge) {
-      me.artCharge.t = Math.min(me.artCharge.maxT, me.artCharge.t + dt);
-      const pct = Math.round((me.artCharge.t / (me.artCharge.id === 'dragon_flash' ? 0.45 : 0.25)) * 100);
-      artBtnEl?.classList.add('charging');
-      artBtnEl?.style.setProperty('--charge', `${Math.min(100, pct)}%`);
-      if (me.artCharge.id === 'dragon_flash') {
-        if (Math.random() < dt * 20) {
-          burst(P.position.clone().setY(P.position.y + 0.9), 900, 0.02, 0x7ef2ff);
-        }
-        if (!me.artCharge.chargedOnce && me.artCharge.t >= 0.45) {
-          me.artCharge.chargedOnce = true;
-          spawnSlashWave(P.position, 2.4, 0x9cf8ff, 0.9);
-          sound(1380, 0.14);
-          say('ومضة التنين مشحونة بالكامل!', 0.6);
-        }
-      } else if (me.artCharge.id === 'praying_exorcism' && !me.artCharge.chargedOnce && me.artCharge.t >= 0.25) {
-        me.artCharge.chargedOnce = true;
-        burst(P.position.clone().setY(P.position.y + 1.1), 1180, 0.03, 0xffc048);
-        sound(1120, 0.1);
-      }
-    } else {
-      artBtnEl?.classList.remove('charging');
-      artBtnEl?.style.removeProperty('--charge');
-    }
-    const chainReadyNow = !!(
-      me.a &&
-      ((me.a.artId === 'praying_strikes' && (me.a.stage || 0) === 0 && !me.a.chainNext) ||
-        (me.a.artId === 'praying_exorcism' && (me.a.stage || 0) < 2 && !me.a.chainNext) ||
-        (me.a.artId === 'spiral_cloud' && (me.a.stage || 0) < 2 && !me.a.chainNext))
-    );
-    artBtnEl?.classList.toggle('chain-ready', chainReadyNow);
-
-    const isSheathedIai = !!(
-      (me.artCharge && me.artCharge.id === 'dragon_flash') ||
-      (me.a?.sheathe && (me.a.t < me.a.k.w || (me.a.t > me.a.k.w + me.a.k.a + 0.14 && !(me.artSeq && me.artSeq.queue.length))))
-    );
-    const isBareHandArt = !!(me.a && me.a.bareHand);
-    const specialSword = !!(me.lightning || me.actAnim || me.mistStance || (me.a && (me.a.k.counterKind === 'lightning' || me.a.artId || me.a.noBounce)));
-    const armed =
-      !me.dead &&
-      !ledge &&
-      !climb &&
-      !(sneak && !me.a) &&
-      !isSheathedIai &&
-      !isBareHandArt &&
-      roll < 0 &&
-      (!h || !!me.a || specialSword) &&
-      (swim ? !!(me.a || me.block || specialSword) : !!(me.a || me.block || specialSword || (nd < 8 && !sprint)));
-    kat.visible = (!armed && !swim && !ledge && !climb) || isSheathedIai || isBareHandArt;
-    psw.visible = !!armed;
-    umbrellaDome.visible = !!(me.umbrella && !me.dead && roll < 0 && !ledge && !climb && !swim);
-    if (umbrellaDome.visible && me.umbrella) {
-      if (me.umbrella.spinCd > 0) {
-        umbrellaDome.rotation.z += dt * 20;
-      } else {
-        umbrellaDome.rotation.z *= Math.exp(-dt * 14);
-      }
-    }
-    bestowalAura.visible = !!(armed && me.bestowalBlade > 0);
-    if (bestowalAura.visible) {
-      bestowalAuraMat.opacity = 0.28 + Math.sin(simTime * 18) * 0.14;
-    }
-    if (pswBladeMat && armed) {
-      const fxKey = me.lightning
-        ? 'lightning'
-        : me.bestowalBlade > 0
-          ? 'bestowal'
-          : me.flameBlade > 0
-            ? me.flameAzure
-              ? 'azure'
-              : 'flame'
-            : me.deflectChain >= 2
-              ? `chain_${Math.min(5, me.deflectChain)}`
-              : 'steel';
-      if (fxKey !== lastBladeFx) {
-        lastBladeFx = fxKey;
-        if (fxKey === 'lightning') {
-          pswBladeMat.color.setHex(0xe2fdff);
-          pswBladeMat.emissive.setHex(0x5ae8ff);
-          pswBladeMat.emissiveIntensity = 1.55;
-        } else if (fxKey === 'bestowal') {
-          pswBladeMat.color.setHex(0xffd2d8);
-          pswBladeMat.emissive.setHex(0xd82034);
-          pswBladeMat.emissiveIntensity = 1.45;
-        } else if (fxKey === 'azure') {
-          pswBladeMat.color.setHex(0xd8fbff);
-          pswBladeMat.emissive.setHex(0x38d8ff);
-          pswBladeMat.emissiveIntensity = 1.35;
-        } else if (fxKey === 'flame') {
-          pswBladeMat.color.setHex(0xffe4c2);
-          pswBladeMat.emissive.setHex(0xff6818);
-          pswBladeMat.emissiveIntensity = 1.35;
-        } else if (fxKey.startsWith('chain_')) {
-          const ch = me.deflectChain;
-          pswBladeMat.color.setHex(0xede6d0);
-          pswBladeMat.emissive.setHex(0x8f6b24);
-          pswBladeMat.emissiveIntensity = 0.7 + Math.min(0.65, ch * 0.14);
-        } else {
-          pswBladeMat.color.setHex(0xd0d9e2);
-          pswBladeMat.emissive.setHex(0x1a2028);
-          pswBladeMat.emissiveIntensity = 1;
-        }
-      }
-    }
-    if (armed) {
-      me.cur = me.a
-        ? poseAt(me.a.k, me.a.t)
-        : me.lightning
-          ? mix(me.cur, LIGHTNING_CATCH, Math.min(1, dt * 24))
-          : me.actAnim || me.mistStance
-            ? mix(me.cur, MIKIRI_HOLD, Math.min(1, dt * 24))
-            : mix(me.cur, me.stun > 0 ? LOW : me.block ? BLOCK : GUARD, Math.min(1, dt * 28));
-      torso.rotation.y = me.a ? clamp(me.cur[3] * 0.25, -0.5, 0.5) : 0;
-      hold(P, psw, me.cur, A, torso);
-    } else {
-      torso.rotation.y = 0;
-      A.forEach((a) => (a.s.rotation.y = a.e.rotation.y = 0));
-    }
-    if (me.dead) {
-      pivot.rotation.x = -1.5;
-      pivot.position.y = 0.35;
-    }
-    clampPlayerToKageBarrier();
-    foes.forEach((f) => updateFoe(f, dt));
-    if (slashT > 0) {
-      slashT -= dt;
-      const p = 1 - Math.max(0, slashT / slashDur);
-      slashRing.scale.setScalar(0.35 + p * slashTargetScale);
-      slashMat.opacity = Math.max(0, (1 - p) * 0.85);
-      if (slashT <= 0) slashRing.visible = false;
-    }
-    if (boltT > 0) {
-      boltT -= dt;
-      boltLight.intensity = Math.max(0, (boltT / 0.32) * 4.5);
-      if (boltT <= 0) {
-        boltLine.visible = false;
-        boltLight.intensity = 0;
-      }
-    }
-    if (spt > 0) {
-      spt -= dt;
-      for (let i = 0; i < 30; i++) {
-        spv[i].y -= 12 * dt;
-        spp[i * 3] += spv[i].x * dt;
-        spp[i * 3 + 1] += spv[i].y * dt;
-        spp[i * 3 + 2] += spv[i].z * dt;
-      }
-      spg.attributes.position.needsUpdate = true;
-      spk.visible = spt > 0;
-    }
-    msgT -= dt;
-    if (msgT <= 0) setText($('msg'), '');
-
-    // Perilous Attack HUD & Counter Windows (zero-allocation scan)
-    let dangerFoe: FoeMesh | null = null;
-    let dangerDSq = 144;
-    for (let idx = 0; idx < foes.length; idx++) {
-      const f = foes[idx];
-      const u = f.u;
-      if (u.dead || (u.ally && u.ally > 0) || !u.a || !u.a.k.peril || u.a.t >= u.a.k.w + u.a.k.a) continue;
-      const dSq = (f.position.x - P.position.x) ** 2 + (f.position.z - P.position.z) ** 2 + (f.position.y - P.position.y) ** 2;
-      if (dSq < dangerDSq) {
-        dangerDSq = dSq;
-        dangerFoe = f;
-      }
-    }
-    const perilEl = $('peril');
-    const pkind = dangerFoe?.u.a?.k.peril;
-    if (dangerFoe && pkind) {
-      const a = dangerFoe.u.a!;
-      const tot = a.k.w + a.k.a;
-      const pct = Math.max(0, Math.min(100, (1 - a.t / tot) * 100));
-      setHidden(perilEl, false);
-      setCls(perilEl, 'bolt', pkind === 4);
-      setText($('pkanji'), pkind === 4 ? '雷' : '危');
-      setText($('plbl'), ['', 'ضربة ساحقة لا تُصدّ', 'هجوم مسح أرضي', 'هجوم طعن خاطف', 'صاعقة برق مميتة'][pkind]);
-      setText(
-        $('phint'),
-        [
-          '',
-          'ابتعد بالمراوغة (E / مراوغة)',
-          'اقفز (Space) ثم اضغط قفز أو هجوم للركل!',
-          'اندفع نحو العدو (E للأمام) — ميكيري',
-          'اقفز (Space) ثم اضغط هجوم في الجو لإعادة البرق!',
-        ][pkind]
-      );
-      setPct($('pfill'), pct);
-    } else {
-      setHidden(perilEl, true);
-    }
-
-    const ctrEl = $('ctr');
-    const hasCounter = me.counter > 0 && me.cf && !me.cf.u.dead && me.cf.position.distanceToSquared(P.position) < 20.25;
-    const readyNinId = me.ninjutsuReady ? me.ninjutsuReady.nid : null;
-    const readyNinDef = readyNinId ? NINJUTSU_MAP[readyNinId] : null;
-    if (me.lightning && h > 0.05) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', true);
-      setText(ctrEl, '⚡ البرق مشحون! اضغط هجوم (J) قبل الهبوط لإعادته!');
-    } else if (antiAirVictim) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', false);
-      setText(ctrEl, `忍 ضربة قاضية جوية متاحة ضد ${antiAirVictim.u.y.n}! اضغط هجوم (J) أو اغتيال!`);
-    } else if (me.shadowFallReady && h > 0.1) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', false);
-      setText(ctrEl, 'سقوط الظل (Shadowfall) جاهز! اضغط هجوم (J) أو فن القتال!');
-    } else if (me.sweepReady && h > 0.1) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', false);
-      setText(ctrEl, 'ركلة كاسحة متاحة! اضغط قفز أو هجوم (Space / J)');
-    } else if (me.ninjutsuReady && readyNinDef) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', false);
-      setText(ctrEl, `⚡ نينجوتسو متاح (${readyNinDef.name} ⚡${readyNinDef.cost}): اضغط اغتيال أو هجوم (J)`);
-    } else if (hasCounter) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', me.counterKind === 'lightning');
-      const chTag = me.deflectChain >= 2 ? ` ×${me.deflectChain}` : '';
-      setText(
-        ctrEl,
-        me.counterKind === 'mikiri'
-          ? 'نجح ميكيري! اضغط هجوم (J) لطعنة كوسابيمارو مضادة'
-          : me.counterKind === 'sweep'
-            ? 'نجحت الركلة! اضغط هجوم (J) لضربة كوسابيمارو قاضية'
-            : me.counterKind === 'lightning'
-              ? 'العدو مصعوق! اضغط هجوم (J) للانقضاض'
-              : `صدّ مثالي${chTag}! اضغط هجوم (J) للرد المضاد`
-      );
-    } else if (me.deflectChain >= 2 && me.deflectChainT > 0) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', false);
-      setText(ctrEl, `سلسلة صدّ كوسابيمارو ×${me.deflectChain}`);
-    } else if (me.toolCombo && (!tool || tool.done)) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', !!me.toolCombo.azure);
-      setText(ctrEl, `دمج الأداة: اضغط هجوم (J) لـ«${PROSTHETIC_TOOLS[me.toolCombo.i].katanaComboName}»!`);
-    } else if (me.umbrella) {
-      setHidden(ctrEl, false);
-      setCls(ctrEl, 'bolt', me.umbrella.formId === 'umbrella_lilac');
-      setText(
-        ctrEl,
-        `المظلة مفتوحة — صد (L) للدوران · هجوم (J) للقوة المُسقطة${me.umbrella.charges ? ` ★${me.umbrella.charges}` : ''}`
-      );
-    } else {
-      setHidden(ctrEl, true);
-    }
-
-    const lightEl = $('light');
-    setCls(
-      lightEl,
-      'cta',
-      !!(
-        hasCounter ||
-        antiAirVictim ||
-        (me.shadowFallReady && h > 0.1) ||
-        (me.sweepReady && h > 0.1) ||
-        (me.toolCombo && (!tool || tool.done)) ||
-        (me.umbrella && me.umbrella.charges > 0) ||
-        (me.ninjutsuReady && readyNinDef)
-      )
-    );
-    setCls(lightEl, 'cta-bolt', !!(me.lightning && h > 0.05));
-    setCls($('dodge'), 'cta', !!(pkind === 3 || pkind === 1));
-    const jumpEl = $('jump');
-    setCls(jumpEl, 'cta', !!(pkind === 2 || (me.sweepReady && h > 0.1)));
-    setCls(jumpEl, 'cta-bolt', !!(pkind === 4 && !me.lightning));
-    const blockEl = $('block');
-    setCls(blockEl, 'air', h > 0.12 && has('mid_air_deflect'));
-    const curForm = getActiveToolForm(sv, cur);
-    const isTrain = arenaSession?.mode === 'training';
-    const toolEl = $('tool');
-    setCls(toolEl, 'air', h > 0.1);
-    setCls(
-      toolEl,
-      'no-sp',
-      !isTrain &&
-        spirit < toolFormCost(sv, curForm) &&
-        !me.umbrella &&
-        !(me.abductionReady && cur === 7) &&
-        !(me.spearPull && cur === 10) &&
-        !(me.sabimaruCombo && cur === 9)
-    );
-    const curArtDef = COMBAT_ART_MAP[activeArtId()];
-    if (curArtDef) {
-      const artEl = $('art');
-      setCls(artEl, 'air', (curArtDef.air !== 'ground' || !!me.shadowFallReady) && h > 0.1);
-      setCls(artEl, 'no-sp', !isTrain && spirit < curArtDef.cost && !(me.shadowFallReady && h > 0.1));
-    }
-    syncEmblemHud();
-
-    const bs =
-      foes.find((f) => (f.u.y.boss || f.u.y.mainBoss) && f.u.st === 'chase' && !f.u.dead && f.position.distanceToSquared(P.position) <= 2025) ||
-      foes.find((f) => f.u.y.miniBoss && f.u.st === 'chase' && !f.u.dead && f.position.distanceToSquared(P.position) <= 1444);
-    const e = target || bs || (nd < 11 ? near1 : null);
-    setHidden($('en'), !e);
-    if (e) {
-      const lifeDots = e.u.y.boss || e.u.y.miniBoss ? ' ' + '◆'.repeat(e.u.lives) : '';
-      const phaseTag = (e.u.y.miniBoss || e.u.y.mainBoss || e.u.type === 'boss') && e.u.phase > 1 ? ` · م${e.u.phase === 3 ? '٣' : '٢'}` : '';
-      setText($('nm'), e.u.y.n + lifeDots + phaseTag);
-      setPct($('ehp'), (e.u.hp / e.u.y.hp) * 100);
-      setPct($('epo'), e.u.po);
-      setText($('eres'), getEnemyAuraNote(e.u.type));
-      renderStatusBar($('estat'), e.u.statuses, false);
-    } else {
-      setHidden($('estat'), true);
-      eStatSig = '';
-    }
-    setPct($('hp'), (me.hp / me.max) * 100);
-    setPct($('po'), me.po);
-  }
-
-  let detLastColor = '';
-  let detLastVis = '';
-  let detLastRot = '';
-  function stealthTick() {
-    prey = findPrey();
-    antiAirVictim = findAntiAirTarget();
-    const killEl = $('kill');
-    const ninId = me.ninjutsuReady ? me.ninjutsuReady.nid : null;
-    const ninDef = ninId ? NINJUTSU_MAP[ninId] : null;
-    const canShowNinNow = !!(me.ninjutsuReady && ninDef && (!me.a || (me.a.k.kill && !me.a.ninjutsuConsumed && me.a.t >= me.a.k.w + 0.16)));
-    const showNin = !!(canShowNinNow && (!prey || me.a?.k.kill) && !antiAirVictim);
-    setHidden(killEl, !antiAirVictim && !prey && !showNin);
-    setCls(killEl, 'nin', showNin);
-    if (showNin && ninDef) {
-      killEl.style.setProperty('--nin-accent', ninDef.accent);
-      setText(killEl, `${ninDef.kanji} ${ninDef.name} ⚡${ninDef.cost}`);
-    } else if (antiAirVictim) {
-      setText(killEl, 'ضربة جوية 忍');
-    } else if (prey) {
-      setText(killEl, 'اغتيال');
-    }
-    renderNinjutsuBuffs();
-    let top: FoeMesh | null = null;
-    let score = 0;
-    for (let idx = 0; idx < foes.length; idx++) {
-      const f = foes[idx];
-      const u = f.u;
-      if (u.dead || u.y.boss || (u.ally && u.ally > 0)) continue;
-      const baseV = u.st === 'chase' ? 3 : u.st === 'search' ? 2 : u.st === 'sus' ? 1 : 0;
-      const v = baseV + u.alert;
-      if (v > score) {
-        score = v;
-        top = f;
-      }
-    }
-    const el = $('det');
-    const hideDet = !top && !sneak;
-    setHidden(el, hideDet);
-    if (hideDet) return;
-    const st = top ? top.u.st : 'patrol';
-    setText(el.children[1] as HTMLElement, (LBL[st] || 'هادئ') + (hidden() ? ' · مختبئ' : ''));
-    const col = st === 'chase' ? '#ff5a3a' : st === 'patrol' ? '#d9d3c4' : '#ffd23a';
-    if (detLastColor !== col) {
-      detLastColor = col;
-      el.style.color = col;
-    }
-    const vis = top ? 'visible' : 'hidden';
-    const arrowEl = el.children[0] as HTMLElement;
-    if (detLastVis !== vis) {
-      detLastVis = vis;
-      arrowEl.style.visibility = vis;
-    }
-    if (top) {
-      const rotStr = 'rotate(' + (yaw - Math.atan2(P.position.x - top.position.x, P.position.z - top.position.z)).toFixed(2) + 'rad)';
-      if (detLastRot !== rotStr) {
-        detLastRot = rotStr;
-        arrowEl.style.transform = rotStr;
-      }
-    }
-    const bar = el.children[2]?.firstElementChild as HTMLElement | null;
-    if (bar) {
-      setPct(bar, top ? (st === 'chase' ? 1 : top.u.alert) * 100 : 0);
-      if (bar.style.background !== col) bar.style.background = col;
-    }
-  }
-
-  function gearTick(dt: number) {
-    if (tool) {
-      const t = tool;
-      if (me.dead || me.stun > 0.1 || roll >= 0) {
-        tool = null;
-        RIG[10].position.set(0, 0, 0);
-        RIG[10].rotation.set(0, 0, 0);
-        hud();
-      } else {
-        if (t.i !== 3 || t.t < 0.32) me.stun = 0.05;
-        t.t += dt;
-        const k = t.t / DUR[t.i];
-        const qNorm = Math.min(1, t.t / HIT[t.i]);
-        const L1 = A[1];
-        const RArm = A[0];
-        kat.visible = true;
-        psw.visible = false;
-        if (t.i === 0) {
-          L1.s.rotation.set(-1.65 * qNorm, 0, 0);
-          L1.e.rotation.set(0, 0, 0);
-        }
-        if (t.i === 1) {
-          L1.s.rotation.set(-1.35, 0, qNorm < 1 ? -1.3 * qNorm : 0.7);
-          L1.e.rotation.set(qNorm < 1 ? -1.6 : -0.1, 0, 0);
-          torso.rotation.y = qNorm < 1 ? -0.5 : 0.35;
-        }
-        if (t.i === 2) {
-          const up = t.t < 0.45 ? ease(t.t / 0.45) : 0;
-          const x = t.t < 0.45 ? -3 * up : t.t < 0.65 ? -3 + (t.t - 0.45) * 12 : -0.6;
-          for (const a of [L1, RArm]) {
-            a.s.rotation.set(x, 0, 0);
-            a.e.rotation.set(-0.3, 0, 0);
-          }
-          torso.rotation.x = t.t < 0.45 ? -0.35 * up : 0.55;
-          kat.visible = false;
-        }
-        if (t.i === 3) {
-          L1.s.rotation.set(-1.45 + Math.sin(t.t * 40) * 0.04, 0, -0.15);
-          L1.e.rotation.set(-0.1, 0, 0);
-          torso.rotation.y = -0.2;
-        }
-        if (t.i === 4) {
-          L1.s.rotation.set(t.t < HIT[4] ? 0.9 * qNorm : -2.3, 0, 0);
-          L1.e.rotation.set(-0.5, 0, 0);
-        }
-        if (t.i === 7) {
-          L1.s.rotation.set(-1.28, 0, qNorm < 1 ? -1.45 * qNorm : 1.35);
-          L1.e.rotation.set(-0.25, 0, 0);
-          torso.rotation.y = Math.sin(k * Math.PI * 2) * 0.85;
-        }
-        if (t.i === 8) {
-          const raise = Math.sin(Math.min(1, k * 1.45) * Math.PI * 0.5);
-          L1.s.rotation.set(-1.75 * raise, 0, 0.52 * raise);
-          L1.e.rotation.set(-1.65 * raise, 0, 0);
-          torso.rotation.y = 0.14 * raise;
-        }
-        if (t.i === 9) {
-          const sDir = (t.stage || 0) % 2 ? 1 : -1;
-          L1.s.rotation.set(-1.38, 0, sDir * (-0.95 + qNorm * 2.15));
-          L1.e.rotation.set(-0.35, 0, 0);
-          torso.rotation.y = sDir * (qNorm - 0.5) * 0.65;
-        }
-        if (t.i === 10) {
-          if (t.followUp) {
-            L1.s.rotation.set(-1.38, 0, -1.05 + qNorm * 2.15);
-            L1.e.rotation.set(-0.25, 0, 0);
-            torso.rotation.y = (qNorm - 0.5) * 0.95;
-            RIG[10].position.set(0, -0.45 * (1 - qNorm), 0);
-            RIG[10].rotation.set(0, 0, (qNorm - 0.5) * 0.75);
-          } else {
-            const ext = Math.sin(Math.min(1, k * 1.15) * Math.PI);
-            L1.s.rotation.set(-1.52, 0, -0.05);
-            L1.e.rotation.set(-0.08, 0, 0);
-            torso.rotation.y = -0.18 * ext;
-            RIG[10].position.set(0, -ext * 0.85, 0);
-            RIG[10].rotation.set(0, 0, 0);
-          }
-        }
-        if (t.i === 3) {
-          // Open Living Force combo window only after the flame jet has genuinely started spraying
-          if (!t.done && t.t >= 0.36) {
-            t.done = true;
-            me.toolCombo = { i: 3, t: 0.95, aim: t.aim, azure: t.formId === 'flame_azure' };
-          }
-        } else if (!t.done && t.t >= HIT[t.i]) {
-          t.done = true;
-          effect(t);
-        }
-        if (t.i === 3 && t.t > 0.2 && t.t < 1.15) {
-          const d = fwd();
-          const lv = sv.lv[3];
-          const fId = t.formId || getActiveToolForm(sv, 3).id;
-          const isAzure = fId === 'flame_azure';
-          const isOkinaga = fId === 'flame_okinaga';
-          const ruinsMul = (hasRelic('rare_ruins') ? 1.15 : 1) * (hasRelic('mboss_kagaribi') ? 1.15 : 1);
-          const darkMul = sv.bellDark ? 1.15 : 1;
-          const airMul = getAirDamageMul(!!t.air, 'tool') * ruinsMul * darkMul;
-          fireMat.color.setHex(isAzure ? 0x62e8ff : sv.bellDark && !isOkinaga ? 0xc052ff : isOkinaga ? 0xff9a34 : 0xff7a1a);
-          glow.color.setHex(isAzure ? 0x62e8ff : sv.bellDark ? 0xa848ff : 0xff7a1a);
-          let n = isOkinaga ? 4 : 3;
-          for (const o of fl) {
-            if (o.t <= 0 && n) {
-              n--;
-              o.t = isOkinaga ? 0.52 : 0.4;
-              const spd = isOkinaga ? 13 : 11;
-              o.v.set(d.x * spd + (Math.random() - 0.5) * 4.5, (t.air ? -2.2 : 0) + (Math.random() - 0.3) * 2, d.z * spd + (Math.random() - 0.5) * 4.5);
-              fp3.set([P.position.x + d.x * 0.8, P.position.y + 1.35, P.position.z + d.z * 0.8], o.i * 3);
-            }
-          }
-          const flameRange = (isOkinaga ? 4.8 : isAzure ? 4.4 : 3.7) + lv * 0.55;
-          igniteOboroTorchesNear(P.position.x + d.x * (flameRange * 0.55), P.position.y, P.position.z + d.z * (flameRange * 0.55), flameRange * 0.65);
-          foes.forEach((f) => {
-            if (inFront(f, flameRange, isOkinaga ? 0.55 : 0.72)) {
-              const u = f.u;
-              const isBeast = u.type === 'oni' || u.type === 'mb_north' || u.type === 'rare_oni_hollow';
-              const isSpiritFoe = u.type === 'mnk' || u.type === 'boss' || u.type === 'rare_crypt';
-              const dmMul = (isBeast && !isAzure ? 1.55 : isSpiritFoe && isAzure ? 1.65 : 1) * airMul;
-              const poRate = (isAzure ? 24 : 9) * dmMul;
-              if (isAzure) u.guards = 0;
-              dmg(f, (11 + lv * 6.5) * dmMul * dt, poRate * dt, isBeast || isAzure);
-              if (f === arenaSession?.foe && Math.random() < dt * 4) recordDrillEvent('tool');
-              inflictFoeStatus(f, 'burn', (isOkinaga ? 62 : isAzure ? 58 : 42) * ruinsMul * darkMul * dt, { azure: isAzure });
-            }
-          });
-          // Ignite lingering venom clouds with Flame Vent for explosive blast!
-          for (let zi = venomZones.length - 1; zi >= 0; zi--) {
-            const vz = venomZones[zi];
-            if (Math.hypot(vz.x - (P.position.x + d.x * 2.5), vz.z - (P.position.z + d.z * 2.5)) < vz.rad + 2.2) {
-              burst(V(vz.x, vz.y + 0.8, vz.z), 120, 0.16, isAzure ? 0x62e8ff : 0xff6220);
-              spawnSlashWave(V(vz.x, vz.y, vz.z), 4.6, isAzure ? 0x62e8ff : 0xff6220, 0.5);
-              foes.forEach((ff) => {
-                if (!ff.u.dead && !(ff.u.ally && ff.u.ally > 0) && Math.hypot(ff.position.x - vz.x, ff.position.z - vz.z) < 4.5) {
-                  dmg(ff, 26 * ruinsMul * darkMul, 26 * ruinsMul * darkMul, true);
-                  inflictFoeStatus(ff, 'burn', 55 * ruinsMul * darkMul, { azure: isAzure });
-                }
-              });
-              S.remove(vz.m);
-              disposeOwned(vz.m);
-              venomZones.splice(zi, 1);
-              say('🔥 اشتعلت غيمة السم بانفجار ناري!', 1.2);
-            }
-          }
-          if (Math.random() < 0.2) sound(isAzure ? 160 : 70, 0.15);
-        }
-        if (k >= 1) {
-          tool = null;
-          RIG[10].position.set(0, 0, 0);
-          RIG[10].rotation.set(0, 0, 0);
-          torso.rotation.x = 0;
-          hud();
-        }
-      }
-    }
-    glow.intensity = 0;
-    let flameActive = false;
-    for (let i = 0; i < fl.length; i++) {
-      const o = fl[i];
-      if (o.t > 0) {
-        flameActive = true;
-        o.t -= dt;
-        fp3[i * 3] += o.v.x * dt;
-        fp3[i * 3 + 1] += o.v.y * dt;
-        fp3[i * 3 + 2] += o.v.z * dt;
-        glow.intensity = 2;
-        glow.position.set(fp3[i * 3], fp3[i * 3 + 1], fp3[i * 3 + 2]);
-      } else if (fp3[i * 3 + 1] !== -20) {
-        fp3[i * 3 + 1] = -20;
-      }
-    }
-    if (flameActive || flameWasActive) {
-      fg.attributes.position.needsUpdate = true;
-      flameWasActive = flameActive;
-    }
-    for (let i = shots.length - 1; i >= 0; i--) {
-      const o = shots[i];
-      o.life -= dt;
-      if (o.homing && !o.homing.u.dead) {
-        const wantDir = tmp.set(
-          o.homing.position.x - o.m.position.x,
-          o.homing.position.y + 1.15 * (o.homing.scale.y || 1) - o.m.position.y,
-          o.homing.position.z - o.m.position.z
-        ).normalize();
-        const spd = o.v.length() || 22;
-        o.v.lerp(wantDir.multiplyScalar(spd), Math.min(1, dt * 11)).setLength(spd);
-      }
-      o.m.position.addScaledVector(o.v, dt);
-      o.m.rotation.y += dt * 34;
-      const m = o.m.position;
-      const f = foes.find((fn) => {
-        if (fn.u.dead || (fn.u.ally && fn.u.ally > 0) || (o.hitSet && o.hitSet.has(fn))) return false;
-        const sc = fn.scale.x || 1;
-        const xzPad = 0.72 * sc + 0.18;
-        const centerY = fn.position.y + (fn.u.type === 'beast_wolf' ? 0.7 * sc : 1.1 * sc);
-        const halfH = (fn.u.type === 'beast_wolf' ? 0.75 : 1.15) * sc;
-        return Math.hypot(m.x - fn.position.x, m.z - fn.position.z) < xzPad && Math.abs(m.y - centerY) < halfH;
-      });
-      let killShot = false;
-      if (f) {
-        const isNimble = ['dual', 'mb_bamboo', 'rare_bamboo_shrine', 'rare_mist_peak', 'beast_wolf', 'archer_sniper', 'venom_viper', 'iron_dancer'].includes(f.u.type) || !!bossTac(f.u.type)?.nimbleTag;
-        const poise = (o.po ?? 7) * (isNimble ? 1.65 : 1);
-        const hpDm = o.d * (o.pierce ? 1 : isNimble ? 1.25 : 1);
-        if (o.pierce && o.pierce >= 0.65) f.u.guards = 0;
-        if (f.u.aimKind === 'snipe' || f.u.aimKind === 'venom') {
-          f.u.aimKind = undefined;
-          if (f.u.aimLine) f.u.aimLine.visible = false;
-          f.u.hurt = Math.max(f.u.hurt, 0.85);
-          say('الشوريكن قاطع هجوم العدو!', 0.9);
-        } else if (f.u.type === SUIGETSU_ID) {
-          // Protocol §19.1: Shuriken delays Suigetsu's blink and cancels orb channeling
-          f.u.blinkCd = Math.max(f.u.blinkCd || 0, 2.2);
-          if (f.u.aimKind === 'orb') {
-            f.u.aimKind = undefined;
-            if (f.u.aimLine) f.u.aimLine.visible = false;
-            f.u.hurt = Math.max(f.u.hurt, 0.6);
-            say('الشوريكن أوقف انتقال سويغيتسو!', 0.95);
-          }
-        }
-        if (f.u.y.antiAir && (f.u.jumpY || 0) > (f.u.type === HAYATE_ID ? 0.08 : 0.25)) {
-          f.u.jumpVy = -5.5;
-          f.u.hurt = Math.max(f.u.hurt, 1.3);
-          dmg(f, hpDm * 1.4, poise * 2.2, true);
-          say(f.u.type === 'beast_wolf' ? '💥 أسقطت الذئب في الجو بالشوريكن!' : '💥 أسقطت العدو من الهواء بالشوريكن!', 1.0);
-        } else {
-          dmg(f, hpDm, poise, isNimble || f.u.type === 'spear' || !!o.pierce);
-          if (isNimble && o.po) say('الشوريكن أوقف رشاقة الخصم!', 0.7);
-        }
-        if (f === arenaSession?.foe) recordDrillEvent('tool');
-        if (o.color === 0xd08aff) inflictFoeStatus(f, 'terror', 26);
-        burst(m, 1700, 0.04, o.color || 0xffd27a);
-        if (o.multiHit && o.multiHit > 1) {
-          o.multiHit--;
-          if (!o.hitSet) o.hitSet = new Set();
-          o.hitSet.add(f);
-        } else {
-          killShot = true;
-        }
-      }
-      if (killShot || o.life < 0) {
-        S.remove(o.m);
-        o.m.geometry.dispose();
-        shots.splice(i, 1);
-      }
-    }
-    const at = !!(act && act.i !== undefined);
-    const lv = sv.lv[cur];
-    const activeForm = getActiveToolForm(sv, cur);
-    const upEl = $('up');
-    setHidden(upEl, !at);
-    if (at) setText(upEl, `شجرة الأدوات · ${activeForm.shortName} (م${lv}/4 · ${lv < 4 ? needText(cur) : 'مكتمل'})`);
-    setText($('res'), `حديد ${sv.iron}  فولاذ ${sv.mat}  كهرمان ${qty('amber')}  جوهر ${qty('essence')}  Sen ${sv.coin}  خبرة ${sv.xp}`);
-  }
-
-  let trkB: HTMLElement | null = null;
-  let trkSpan: HTMLElement | null = null;
-  let trkI: HTMLElement | null = null;
-  let trkEm: HTMLElement | null = null;
-  let trkRotLast = '';
-  function questsTick(t: number) {
-    const p = P.position;
-    if (!sv.arr && p.z < -252 && p.y >= 3.0 && Math.abs(p.x) < 28) {
-      sv.arr = true;
-      if ((sv.q.main || 0) === 1 && (sv.qStage.main || 1) < 2) sv.qStage = { ...sv.qStage, main: 2 };
-      addWorldEvent(sv, 'enter_court', 'دخول القصر الإمبراطوري', 'عبرت بوابات إمارة تسوكيشيرو الإمبراطورية نحو القصر الداخلي.');
-      persist();
-      say('وصلت إلى فناء القصر الإمبراطوري في تسوكيشيرو', 2);
-    }
-    if (narUI.qs('ruins') === 1 && !sv.found && (p.x + 64) ** 2 + (p.z + 44) ** 2 < 20) {
-      sv.found = true;
-      if ((sv.qStage.ruins || 1) < 2) sv.qStage = { ...sv.qStage, ruins: 2 };
-      persist();
-      say('وجدت وشاح ميكو وسط رماد حي كاغاريبي', 3);
-    }
-
-    near_ = npcMgr.updateNpcInstances(p, t, narUI.qs);
-    const talkEl = $('talk');
-    setHidden(talkEl, !near_);
-    if (near_) setText(talkEl, `تحدّث: ${near_.n}`);
-
-    const list = activeQuestIds();
-    const el = $('trk');
-    if (!list.length || arenaSession) {
-      setHidden(el, true);
-      return;
-    }
-    setHidden(el, false);
-    const chosenId = trackId && list.includes(trackId) ? trackId : list[0];
-    const qObj = QUESTS[chosenId];
-    const [text, qx, qz] = qObj.goal(sv);
-    const title = qObj.name + (list.length > 1 ? ' ⇄' : '');
-    const rot = `rotate(${(yaw - Math.atan2(p.x - qx, p.z - qz)).toFixed(2)}rad)`;
-    const distTxt = Math.round(Math.hypot(p.x - qx, p.z - qz)) + ' م';
-    if (!trkB) {
-      trkB = el.querySelector('b');
-      trkSpan = el.querySelector('span');
-      trkI = el.querySelector('i');
-      trkEm = el.querySelector('em');
-    }
-    setText(trkB, title);
-    setText(trkSpan, text);
-    if (trkI && trkRotLast !== rot) {
-      trkRotLast = rot;
-      trkI.style.transform = rot;
-    }
-    setText(trkEm, distTxt);
-  }
-
-  let leafFrame = 0;
-  let placeOpLast = '';
-  function loop(now: number) {
-    if (destroyed) return;
-    rafId = requestAnimationFrame(loop);
-    if (titleMode) {
-      const realT = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      const t = now / 1000;
-      const ang = Math.sin(t * 0.14) * 0.55;
-      const cx = Math.sin(ang) * 16.5;
-      const cz = 158 + Math.cos(ang) * 11.5;
-      C.position.set(cx, 5.4 + Math.sin(t * 0.25) * 0.45, cz);
-      C.lookAt(0, 2.2, 136);
-      moon.position.set(-25, 42, 174);
-      moon.target.position.set(0, 0, 145);
-      disc.position.set(-90, 95, -60);
-      updateRegionStreaming(0, 145);
-      w.updateLights(0, 145);
-      if ((leafFrame++ & 1) === 0) {
-        const sway = Math.sin(t) * realT * 0.9;
-        const drop = realT * 1.2;
-        for (let i = 0; i < 900; i += 3) {
-          lp[i + 1] -= drop;
-          lp[i] += (i & 1 ? sway : -sway);
-          if (lp[i + 1] < 0) lp[i + 1] = 10;
-        }
-        lg.attributes.position.needsUpdate = true;
-      }
-      leaves.position.set(0, 0, 148);
-      R.render(S, C);
-      return;
-    }
-    if (paused || externalPause) {
-      last = now;
-      return;
-    }
-    const real = Math.max(0, (now - last) / 1000);
-    const dt = Math.min(real, 0.05) * ((stop -= real) > 0 ? 0.08 : 1);
-    const t = now / 1000;
-    last = now;
-    simTime += dt;
-    if (real > 0 && real < 0.5 && !me.dead) {
-      sv.playtimeSec = (sv.playtimeSec || 0) + real;
-      saveClock += real;
-      if (saveClock >= 15) {
-        saveClock = 0;
-        persist();
-      }
-    }
-    const p = P.position;
-
-    const mx = jx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0);
-    const my = jy + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0);
-    let m = Math.min(1, Math.hypot(mx, my));
-    if (m < 0.12) m = 0;
-    if (keys.KeyV) m *= 0.5;
-    const dir = Math.atan2(mx * Math.cos(yaw) + my * Math.sin(yaw), -mx * Math.sin(yaw) + my * Math.cos(yaw));
-    const fast = !!(sprint || keys.ShiftLeft) && m > 0 && roll < 0 && !me.a && !me.block && !me.umbrella;
-
-    if (target && Math.hypot(target.position.x - p.x, target.position.z - p.z) > 24) lock(null);
-    const face = target ? Math.atan2(target.position.x - p.x, target.position.z - p.z) : 0;
-    cool -= dt;
-    jumpQ -= dt;
-    dodgeQ -= dt;
-    land -= dt;
-    rest -= dt;
-    wallJumpCd -= dt;
-    ledgeCd -= dt;
-    climbCd -= dt;
-    wallHugCd -= dt;
-    const spend = (n: number) => {
-      stam = Math.max(0, stam - n);
-      rest = 0.6;
-    };
-
-    // Detect wall contacts, climbable ivy/ladders, and grabbable ledges
-    nearWall = h > 0.25 && !swim && !ledge && !climb && !move && !me.dead ? wallHit(p.x, p.z, p.y, 0.58) : null;
-    nearHugWall =
-      !wallHug && wallHugCd <= 0 && !h && !swim && !ledge && !climb && !move && !me.dead && !me.a && roll < 0 && !tool
-        ? findWallHugTarget(p.x, p.y, p.z, coverWorldView, 1.1, 0.42)
-        : null;
-    if (!move && !me.dead && !me.a && roll < 0) {
-      if (!climb && !ledge && !swim && climbCd <= 0) {
-        const cl = findClimb(p.x, p.z, p.y);
-        if (cl && ((m > 0.2 && -Math.sin(dir) * cl.nx - Math.cos(dir) * cl.nz > 0.2) || (h > 0.15 && p.y < cl.topY - 0.3))) {
-          climb = { def: cl, y: clamp(p.y, cl.botY + 0.05, cl.topY - 0.25) };
-          h = vy = vx = vz = 0;
-          setSneak(false);
-          guardUp();
-        }
-      }
-      if (!ledge && !climb && !swim && ledgeCd <= 0 && h > 0.1 && vy < 4.5) {
-        const lgHit = findLedge(p.x, p.z, p.y);
-        if (lgHit) {
-          ledge = lgHit;
-          h = vy = vx = vz = 0;
-          setSneak(false);
-          guardUp();
-          p.set(lgHit.px, lgHit.topY - 1.55, lgHit.pz);
-        }
-      }
-    }
-
-    if (dodgeQ > 0 && !me.dead && me.stun <= 0 && (!me.a || me.a.t > me.a.k.w + me.a.k.a) && roll < 0 && !h && !climb && !swim && cool <= 0 && stam >= 10) {
-      if (ledge) {
-        ledge = null;
-        ledgeCd = 0.4;
-        vy = -1.6;
-        base = floorAt(p.x, p.z, p.y);
-        h = Math.max(0.01, p.y - base);
-        dodgeQ = 0;
-      } else {
-        if (wallHug) detachWallHug(0.28);
-        const thrustIncoming = foes.some((f) => !f.u.dead && f.u.a?.k.peril === 3 && f.position.distanceTo(P.position) < f.u.reach + 2);
-        const a = m ? dir : thrustIncoming ? P.rotation.y : P.rotation.y + Math.PI;
-        rx = Math.sin(a);
-        rz = Math.cos(a);
-        if (m || thrustIncoming) P.rotation.y = a;
-        roll = 0;
-        observeCombatPattern('dodge');
-        if (tool && tool.i === 3 && tool.t >= 0.32) {
-          tool = null;
-          torso.rotation.x = torso.rotation.y = 0;
-          hud();
-        }
-        me.a = null;
-        me.artSeq = null;
-        me.artCharge = null;
-        closeUmbrella(false);
-        dodgeQ = 0;
-        if (me.statuses.burn.active > 0) {
-          me.statuses.burn.active = Math.max(0, me.statuses.burn.active - 1.2);
-          say('دحرجة خفّفت الاحتراق!', 0.75);
-        }
-        spend(hasRelic('mboss_aokiba') ? 18.7 : 22);
-      }
-    }
-    if (jumpQ > 0 && h > 0.12 && me.sweepReady && !me.dead && !swim) {
-      jumpQ = 0;
-      doSweepKick(me.sweepReady.f);
-    } else if (jumpQ > 0 && h > 0.28 && !jumpStompDone && !me.dead && !swim && !me.a && me.stun <= 0) {
-      const stompFoe = foes.find(
-        (fn) =>
-          !fn.u.dead &&
-          !(fn.u.ally && fn.u.ally > 0) &&
-          Math.hypot(fn.position.x - p.x, fn.position.z - p.z) < 2.2 * fn.scale.x &&
-          p.y >= fn.position.y + 0.3 &&
-          p.y <= fn.position.y + 2.8 * fn.scale.y
-      );
-      if (stompFoe) {
-        jumpQ = 0;
-        doHeadStomp(stompFoe);
-      }
-    }
-    // Wall Jump when airborne beside any vertical wall
-    if (jumpQ > 0 && nearWall && wallJumpCd <= 0 && !me.a && !me.dead && me.stun <= 0 && stam >= 8) {
-      vy = 6.9;
-      vx = nearWall.nx * 7.2;
-      vz = nearWall.nz * 7.2;
-      P.rotation.y = Math.atan2(nearWall.nx, nearWall.nz);
-      fallPeakY = p.y;
-      wallJumpCd = 0.24;
-      jumpQ = 0;
-      spend(10);
-      burst(V(p.x, p.y + 0.9, p.z), 520, 0.05, 0xd9d3c4);
-      say('قفزة جدار!', 0.65);
-    }
-    if (jumpQ > 0 && !me.a && !me.dead && me.stun <= 0 && !h && !ledge && !climb && !swim && roll < 0 && stam >= 5) {
-      if (wallHug) detachWallHug(0.28);
-      vy = 6.2;
-      h = 0.001;
-      fallPeakY = p.y;
-      jumpQ = 0;
-      observeBossAction('jump');
-      spend(12);
-    }
-    if (rest < 0) stam = Math.min(100, stam + 28 * dt);
-
-    let want = m ? (fast ? 7.8 : m < 0.65 ? 1.9 : 4.6) : 0;
-    if (me.statuses.poison.active > 0) want *= 0.88;
-    if (me.statuses.lightning.active > 0) want *= 0.75;
-    if (sneak) {
-      if (fast || h || swim) setSneak(false);
-      else want = Math.min(want, 2);
-    }
-    if (heal > 0) want = Math.min(want, 1.2);
-    if (me.a || me.stun > 0 || me.dead) want = 0;
-    else if (me.block || me.umbrella) want = Math.min(want, 2.0);
-
-    if (wallHug && (move || me.dead || me.stun > 0 || me.a || tool || fast || h > 0.35 || swim || ledge || climb || roll >= 0)) {
-      detachWallHug(0.22);
-    }
-    if (wallHug && !move) {
-      // Sekiro-style back-to-wall cling, lateral slide along wall face, and corner peek
-      P.rotation.y = turn(P.rotation.y, Math.atan2(wallHug.nx, wallHug.nz), dt * 18);
-      const inX = m > 0.05 ? Math.sin(dir) * m : 0;
-      const inZ = m > 0.05 ? Math.cos(dir) * m : 0;
-      const res = stepWallHugMovement(wallHug, inX, inZ, dt, wallHugPull, 2.15);
-      wallHugPull = res.pullTimer;
-      wallHugPeek = res.cornerPeek;
-      if (res.detach) {
-        detachWallHug(0.28);
-      } else {
-        wallHug.along = res.along;
-        wallHug.anchorX = res.x;
-        wallHug.anchorZ = res.z;
-        const canStep = !blocked(res.x, res.z, 0.24, p.y);
-        if (canStep) {
-          p.x += (res.x - p.x) * Math.min(1, dt * 18);
-          p.z += (res.z - p.z) * Math.min(1, dt * 18);
-        }
-        vx = res.slideSpeed * (wallHug.axis === 'x' ? 1 : 0);
-        vz = res.slideSpeed * (wallHug.axis === 'z' ? 1 : 0);
-      }
-    } else if (ledge && !move) {
-      P.rotation.y = turn(P.rotation.y, Math.atan2(-ledge.nx, -ledge.nz), dt * 16);
-      const shim = (Math.sin(dir) * ledge.tx + Math.cos(dir) * ledge.tz) * m;
-      const intoWall = (Math.sin(dir) * -ledge.nx + Math.cos(dir) * -ledge.nz) * m;
-      ledge.along = clamp(ledge.along + shim * 2.2 * dt, ledge.minAlong, ledge.maxAlong);
-      const lxPos = ledge.tx !== 0 ? ledge.along : ledge.px;
-      const lzPos = ledge.tz !== 0 ? ledge.along : ledge.pz;
-      p.set(lxPos, ledge.topY - 1.55, lzPos);
-      vx = shim * 2.2 * ledge.tx;
-      vz = shim * 2.2 * ledge.tz;
-      if (jumpQ > 0 || intoWall > 0.6) {
-        jumpQ = 0;
-        const dxTop = p.x - ledge.nx * 0.95;
-        const dzTop = p.z - ledge.nz * 0.95;
-        travel(dxTop, ledge.topY, dzTop, 0.36, 0.35);
-        sound(320, 0.1);
-      }
-    } else if (climb && !move) {
-      const cl = climb.def;
-      P.rotation.y = turn(P.rotation.y, Math.atan2(-cl.nx, -cl.nz), dt * 16);
-      const upDir = -my;
-      const sideDir = mx;
-      const vClimb = Math.abs(upDir) > 0.15 ? upDir * 3.1 : 0;
-      climb.y = clamp(climb.y + vClimb * dt, cl.botY, cl.topY);
-      climbPh += Math.abs(vClimb) * dt * 3.2;
-      const alongX = Math.abs(cl.nx) < 0.5;
-      const cxMid = clamp(p.x + (alongX ? sideDir * 1.4 * dt : 0), cl.x0 - 0.1, cl.x1 + 0.1);
-      const czMid = clamp(p.z + (!alongX ? sideDir * 1.4 * dt : 0), cl.z0 - 0.1, cl.z1 + 0.1);
-      p.set(
-        alongX ? cxMid : (cl.x0 + cl.x1) / 2 + cl.nx * 0.35,
-        climb.y,
-        alongX ? (cl.z0 + cl.z1) / 2 + cl.nz * 0.35 : czMid
-      );
-      vx = vz = 0;
-      if (climb.y >= cl.topY - 0.08 && upDir > 0.15) {
-        travel(p.x - cl.nx * 0.95, cl.topY, p.z - cl.nz * 0.95, 0.36, 0.3);
-        sound(320, 0.1);
-      } else if (climb.y <= cl.botY + 0.08 && upDir < -0.15) {
-        climb = null;
-        climbCd = 0.35;
-        base = floorAt(p.x, p.z, p.y);
-        h = Math.max(0, p.y - base);
-      } else if (jumpQ > 0) {
-        jumpQ = 0;
-        vy = 6.2;
-        vx = cl.nx * 5.6;
-        vz = cl.nz * 5.6;
-        P.rotation.y = Math.atan2(cl.nx, cl.nz);
-        base = floorAt(p.x, p.z, p.y);
-        h = Math.max(0.01, p.y - base);
-        fallPeakY = p.y;
-        climb = null;
-        climbCd = 0.35;
-        spend(10);
-        sound(420, 0.1);
-      }
-    } else if (swim && !move) {
-      const wz = waterAtAt(p.x, p.z);
-      const gy = floorAt(p.x, p.z, p.y);
-      const swimSpd = m ? (fast ? 5.8 : 3.9) : 0;
-      if (m && !me.a && !me.dead) {
-        P.rotation.y = turn(P.rotation.y, target && !fast ? face : dir, dt * 8);
-      } else if (target) {
-        P.rotation.y = turn(P.rotation.y, face, dt * 8);
-      }
-      const kSw = Math.min(1, dt * 6);
-      vx += (Math.sin(dir) * swimSpd - vx) * kSw;
-      vz += (Math.cos(dir) * swimSpd - vz) * kSw;
-      if (!blocked(p.x + vx * dt, p.z, 0.35, p.y)) p.x += vx * dt;
-      else vx = 0;
-      if (!blocked(p.x, p.z + vz * dt, 0.35, p.y)) p.z += vz * dt;
-      else vz = 0;
-
-      const wz2 = waterAtAt(p.x, p.z);
-      const gy2 = floorAt(p.x, p.z, p.y);
-      if (!wz2 || gy2 >= wz2.y - 0.72) {
-        swim = dive = false;
-        base = gy2;
-        p.y = base;
-        h = vy = 0;
-      } else {
-        const surfY = wz2.y - 1.1;
-        let maxSwimY = wz2.y - 0.72;
-        for (const c of w.ceilings) {
-          if (p.x > c[0] - 0.35 && p.x < c[1] + 0.35 && p.z > c[2] - 0.35 && p.z < c[3] + 0.35) {
-            maxSwimY = Math.min(maxSwimY, c[4] - 1.42);
-          }
-        }
-        const nearShore = !waterAtAt(p.x + Math.sin(dir) * 1.15, p.z + Math.cos(dir) * 1.15);
-        if ((jumpHeld || jumpQ > 0) && p.y >= surfY - 0.25 && (nearShore || gy2 > wz2.y - 1.4)) {
-          jumpQ = 0;
-          swim = dive = false;
-          vy = 6.5;
-          base = gy2;
-          h = Math.max(0.15, wz2.y - 0.9 - base);
-          p.y = base + h;
-          vx = Math.sin(dir) * 4.5;
-          vz = Math.cos(dir) * 4.5;
-          burst(V(p.x, wz2.y, p.z), 360, 0.04, 0x6ce8ff);
-        } else {
-          if (jumpHeld || jumpQ > 0) {
-            vy += (5.2 - vy) * Math.min(1, dt * 8);
-            jumpQ = 0;
-          } else if (diveHeld && hasMibu()) {
-            vy += (-4.6 - vy) * Math.min(1, dt * 8);
-          } else if (p.y > surfY - 0.28 || !hasMibu()) {
-            vy += ((surfY - p.y) * 5 - vy) * Math.min(1, dt * 6);
-          } else {
-            vy *= Math.exp(-dt * 6);
-          }
-          const minDiveY = hasMibu() ? gy2 + 0.06 : surfY - 0.25;
-          p.y = clamp(p.y + vy * dt, minDiveY, maxSwimY);
-          base = p.y;
-          h = 0;
-          dive = hasMibu() && p.y < wz2.y - 1.38;
-        }
-      }
-      if (dive) {
-        if (hasMibu()) {
-          oxy = 100;
-        } else {
-          oxy = Math.max(0, oxy - (has('quiet') ? 3.1 : 4.1) * (hasRelic('rare_grotto') ? 0.7 : 1) * dt);
-          if (oxy <= 0 && !me.dead) {
-            me.hp -= 10 * dt;
-            if (Math.random() < dt * 2) say('نفد الأكسجين! اصعد فورًا!', 0.6);
-            if (me.hp <= 0) die();
-          }
-        }
-      } else {
-        oxy = Math.min(100, oxy + 36 * dt);
-      }
-    } else {
-      oxy = Math.min(100, oxy + 38 * dt);
-      if (roll >= 0) {
-        roll += dt / 0.55;
-        const v = 10 * (1 - roll * 0.7);
-        vx = rx * v;
-        vz = rz * v;
-        if (roll >= 1) {
-          roll = -1;
-          cool = 0.15;
-          vx *= 0.4;
-          vz *= 0.4;
-        }
-      } else {
-        if (m && !me.a && !me.dead) {
-          const f = target && !fast ? face : dir;
-          P.rotation.y = turn(P.rotation.y, f, dt * (h ? 4 : fast ? 8 : 14));
-        } else if (target) {
-          P.rotation.y = turn(P.rotation.y, face, dt * 10);
-        }
-        if (land > 0) want *= heavyLand ? 0.28 : 0.5;
-        const k = Math.min(1, dt * (h ? 2 : m ? 9 : 12));
-        vx += (Math.sin(dir) * want - vx) * k;
-        vz += (Math.cos(dir) * want - vz) * k;
-      }
-      if (!blocked(p.x + vx * dt, p.z, 0.35, p.y)) p.x += vx * dt;
-      else vx = 0;
-      if (!blocked(p.x, p.z + vz * dt, 0.35, p.y)) p.z += vz * dt;
-      else vz = 0;
-    }
-    explore(dt, m, dir);
-
-    // Procedural animation
-    const sp = Math.hypot(vx, vz);
-    const c = Math.cos(P.rotation.y);
-    const n = Math.sin(P.rotation.y);
-    const fw = sp ? (vx * n + vz * c) / sp : 0;
-    const side = sp ? (vx * c - vz * n) / sp : 0;
-    ph += sp * dt * (swim ? 2.4 : sp > 6 ? 1.45 : sp > 3 ? 1.75 : 2.7);
-    const amp = sp < 0.15 ? 0 : sp > 6 ? 1 : sp > 3 ? 0.75 : 0.42;
-    const sn = Math.sin(ph);
-    const cs = Math.cos(ph);
-    const br = Math.sin(t * 2);
-    const kAnim = 1 - Math.exp(-dt * (roll >= 0 ? 25 : 16));
-    const to = (o: T.Object3D, x: number, z = 0) => {
-      o.rotation.x += (x - o.rotation.x) * kAnim;
-      o.rotation.z += (z - o.rotation.z) * kAnim;
-    };
-    let lean = sp > 6 ? 0.38 : sp * 0.025 * fw;
-    let crouch = sp < 0.15 ? 0.04 + br * 0.008 : 0;
-    let kx = 0.8;
-    let legs = [0, 1].map((i) => {
-      const s = i ? -sn : sn;
-      const u = i ? -cs : cs;
-      return [-s * amp * fw * 0.9, Math.max(0, u) * amp * 1.5 + 0.08, s * amp * side * 0.45];
-    });
-    let arms = [
-      [-0.2 + sn * amp * 0.2, -0.35, -0.08],
-      [-sn * amp * 0.7, -0.3 - amp * 0.5, 0.1],
-    ];
-    if (sp > 6) {
-      arms[0] = [0.5 + sn * 0.15, -0.3, -0.2];
-      kx = 2.3;
-    }
-    if (target && sp < 6) {
-      arms = [[-0.6, -0.9, 0.15], [-0.65, -1, -0.35]];
-      crouch += 0.07;
-      legs[0][1] += 0.2;
-      legs[1][1] += 0.2;
-      legs[0][0] -= 0.2;
-    }
-    if (ledge) {
-      const sw = sp > 0.2 ? Math.sin(t * 10) * 0.25 : 0;
-      arms = [[-2.75 + sw, -0.25, -0.15], [-2.75 - sw, -0.25, 0.15]];
-      legs = [[-0.25 + sw, 0.45, 0], [-0.25 - sw, 0.45, 0]];
-      lean = 0.08;
-      crouch = 0.08;
-    } else if (climb) {
-      const cSn = Math.sin(climbPh);
-      arms = [[-2.1 + cSn * 0.7, -0.45, -0.1], [-2.1 - cSn * 0.7, -0.45, 0.1]];
-      legs = [[-0.75 - cSn * 0.65, 1.15 + cSn * 0.5, 0], [-0.75 + cSn * 0.65, 1.15 - cSn * 0.5, 0]];
-      lean = 0.14;
-    } else if (swim) {
-      const stP = t * (sp > 1 ? 6.5 : 3.2);
-      const kick = Math.sin(stP * 1.5) * 0.55;
-      const stroke = Math.sin(stP);
-      legs = [[0.25 + kick, 0.35, 0], [0.25 - kick, 0.35, 0]];
-      arms = [[-1.7 + stroke * 1.1, -0.4, -0.45 - Math.cos(stP) * 0.3], [-1.7 - stroke * 1.1, -0.4, 0.45 + Math.cos(stP) * 0.3]];
-      lean = dive ? 0.35 : 0.22;
-      crouch = 0.2;
-    } else if (h) {
-      if (vy < -7.5) {
-        // High-altitude freefall pose
-        const flail = Math.sin(t * 14) * 0.35;
-        legs = [[-0.55 + flail, 1.1, -0.12], [-0.55 - flail, 1.1, 0.12]];
-        arms = [[-2.15 + flail * 0.5, -0.25, -0.65], [-2.15 - flail * 0.5, -0.25, 0.65]];
-        lean = -0.12;
-      } else {
-        legs = [[-0.9, 1.5, 0], [-0.2, 0.8, 0]];
-        arms = [[-0.3, -0.5, -0.4], [-0.8, -0.6, 0.5]];
-        lean = 0.15;
-      }
-    }
-    if (land > 0 && !swim) {
-      crouch = heavyLand ? 0.45 : 0.2;
-      lean = heavyLand ? 0.68 : lean;
-      legs = heavyLand ? [[-1.1, 1.7, 0], [-1.1, 1.7, 0]] : [[-0.6, 1.1, 0], [-0.6, 1.1, 0]];
-    }
-    if (roll >= 0) {
-      legs = [[-1.7, 2.2, 0], [-1.5, 2, 0]];
-      arms = [[-1, -1.4, 0], [-1, -1.4, 0]];
-      lean = 0.8;
-    }
-    if (wallHug && !h && !swim && !climb && !ledge && roll < 0 && !me.a) {
-      const peekLean = wallHugPeek * 0.16;
-      crouch = 0.24;
-      lean = -0.14;
-      legs = [
-        [-0.36 + sn * amp * 0.28, 0.72, -0.06],
-        [-0.36 - sn * amp * 0.28, 0.72, 0.06],
-      ];
-      arms = [
-        [-0.38, -0.68, -0.22 + peekLean],
-        [0.18, -0.95, 0.28 + peekLean],
-      ];
-    } else if (sneak && !h && !swim && !climb && !ledge && roll < 0 && !me.a) {
-      crouch = 0.38;
-      lean = 0.5;
-      legs.forEach((l) => {
-        l[0] = l[0] * 0.6 - 0.95;
-        l[1] = l[1] * 0.6 + 1.5;
-      });
-    }
-    // Distinct Successful Counter Pose Overrides
-    if (me.actAnim?.kind === 'mikiri') {
-      const u = Math.min(1, me.actAnim.t / me.actAnim.dur);
-      const stomp = u < 0.45 ? u / 0.45 : 1 - (u - 0.45) / 0.55;
-      legs = [
-        [-1.35 * stomp - 0.3, 1.8 - stomp * 1.1, 0],
-        [0.45, 0.35, 0],
-      ];
-      lean = 0.55;
-      crouch = 0.28 * (1 - stomp * 0.4);
-    } else if (me.actAnim?.kind === 'sweep_kick') {
-      const u = Math.min(1, me.actAnim.t / me.actAnim.dur);
-      const kick = Math.sin(u * Math.PI);
-      legs = [
-        [-1.25, 2.2, 0],
-        [-1.55 * kick - 0.3, 0.15, 0.2],
-      ];
-      lean = -0.35 * kick;
-    } else if (me.lightning) {
-      legs = [[-0.65, 1.2, 0], [-0.4, 1.0, 0]];
-      lean = -0.18;
-    } else if (me.a?.k.counterKind === 'mikiri') {
-      legs = [[-0.85, 1.2, 0], [0.55, 0.4, 0]];
-      lean = 0.52;
-      crouch = 0.22;
-    } else if (me.a?.k.counterKind === 'sweep') {
-      legs = [[-0.5, 0.9, 0], [-0.5, 0.9, 0]];
-      lean = 0.35;
-    } else if (me.mistStance) {
-      legs = [[-0.9, 1.65, 0], [-0.9, 1.65, 0]];
-      lean = 0.42;
-      crouch = 0.35;
-    } else if (me.artCharge && me.artCharge.id === 'dragon_flash') {
-      const chP = Math.min(1, me.artCharge.t / 0.45);
-      legs = [[-0.92, 1.55, 0], [-0.45, 0.95, 0]];
-      arms = [[-0.75, -1.15, 0.2], [0.22, -1.1, -0.45]];
-      lean = 0.42 + chP * 0.16;
-      crouch = 0.34 + chP * 0.08;
-    } else if (me.a?.artId === 'ichimonji') {
-      const wind = me.a.t < me.a.k.w;
-      lean = wind ? -0.32 : 0.55;
-      crouch = wind ? 0 : 0.25;
-    } else if (me.a?.artId === 'mortal_draw') {
-      const wind = me.a.t < me.a.k.w;
-      lean = wind ? 0.48 : 0.15;
-      crouch = wind ? 0.34 : 0.12;
-    } else if (me.a?.artId === 'ashina_cross' || me.a?.artId === 'one_mind') {
-      const wind = me.a.t < me.a.k.w;
-      const sheatheBack = me.a.sheathe && me.a.t > me.a.k.w + me.a.k.a + 0.12;
-      if (wind) {
-        legs = [[-0.95, 1.6, 0], [-0.42, 0.9, 0]];
-        arms = [[-0.85, -1.2, 0.18], [0.28, -1.15, -0.48]];
-        lean = 0.52;
-        crouch = 0.38;
-      } else if (sheatheBack) {
-        legs = [[-0.6, 1.15, 0], [-0.35, 0.85, 0]];
-        arms = [[-0.5, -1.0, 0.2], [0.1, -0.8, -0.3]];
-        lean = 0.28;
-        crouch = 0.22;
-      } else {
-        lean = 0.36;
-        crouch = 0.24;
-      }
-    } else if (me.a?.artId === 'dragon_flash') {
-      const wind = me.a.t < me.a.k.w;
-      lean = wind ? 0.46 : -0.14;
-      crouch = wind ? 0.3 : 0.12;
-    } else if (me.a?.artId === 'sakura_dance') {
-      legs = [[-1.0, 1.75, 0], [-0.4, 0.9, 0]];
-      lean = 0.24;
-      crouch = 0;
-    } else if (me.a?.artId === 'nightjar_slash') {
-      legs = [[-1.15, 1.95, 0], [-0.55, 1.25, 0]];
-      lean = 0.65;
-    } else if (me.a?.artId === 'nightjar_reversal') {
-      legs = [[-0.95, 1.65, 0], [-0.95, 1.65, 0]];
-      lean = -0.58;
-    } else if (me.a?.bareHand) {
-      const prog = Math.min(1, me.a.t / (me.a.k.w + me.a.k.a));
-      const strikeOut = Math.sin(prog * Math.PI);
-      const st = me.a.stage || 0;
-      if (st === 0) {
-        arms = [[-1.55 * strikeOut - 0.3, -0.15, -0.1], [-0.5, -1.2, 0.25]];
-        lean = 0.3 * strikeOut;
-      } else if (st === 1) {
-        arms = [[-0.65, -1.1, -0.25], [-1.35 * strikeOut - 0.2, -1.35, 0.42]];
-        lean = 0.36 * strikeOut;
-      } else {
-        arms = [[-1.65 * strikeOut - 0.25, -0.1, 0.18], [-1.65 * strikeOut - 0.25, -0.1, -0.18]];
-        lean = 0.56 * strikeOut;
-      }
-      legs = [[-0.85, 1.45, 0], [0.45, 0.55, 0]];
-      crouch = 0.2;
-    } else if (me.actAnim?.kind === 'anti_air') {
-      const u = Math.min(1, me.actAnim.t / me.actAnim.dur);
-      legs = [[-0.95, 1.75, 0], [-0.45, 0.9, 0]];
-      lean = 0.72 * Math.sin(u * Math.PI);
-    } else if (me.actAnim?.kind === 'head_stomp') {
-      legs = [[-1.15, 2.0, 0], [-1.15, 2.0, 0]];
-      lean = 0.32;
-    } else if (me.actAnim?.kind === 'ninjutsu') {
-      const u = Math.min(1, me.actAnim.t / me.actAnim.dur);
-      const seal = Math.sin(u * Math.PI);
-      arms = [[-1.15 * seal, -1.25 * seal, 0.25], [-1.15 * seal, -1.25 * seal, -0.25]];
-      lean = 0.28 * seal;
-      crouch = 0.16 * seal;
-    } else if (me.a?.shadowFall) {
-      legs = [[-1.1, 1.85, 0], [-0.35, 0.95, 0]];
-      lean = 0.7;
-    } else if (me.a?.artId === 'crescent_reaper') {
-      const isLow = me.a.stepTag === 'crescent_low';
-      const isSpin = me.a.stepTag === 'crescent_spin';
-      legs = isLow ? [[-0.95, 1.65, 0], [-0.45, 0.95, 0]] : [[-0.75, 1.4, 0], [-0.35, 0.85, 0]];
-      lean = isSpin ? 0.42 : isLow ? 0.36 : 0.22;
-      crouch = isLow ? 0.28 : isSpin ? 0.16 : 0.08;
-    } else if (me.a?.artId === 'heaven_splitter') {
-      if (me.a.stepTag === 'heaven_plunge') {
-        const wind = me.a.t < me.a.k.w;
-        legs = [[-1.08, 1.85, 0], [-0.35, 0.92, 0]];
-        lean = wind ? -0.25 : 0.68;
-        crouch = wind ? 0 : 0.18;
-      } else {
-        legs = [[-0.85, 1.55, 0], [-0.4, 0.95, 0]];
-        lean = 0.38;
-        crouch = 0;
-      }
-    } else if (me.a?.artId === 'dragon_fang') {
-      if (me.a.isWrapStep) {
-        legs = [[-1.05, 1.75, 0], [-0.55, 1.05, 0]];
-        arms = [[-0.55, -1.1, 0.22], [-0.62, -1.15, -0.24]];
-        lean = 0.46;
-        crouch = 0.34;
-      } else if (me.a.ascensionUp) {
-        const prog = Math.min(1, me.a.t / (me.a.k.w + me.a.k.a));
-        legs = [[-0.78, 1.35, 0], [-0.28, 0.82, 0]];
-        lean = -0.28 + prog * 0.42;
-        crouch = 0.12 * (1 - prog);
-      } else {
-        legs = [[-0.95, 1.65, 0], [0.42, 0.45, 0]];
-        lean = 0.52;
-        crouch = 0.22;
-      }
-    } else if (me.a?.artId === 'diving_swallow') {
-      legs = [[-1.1, 1.9, 0], [-0.3, 0.9, 0]];
-      lean = 0.65;
-    } else if (me.a?.artId === 'senpou_kick') {
-      const u = Math.min(1, me.a.t / (me.a.k.w + me.a.k.a));
-      const kick = Math.sin(u * Math.PI);
-      legs = [
-        [-1.1, 1.9, 0],
-        [-1.6 * kick - 0.25, 0.2, 0.22],
-      ];
-      lean = -0.32 * kick;
-    } else if (me.a?.fromAir && h > 0.08) {
-      legs = [[-0.7, 1.4, 0], [-0.35, 0.9, 0]];
-      lean = 0.38;
-    }
-    if (me.umbrella && !me.a && !tool && roll < 0 && !ledge && !climb && !swim) {
-      const spinTwist = me.umbrella.spinCd > 0 ? Math.sin(me.umbrella.spinCd * 28) * 0.45 : 0;
-      arms[1] = [-1.42, -0.35, -0.22 + spinTwist];
-      crouch = Math.max(crouch, 0.14);
-    }
-
-    L.forEach((l, i) => {
-      to(l.h, legs[i][0], legs[i][2]);
-      to(l.k, legs[i][1]);
-    });
-    A.forEach((a, i) => {
-      to(a.s, arms[i][0], arms[i][2]);
-      to(a.e, arms[i][1]);
-    });
-    to(torso, lean, -side * sp * 0.012);
-    to(kat, kx);
-    to(head, -lean * 0.6);
-    to(cape, sp * 0.09 + (h ? (vy < -7.5 ? 1.25 : 0.5) : swim ? 0.45 : 0));
-    pivot.rotation.x =
-      roll >= 0
-        ? Math.min(1, roll) * Math.PI * 2
-        : swim
-          ? dive
-            ? 1.08
-            : 0.78
-          : (me.a?.artId === 'diving_swallow' || me.a?.shadowFall || me.a?.stepTag === 'heaven_plunge') && me.a.t < me.a.k.w
-            ? Math.min(1, me.a.t / me.a.k.w) * Math.PI * 2
-            : me.a?.flipDir
-              ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a + 0.08)) * Math.PI * 2 * me.a.flipDir
-              : 0;
-    pivot.rotation.y =
-      me.a?.artId === 'whirlwind'
-        ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
-        : me.a?.stepTag === 'crescent_spin'
-          ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
-          : me.a?.artId === 'senpou_kick'
-            ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2
-            : me.a?.artId === 'sakura_dance'
-              ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * (me.a.spinCount || 1)
-              : me.a?.artId === 'spiral_cloud'
-                ? Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2 * ((me.a.stage || 0) + 1) * (me.a.spinCount || 1)
-                : me.a?.k.counterKind === 'lightning'
-                  ? Math.sin(Math.min(1, me.a.t / (me.a.k.w + me.a.k.a)) * Math.PI * 2) * 0.9
-                  : me.actAnim?.kind === 'sweep_kick'
-                    ? Math.sin((me.actAnim.t / me.actAnim.dur) * Math.PI) * 0.65
-                    : 0;
-    const bob = swim ? Math.sin(t * 2.5) * 0.06 : Math.abs(cs) * amp * 0.08;
-    pivot.position.y += ((roll >= 0 ? 0.55 : swim ? 0.72 + bob : 1 - crouch + bob) - pivot.position.y) * kAnim;
-
-    fightTick(dt);
-    simTimers.step(dt, false);
-    updateArtWaves(dt);
-    updateSpecialFoes(dt);
-    updateArena(dt);
-    updateStatuses(dt);
-    stealthTick();
-    gearTick(dt);
-    questsTick(t);
-    mapCtrl.mapTick();
-
-    // Oxygen / Mibu Breathing HUD & Contextual Touch Control Labels
-    const oxyEl = $('oxy');
-    const hideOxy = !(swim || oxy < 99.5);
-    setHidden(oxyEl, hideOxy);
-    if (!hideOxy) {
-      setText($('oxylbl'), hasMibu() ? 'تنفس ميبو ∞' : 'السباحة (يتطلب تنفس ميبو للغوص)');
-      setPct($('oxyfill'), oxy);
-      setCls(oxyEl, 'low', !hasMibu() && oxy < 30);
-    }
-    const jumpBtn = $('jump');
-    const sneakBtn = $('sneak');
-    setCls(jumpBtn, 'swim', swim);
-    setCls(jumpBtn, 'climb', !!(ledge || climb));
-    setCls(jumpBtn, 'wall', !!nearWall && !swim && !ledge && !climb);
-    setText(jumpBtn, swim ? 'اصعد' : ledge ? 'تسلق' : climb ? 'اقفز' : nearWall ? 'قفز جدار' : 'قفز');
-    setCls(sneakBtn, 'swim', swim);
-    setCls(sneakBtn, 'climb', !!(ledge || climb));
-    setCls(sneakBtn, 'hug', !!wallHug);
-    setCls(sneakBtn, 'hug-ready', !wallHug && !!nearHugWall && !swim && !ledge && !climb);
-    setText(
-      sneakBtn,
-      swim
-        ? hasMibu()
-          ? 'غوص ∞'
-          : 'غوص 🔒'
-        : ledge || climb
-          ? 'اترك'
-          : wallHug
-            ? 'اترك الجدار'
-            : nearHugWall
-              ? 'التصاق'
-              : 'انحناء'
-    );
-
-    me.buffA -= dt;
-    me.buffD -= dt;
-    me.inv -= dt;
-    const itemText = BAG[sv.quick].name + ' ' + qty(sv.quick) + (me.buffA > 0 ? ' ⚔' : '') + (me.buffD > 0 ? ' 🛡' : '');
-    setText($('item'), itemText);
-
-    // Camera
-    if (target) {
-      mark.position.set(target.position.x, 2.5 * target.scale.y, target.position.z);
-      mark.quaternion.copy(C.quaternion);
-      yaw = turn(yaw, face + Math.PI, dt * 6);
-      pitch += (0.28 - pitch) * dt * 2;
-    }
-    const cp = Math.cos(pitch);
-    const dx = Math.sin(yaw) * cp;
-    const dy = Math.sin(pitch);
-    const dz = Math.cos(yaw) * cp;
-    let far = dist;
-    for (let s = 1; s <= dist; s += 0.5) {
-      if (dy * s + 1.6 < 6 && blocked(p.x + dx * s, p.z + dz * s, 0.15, p.y + 1.25 + dy * s)) {
-        far = Math.max(1.6, s - 0.4);
-        break;
-      }
-    }
-    cd += (far - cd) * Math.min(1, dt * (far < cd ? 18 : 4));
-    const targetCamShift = wallHug && wallHug.kind === 'wall' ? wallHugPeek * 1.15 : 0;
-    wallCamShift += (targetCamShift - wallCamShift) * Math.min(1, dt * 7);
-    const camShiftX = wallHug ? (wallHug.axis === 'x' ? wallCamShift : 0) : 0;
-    const camShiftZ = wallHug ? (wallHug.axis === 'z' ? wallCamShift : 0) : 0;
-    const lookY = ledge ? ledge.topY - 0.45 : swim ? p.y + 1.15 : 1.6 + p.y - h * 0.5;
-    look.lerp(tmp.set(p.x + camShiftX, lookY, p.z + camShiftZ), Math.min(1, dt * 18));
-    const camX = look.x + dx * cd;
-    const camZ = look.z + dz * cd;
-    const camMinY = groundYAt(camX, camZ) + 0.35;
-    C.position.set(camX, Math.max(camMinY, look.y + dy * cd), camZ);
-    shake = Math.max(0, shake - real * 0.8);
-    C.position.x += (Math.random() - 0.5) * shake;
-    C.position.y += (Math.random() - 0.5) * shake;
-    C.lookAt(look);
-    const regObj = arenaSession ? null : regionAt(p.x, p.z);
-    const camInWater = C.position.y < -0.05 && !!(waterAtAt(C.position.x, C.position.z) || waterAtAt(p.x, p.z));
-    if (camInWater !== wasCamUnderwater) {
-      wasCamUnderwater = camInWater;
-      setHidden($('uw'), !camInWater);
-      w.applyAtmosphere(sv.boss, isLightEnding(), camInWater, regObj?.id || 'aokiba_hamlet');
-    }
-    const fallBoost = h > 0.5 && vy < -7.5 ? clamp((-vy - 7.5) * 0.85, 0, 9) : 0;
-    const fov = (C.aspect < 1 ? 72 : 58) + (fast ? 7 : 0) + fallBoost;
-    if (Math.abs(fov - C.fov) > 0.01) {
-      C.fov += (fov - C.fov) * Math.min(1, dt * 5);
-      C.updateProjectionMatrix();
-    }
-
-    w.updateLights(p.x, p.z);
-    if ((leafFrame & 15) === 0 && !arenaSession) updateRegionStreaming(p.x, p.z);
-    moon.position.set(p.x - 25, 40, p.z + 18);
-    moon.target.position.set(p.x, 0, p.z);
-    disc.position.set(p.x - 90, 95, p.z - 220);
-
-    if ((leafFrame++ & 1) === 0) {
-      const sway = Math.sin(t) * dt * 0.9;
-      const drop = dt * 1.2;
-      for (let i = 0; i < 900; i += 3) {
-        lp[i + 1] -= drop;
-        lp[i] += (i & 1 ? sway : -sway);
-        if (lp[i + 1] < 0) lp[i + 1] = 10;
-      }
-      lg.attributes.position.needsUpdate = true;
-    }
-    leaves.position.set(p.x, 0, p.z);
-
-    setPct($('st').firstChild as HTMLElement | null, stam);
-    const z = regObj ? regObj.n : 'قاعة التدريب';
-    const placeEl = $('place');
-    if (z !== place) {
-      place = z;
-      if (regObj && !camInWater) {
-        w.applyAtmosphere(sv.boss, isLightEnding(), false, regObj.id);
-      }
-      placeEl.innerHTML = '';
-      const bTitle = document.createElement('b');
-      bTitle.textContent = z;
-      placeEl.append(bTitle);
-      if (regObj && !titleMode) {
-        const sub = document.createElement('small');
-        sub.textContent = regObj.d;
-        placeEl.append(sub);
-        sv.lastRegion = regObj.n;
-        if (regObj.id === 'aokiba_hamlet') unlockLore(sv, 'lore_kingdom_history');
-        if (regObj.id === 'namikage_shore') unlockLore(sv, 'lore_namikage_fleet');
-        if (regObj.id === 'yukitsume_peaks') unlockLore(sv, 'lore_yukitsume_oath');
-        if (regObj.id === 'tsukishiro_dominion') unlockLore(sv, 'lore_seal_gate');
-        if (regObj.id === 'mizunari_wilds' && (sv.q.sovereign_seals || 0) === 0) {
-          sv.q = { ...sv.q, sovereign_seals: 1 };
-          sv.qStage = { ...sv.qStage, sovereign_seals: 1 };
-        }
-        sound(540, 0.16);
-      }
-      pt = 3.6;
-    }
-    pt -= dt;
-    const placeOp = pt > 0 ? '1' : '0';
-    if (placeOpLast !== placeOp) {
-      placeOpLast = placeOp;
-      placeEl.style.opacity = placeOp;
-    }
-
-    R.render(S, C);
-    if (real < 0.5) {
-      fr++;
-      acc += real;
-    }
-    if (acc > 3) {
-      if (!manual && fr / acc < 28 && q < 2) setQ(q + 1);
-      fr = acc = 0;
-    }
-  }
-
-  rafId = requestAnimationFrame(loop);
-
-  const dispose = () => {
-    destroyed = true;
-    cancelAnimationFrame(rafId);
-    pendingTimers.forEach((id) => clearTimeout(id));
-    pendingTimers.clear();
-    simTimers.clearAll();
-    clearSpecialHazards();
-    clearArtWaves();
-    while (shots.length) {
-      const sh = shots.pop()!;
-      S.remove(sh.m);
-      sh.m.geometry.dispose();
-    }
-    const geos = new Set<T.BufferGeometry>();
-    const mats = new Set<T.Material>();
-    const texs = new Set<T.Texture>();
-    S.traverse((child) => {
-      const mesh = child as T.Mesh;
-      if (mesh.geometry) geos.add(mesh.geometry);
-      if (mesh.material) {
-        const listM = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        listM.forEach((mt) => mats.add(mt));
-      }
-    });
-    geos.forEach((g) => g.dispose());
-    mats.forEach((mt) => {
-      const std = mt as T.MeshStandardMaterial;
-      if (std.map) texs.add(std.map);
-      if (std.normalMap) texs.add(std.normalMap);
-      if (std.roughnessMap) texs.add(std.roughnessMap);
-      if (std.metalnessMap) texs.add(std.metalnessMap);
-      if (std.emissiveMap) texs.add(std.emissiveMap);
-      if (std.aoMap) texs.add(std.aoMap);
-      if (std.bumpMap) texs.add(std.bumpMap);
-      if (std.alphaMap) texs.add(std.alphaMap);
-      mt.dispose();
-    });
-    texs.forEach((tx) => tx.dispose());
-    pswBladeMat?.dispose();
-    if (moon.shadow.map) {
-      moon.shadow.map.dispose();
-      (moon.shadow as unknown as { map: T.WebGLRenderTarget | null }).map = null;
-    }
-    if (ac) {
-      ac.close().catch(() => {});
-      ac = null;
-    }
-    window.removeEventListener('resize', size);
-    window.removeEventListener('wheel', onWheel);
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', onBlur);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('pointerdown', onPointerDownGlobal, true);
-    w.disposeWorld();
-    R.dispose();
-    if (R.domElement.parentNode === mountEl) {
-      mountEl.removeChild(R.domElement);
-    }
-  };
+  const frameLoop = createFrameLoopController({
+    $,
+    setHidden,
+    setText,
+    setPct,
+    setCls,
+    mountEl,
+    R,
+    S,
+    C,
+    moon,
+    disc,
+    leaves,
+    lp,
+    lg,
+    P,
+    pivot,
+    torso,
+    head,
+    cape,
+    kat,
+    L,
+    A,
+    mark,
+    look,
+    pswBladeMat,
+    w,
+    coverWorldView,
+    sv,
+    keys,
+    shots,
+    pendingTimers,
+    simTimers,
+    getPlayer: () => me,
+    getFoes: () => foes,
+    getArenaSession: () => arenaSession,
+    isDestroyed: () => destroyed,
+    setDestroyed: (v) => {
+      destroyed = v;
+    },
+    isTitleMode: () => titleMode,
+    isPaused: () => paused,
+    isExternalPause: () => externalPause,
+    getStop: () => stop,
+    setStop: (v) => {
+      stop = v;
+    },
+    addSimTime: (dt) => {
+      simTime += dt;
+    },
+    getJx: () => jx,
+    getJy: () => jy,
+    getYaw: () => yaw,
+    setYaw: (v) => {
+      yaw = v;
+    },
+    getPitch: () => pitch,
+    setPitch: (v) => {
+      pitch = v;
+    },
+    getDist: () => dist,
+    getCd: () => cd,
+    setCd: (v) => {
+      cd = v;
+    },
+    getQuality: () => q,
+    setQ,
+    isManualQuality: () => manual,
+    getTarget: () => target,
+    lock,
+    isSprinting: () => sprint,
+    isSneaking: () => sneak,
+    setSneak,
+    isJumpHeld: () => jumpHeld,
+    isDiveHeld: () => diveHeld,
+    getRoll: () => roll,
+    setRoll: (v) => {
+      roll = v;
+    },
+    getRx: () => rx,
+    setRx: (v) => {
+      rx = v;
+    },
+    getRz: () => rz,
+    setRz: (v) => {
+      rz = v;
+    },
+    getCool: () => cool,
+    setCool: (v) => {
+      cool = v;
+    },
+    getVy: () => vy,
+    setVy: (v) => {
+      vy = v;
+    },
+    getVx: () => vx,
+    setVx: (v) => {
+      vx = v;
+    },
+    getVz: () => vz,
+    setVz: (v) => {
+      vz = v;
+    },
+    getHeight: () => h,
+    setHeight: (v) => {
+      h = v;
+    },
+    getBase: () => base,
+    setBase: (v) => {
+      base = v;
+    },
+    getLand: () => land,
+    setLand: (v) => {
+      land = v;
+    },
+    isHeavyLand: () => heavyLand,
+    getStam: () => stam,
+    setStam: (v) => {
+      stam = v;
+    },
+    getRest: () => rest,
+    setRest: (v) => {
+      rest = v;
+    },
+    getJumpQ: () => jumpQ,
+    setJumpQ: (v) => {
+      jumpQ = v;
+    },
+    getDodgeQ: () => dodgeQ,
+    setDodgeQ: (v) => {
+      dodgeQ = v;
+    },
+    getHeal: () => heal,
+    getMove: () => move,
+    getTool: () => tool,
+    setTool: (v) => {
+      tool = v;
+    },
+    isSwimming: () => swim,
+    setSwimming: (v) => {
+      swim = v;
+    },
+    isDiving: () => dive,
+    setDiving: (v) => {
+      dive = v;
+    },
+    getOxy: () => oxy,
+    setOxy: (v) => {
+      oxy = v;
+    },
+    setFallPeakY: (v) => {
+      fallPeakY = v;
+    },
+    isJumpStompDone: () => jumpStompDone,
+    getWallJumpCd: () => wallJumpCd,
+    setWallJumpCd: (v) => {
+      wallJumpCd = v;
+    },
+    getNearWall: () => nearWall,
+    setNearWall: (v) => {
+      nearWall = v;
+    },
+    getNearHugWall: () => nearHugWall,
+    setNearHugWall: (v) => {
+      nearHugWall = v;
+    },
+    getWallHug: () => wallHug,
+    getWallHugPull: () => wallHugPull,
+    setWallHugPull: (v) => {
+      wallHugPull = v;
+    },
+    getWallHugPeek: () => wallHugPeek,
+    setWallHugPeek: (v) => {
+      wallHugPeek = v;
+    },
+    getWallHugCd: () => wallHugCd,
+    setWallHugCd: (v) => {
+      wallHugCd = v;
+    },
+    getLedge: () => ledge,
+    setLedge: (v) => {
+      ledge = v;
+    },
+    getLedgeCd: () => ledgeCd,
+    setLedgeCd: (v) => {
+      ledgeCd = v;
+    },
+    getClimb: () => climb,
+    setClimb: (v) => {
+      climb = v;
+    },
+    getClimbCd: () => climbCd,
+    setClimbCd: (v) => {
+      climbCd = v;
+    },
+    wasCamUnderwater: () => wasCamUnderwater,
+    setWasCamUnderwater: (v) => {
+      wasCamUnderwater = v;
+    },
+    getShake: () => shake,
+    setShake: (v) => {
+      shake = v;
+    },
+    isLightEnding,
+    hasSkill: has,
+    hasRelic,
+    hasMibu,
+    qty,
+    persist,
+    hud,
+    say,
+    sound,
+    burst,
+    die,
+    guardUp,
+    closeUmbrella,
+    detachWallHug,
+    travel,
+    doSweepKick,
+    doHeadStomp,
+    observeCombatPattern,
+    observeBossAction,
+    explore: explorationCtrl.explore,
+    fightTick: tickCtrl.fightTick,
+    updateArtWaves,
+    updateSpecialFoes,
+    updateArena,
+    updateStatuses,
+    stealthTick: tickCtrl.stealthTick,
+    gearTick: tickCtrl.gearTick,
+    questsTick: explorationCtrl.questsTick,
+    mapTick: () => mapCtrl.mapTick(),
+    clearSpecialHazards,
+    clearArtWaves,
+    disposeVfx: () => vfx.dispose(),
+    disposeAudio: () => audio.dispose(),
+    unbindUtilityButtons: () => {
+      unbindUtilityButtons();
+      unbindUpgradeHandlers();
+      narUI.unbindHandlers();
+      mapCtrl.unbindHandlers();
+      while (hudUnbinders.length) hudUnbinders.pop()!();
+    },
+    disposeInput: () => inputCtrl.dispose(),
+  });
+  frameLoop.start();
+  const dispose = frameLoop.dispose;
 
   return {
     dispose,
@@ -14728,7 +8497,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       pitch = 0.22;
       cd = dist;
       look.set(P.position.x, P.position.y + 1.6, P.position.z);
-      place = '';
+      frameLoop.resetPlaceBanner();
       size();
       hud();
       if (!sv.arr && sv.q.main === 1 && (sv.playtimeSec || 0) < 3) {

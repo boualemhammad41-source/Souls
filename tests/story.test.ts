@@ -13,7 +13,7 @@ import {
   checkRegionCompletions,
   unlockLore,
   addWorldEvent,
-} from '../src/game/narrative.ts';
+} from '../src/game/narrative/narrative.ts';
 import {
   ENDINGS,
   CUTSCENES,
@@ -22,10 +22,10 @@ import {
   SECRET_ENDING_SEALS_REQ,
   SECRET_ENDING_TABLETS,
   checkSecretEndingProgress,
-} from '../src/game/storyData.ts';
-import { STORY_INTRO_SCENES } from '../src/game/flowData.ts';
-import { KAGETSURO_REGIONS } from '../src/game/worldRegions.ts';
-import { REGIONAL_SEAL_KEYS } from '../src/game/mainBosses.ts';
+} from '../src/game/narrative/storyData.ts';
+import { STORY_INTRO_SCENES } from '../src/game/narrative/flowData.ts';
+import { KAGETSURO_REGIONS } from '../src/game/world/worldRegions.ts';
+import { REGIONAL_SEAL_KEYS } from '../src/game/enemies/mainBosses.ts';
 
 describe('Story, Lore, Cutscenes & Multiple Endings', () => {
   it('defines unified Kagetsuro intro scenes and 3 distinct endings', () => {
@@ -146,6 +146,21 @@ describe('Quests, NPCs & Region Milestones', () => {
     const [afterBossText, , , isTurnIn] = QUESTS.main.goal(sv);
     assert.ok(afterBossText.includes('إنشين'));
     assert.equal(isTurnIn, true);
+
+    // Verify dragon_truth dynamically points to the missing covenant tablet
+    sv.storyItems = [];
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-42, -168]);
+    sv.storyItems = ['kage_altar_tablet'];
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-182, 74]);
+    sv.storyItems = ['kage_altar_tablet', 'sunken_edict'];
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [136, -148]);
+    sv.storyItems = ['kage_altar_tablet', 'tsune_blueprint'];
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-182, 74]);
+    sv.storyItems = ['kage_altar_tablet', 'sunken_edict', 'tsune_blueprint'];
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [96, -48]);
+
+    const sunken = STORY_ITEMS.find((s) => s.id === 'sunken_edict')!;
+    assert.equal(sunken.y, 0.8);
   });
 
   it('defines 12 NPCs with reactive ending/choice lines where assigned', () => {
@@ -156,6 +171,8 @@ describe('Quests, NPCs & Region Milestones', () => {
     assert.ok(enshin.endingLines?.seal_light);
     assert.ok(enshin.endingLines?.shadow_lord);
     assert.ok(enshin.endingLines?.dragon_severance);
+    const ayame = NPCS.find((n) => n.id === 'ayame')!;
+    assert.equal(ayame.y, 3.0);
     for (const npc of NPCS) {
       assert.ok(npc.n && npc.role && npc.story && npc.hi);
       assert.ok(npc.world.length > 0 && npc.foe.length > 0);
