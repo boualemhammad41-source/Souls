@@ -644,7 +644,7 @@ export const PASSIVE_SKILL_SPECS: Record<PassiveSkillId, PassiveSkillSpec> = {
     name: 'حصاد الروح',
     effectDesc: 'الضربة القاضية تعيد 25 صحة',
     spCost: 2,
-    conditionText: 'الوصول للفصل الثاني + 450 XP، أو إتمام مهمة «نداء جرس القمر» مع الراهبة أيامي.',
+    conditionText: 'الوصول للفصل الثاني + 450 XP، أو إتمام مهمة «نداء جرس كاسومي» مع الراهبة أيامي.',
     rationale: 'استعادة الحياة عند الضربة القاضية قدرات روحية تتطلب نضجاً في القصة أو خبرة قتالية.',
     checkGate: (sv) => {
       const ch = getStoryChapter(sv);
@@ -659,8 +659,8 @@ export const PASSIVE_SKILL_SPECS: Record<PassiveSkillId, PassiveSkillSpec> = {
           target: 2,
           pct,
           label: questDone
-            ? 'اكتملت طقوس جرس القمر (2/2)'
-            : `الفصل ${Math.min(ch, 2)}/2 · الخبرة ${Math.min(xp, 450)}/450 XP (أو مهمة جرس القمر)`,
+            ? 'اكتملت طقوس جرس كاسومي (2/2)'
+            : `الفصل ${Math.min(ch, 2)}/2 · الخبرة ${Math.min(xp, 450)}/450 XP (أو مهمة جرس كاسومي)`,
           hasProgress: true,
         },
       };

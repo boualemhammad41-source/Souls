@@ -191,9 +191,9 @@ export const LOOT: Record<string, LootDef> = {
     extra: [['powder', 2]],
   },
   mb_north: {
-    mem: 'ذكرى حارس السرداب',
+    mem: 'ذكرى جلّاد السفوح «هاراد»',
     memKind: 'battle',
-    memNote: 'حزم الحارس الذي حمى أسرار السرداب المتجمد.',
+    memNote: 'حزم جلّاد السفوح الذي حمى أسرار السرداب المتجمد.',
     uni: ['ختم القبو الجليدي', 'ضرر الهجوم المضاد بعد الصد +15٪'],
     sp: 3,
     keyItem: 'key_north_crypt',
@@ -478,7 +478,7 @@ export function createEconomyHelpers(sv: SaveState) {
       if (def) k.push([`مفتاح طريق: ${def.name}`, def.desc]);
     }
     if (qty('tear')) k.push(['دمعة التنين ×' + qty('tear'), 'تشفي تعفّن التنين عند تمثال النحّات']);
-    if (sv.found) k.push(['وشاح أخت هانا', 'وُجد في القرية المهجورة']);
+    if (sv.found) k.push(['وشاح أخت هانا', 'وُجد في حي كاغاريبي']);
     if (sv.door) k.push(['مزلاج البوابة', 'دليل أنك فتحت طريق العودة']);
     for (const stId of sv.storyItems) {
       const it = STORY_ITEMS.find((s) => s.id === stId);

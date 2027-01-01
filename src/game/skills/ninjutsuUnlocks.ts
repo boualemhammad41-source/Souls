@@ -412,7 +412,7 @@ export function ensureNinjutsuUnlocks(sv: SaveState): void {
     const legacyBossPairs: [string, NinjutsuId, string][] = [
       ['mb_bamboo', 'bloodsmoke', 'شبح الخيزران «كاجيرو» (ترحيل حفظ سابق)'],
       ['mnk', 'puppeteer', 'الراهب جينكاي (ترحيل حفظ سابق)'],
-      ['mb_north', 'bestowal', 'حارس السرداب (ترحيل حفظ سابق)'],
+      ['mb_north', 'bestowal', 'جلّاد السفوح «هاراد» (ترحيل حفظ سابق)'],
     ];
     for (const [bossKey, nId, srcLabel] of legacyBossPairs) {
       if (isBossClaimed(sv, bossKey) && !tracked.has(nId)) {

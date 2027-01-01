@@ -60,6 +60,7 @@ export interface GameUIBridge {
   addSpirit: (n: number) => void;
   getSpiritInfo?: () => { spirit: number; max: number; bank: number };
   onEnding?: (ending: EndingId) => void;
+  onTriggerCutscene?: (sceneId: string) => void;
 }
 
 export function createNarrativeUI(ctx: GameUIBridge) {
@@ -279,7 +280,12 @@ export function createNarrativeUI(ctx: GameUIBridge) {
       return;
     }
     if (qs('ruins') === 2) {
-      openNpcMenu(n, 'شكرًا لتفقدك أحوالنا... لقد انتهى خطر القلعة.');
+      openNpcMenu(
+        n,
+        sv.boss
+          ? 'شكرًا لتفقدك أحوالنا... لقد انتهى خطر القلعة.'
+          : 'شكرًا لإيصال وشاحي إلى هانا... ما زلت أراقب رماد حي كاغاريبي بحذر.'
+      );
       return;
     }
     showDlg(n.n, 'أنا ميكو، أخت هانا. جئت أبحث عن قلادة والدينا وسط الرماد، لكن الحرس حاصر الأنقاض.', [
@@ -330,6 +336,12 @@ export function createNarrativeUI(ctx: GameUIBridge) {
     const st = n.q ? qs(n.q) : 0;
     const q = n.q ? QUESTS[n.q] : undefined;
 
+    if ((n.id === 'takeda' || n.id === 'tsune') && qs('citadel_oath') === 0) {
+      setQ('citadel_oath', 1, 1);
+      addWorldEvent(sv, 'q_start_citadel_oath', 'بدء مهمة: عهد تيتسوموري والحصن', 'اكسر قبضة الحامية بتصفية ثلاثة قادة إقليميين على الطرق المؤدية إلى الحصن.');
+      persist();
+    }
+
     if (q && !st) {
       opts.push([
         `[مهمة] ${q.name}`,
@@ -370,6 +382,7 @@ export function createNarrativeUI(ctx: GameUIBridge) {
                 sv.xp += 300;
                 sv.qResult = { ...sv.qResult, main: 'أعدت ختم النور إلى كاغيتسورو وانقشع الضباب.' };
                 setQ('main', 2, 3);
+                setQ('sovereign_seals', 2, 2);
                 unlockLore(sv, 'lore_ending_light');
                 ctx.maxHpHeal();
                 ctx.syncAtmosphere();
@@ -392,6 +405,7 @@ export function createNarrativeUI(ctx: GameUIBridge) {
                 sv.xp += 350;
                 sv.qResult = { ...sv.qResult, main: 'ورثت نصل الظلام لتفرض هيمنتك على تسوكيشيرو.' };
                 setQ('main', 2, 3);
+                setQ('sovereign_seals', 2, 2);
                 unlockLore(sv, 'lore_ending_shadow');
                 ctx.addSpirit(10);
                 ctx.syncAtmosphere();
@@ -488,9 +502,9 @@ export function createNarrativeUI(ctx: GameUIBridge) {
       ]);
     } else if (n.id === 'ayame' && st === 1 && sv.claimed.includes('mnk')) {
       opts.push([
-        'أتممت المهمة: استعدت صدى جرس القمر',
+        'أتممت المهمة: استعدت صدى جرس كاسومي',
         () =>
-          showDlg(n.n, 'عاد الجرس الفضي إلى المعبد. هل نطهّره بنور القمر أم تحرر طاقة الظل المختومة فيه؟', [
+          showDlg(n.n, 'عاد الجرس الفضي إلى المعبد. هل نطهّره بنور كاسومي أم تكسر ختمه الأسود؟ (تحذير: كسر الختم الأسود يغلق طريق النهاية الحقيقية نهائيًا.)', [
             [
               'طهّر الجرس (+20 صحة قصوى دائمة، دمعة تنين، 2 تعويذة حجر)',
               () => {
@@ -500,31 +514,43 @@ export function createNarrativeUI(ctx: GameUIBridge) {
                 sv.xp += 160;
                 gain('tear', 1);
                 gain('ward', 2);
-                sv.qResult = { ...sv.qResult, moon_bell: 'طهّرت جرس معبد القمر ونلت بركة التوازن.' };
+                sv.qResult = { ...sv.qResult, moon_bell: 'طهّرت جرس معبد كاسومي ونلت بركة التوازن.' };
                 setQ('moon_bell', 2, 3);
                 apply();
-                addWorldEvent(sv, 'bell_purify', 'تطهير معبد القمر', 'طهّرت جرس القمر الفضي وعادت السكينة للمعبد.');
+                addWorldEvent(sv, 'bell_purify', 'تطهير معبد كاسومي', 'طهّرت جرس كاسومي الفضي وعادت السكينة للمعبد.');
                 persist();
                 sound(1350, 0.6);
-                openNpcMenu(n, 'باركك القمر! ازدادت صحتك القصوى وحصلت على دمعة تنين.');
+                if (checkSecretEndingProgress(sv).unlocked) ctx.onTriggerCutscene?.('cut_true_dawn_ready');
+                openNpcMenu(n, 'باركك الصفاء! ازدادت صحتك القصوى وحصلت على دمعة تنين.');
               },
             ],
             [
-              'اكسر الختم الأسود (+5 أرواح، +3 بارود، قوة ظلام للأدوات)',
-              () => {
-                sv.choices = { ...sv.choices, moon_bell: 'dark_seal' };
-                sv.bellDark = true;
-                sv.coin += 260;
-                sv.xp += 200;
-                gain('powder', 3);
-                ctx.addSpirit(5);
-                sv.qResult = { ...sv.qResult, moon_bell: 'كسرت الختم الأسود للجرس لاكتساب قوة إضافية.' };
-                setQ('moon_bell', 2, 3);
-                addWorldEvent(sv, 'bell_dark', 'تحرير ظل الجرس', 'استخرجت الطاقة المظلمة من جرس القمر لتعزيز أدواتك.');
-                persist();
-                sound(420, 0.6);
-                openNpcMenu(n, 'طاقة مخيفة تتدفق إلى ذراعك الاصطناعية... استخدمها بحذر.');
-              },
+              'اكسر الختم الأسود (+5 أرواح، +3 بارود، قوة ظلام — يغلق النهاية الحقيقية!)',
+              () =>
+                showDlg(
+                  n.n,
+                  'تحذير أخير: كسر الختم الأسود لجرس كاسومي قرار لا رجعة فيه، وسيُغلق طريق النهاية الحقيقية (الفجر الأبدي) في هذا الحفظ نهائيًا. هل أنت متأكد؟',
+                  [
+                    [
+                      'نعم، اكسر الختم الأسود رغم إغلاق النهاية الحقيقية',
+                      () => {
+                        sv.choices = { ...sv.choices, moon_bell: 'dark_seal' };
+                        sv.bellDark = true;
+                        sv.coin += 260;
+                        sv.xp += 200;
+                        gain('powder', 3);
+                        ctx.addSpirit(5);
+                        sv.qResult = { ...sv.qResult, moon_bell: 'كسرت الختم الأسود لجرس كاسومي لاكتساب قوة إضافية.' };
+                        setQ('moon_bell', 2, 3);
+                        addWorldEvent(sv, 'bell_dark', 'تحرير ظل الجرس', 'استخرجت الطاقة المظلمة من جرس كاسومي لتعزيز أدواتك.');
+                        persist();
+                        sound(420, 0.6);
+                        openNpcMenu(n, 'طاقة مخيفة تتدفق إلى ذراعك الاصطناعية... استخدمها بحذر.');
+                      },
+                    ],
+                    ['تراجع لاختيار تطهير الجرس', () => openNpcMenu(n, n.hi)],
+                  ]
+                ),
             ],
           ]),
       ]);
@@ -630,12 +656,12 @@ export function createNarrativeUI(ctx: GameUIBridge) {
       ]);
     } else if (n.id === 'takeda' && st === 1 && sv.door) {
       opts.push([
-        'أتممت المهمة: فتحت البوابة المختصرة',
+        'أتممت المهمة: فتحت البوابة الداخلية لحصن تيتسوموري',
         () => {
           sv.coin += 120;
           sv.iron += 2;
           sv.xp += 120;
-          sv.qResult = { ...sv.qResult, gate: 'فُتحت بوابة القرية المهجورة ليعبر المحاصرون.' };
+          sv.qResult = { ...sv.qResult, gate: 'فُتحت البوابة الداخلية لحصن تيتسوموري ليعبر المحاصرون.' };
           setQ('gate', 2, 2);
           persist();
           sound(1250, 0.5);

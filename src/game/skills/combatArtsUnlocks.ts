@@ -164,8 +164,8 @@ export const COMBAT_ART_UNLOCK_SPECS: Record<CombatArtId, CombatArtUnlockSpec> =
     source: 'npc_quest',
     sourceId: 'ayame',
     sourceName: 'تدريب الراهبة أيامي (معبد كاسومي)',
-    conditionText: 'أتمم مهمة «نداء جرس القمر» مع الراهبة أيامي مع معرفة «ضربات الصلاة» ثم تدرّب معها.',
-    rationale: 'تربط التطوير الروحي لضربات الرهبان بطقوس تطهير جرس القمر في معبد كاسومي.',
+    conditionText: 'أتمم مهمة «نداء جرس كاسومي» مع الراهبة أيامي مع معرفة «ضربات الصلاة» ثم تدرّب معها.',
+    rationale: 'تربط التطوير الروحي لضربات الرهبان بطقوس تطهير جرس كاسومي في معبد كاسومي.',
     unlockSp: 0,
     npcId: 'ayame',
     questId: 'moon_bell',
@@ -518,7 +518,7 @@ export function getCombatArtProgress(
       current: totalDone,
       target: 2,
       pct,
-      label: `التقدم ${totalDone}/2 (مهمة جرس القمر: ${qState === 2 ? 'مكتملة' : qState === 1 ? 'جارية' : 'لم تبدأ'} · ضربات الصلاة: ${hasScrollArt ? 'مكتسبة' : 'مقفلة'})`,
+      label: `التقدم ${totalDone}/2 (مهمة جرس كاسومي: ${qState === 2 ? 'مكتملة' : qState === 1 ? 'جارية' : 'لم تبدأ'} · ضربات الصلاة: ${hasScrollArt ? 'مكتسبة' : 'مقفلة'})`,
       hasProgress: true,
     };
   }
@@ -805,7 +805,7 @@ export function canCompleteNpcCombatArtTraining(
     const hasBase = isCombatArtUnlocked(sv, 'praying_strikes');
     if (!qDone || !hasBase) {
       const missing: string[] = [];
-      if (!qDone) missing.push('إتمام مهمة «نداء جرس القمر»');
+      if (!qDone) missing.push('إتمام مهمة «نداء جرس كاسومي»');
       if (!hasBase) missing.push('اكتساب «ضربات الصلاة» من حصن تيتسوموري');
       return {
         ok: false,

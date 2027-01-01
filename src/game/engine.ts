@@ -2295,6 +2295,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       setPaused(true);
       options.onEnding?.(ending, summarizeSave(activeSlot, sv));
     },
+    onTriggerCutscene: (sceneId) => triggerCutscene(sceneId),
   });
 
   function isLightEnding(): boolean {
@@ -5390,14 +5391,14 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
       say('سقط العملاق غورو', 4);
     } else if (u.type === 'cap') {
       unlockLore(sv, 'boss_raiden_jinkai');
-      addWorldEvent(sv, 'defeat_cap', 'سقوط قائد الحرس رايدن', 'انهار دفاع القرية المهجورة الشمالي.');
+      addWorldEvent(sv, 'defeat_cap', 'سقوط قائد الحرس رايدن', 'انهار دفاع حي كاغاريبي الشمالي.');
       if ((sv.q.spy_network || 0) === 1 && sv.storyItems.includes('guard_ledger')) {
         sv.qStage = { ...sv.qStage, spy_network: 3 };
       }
       say('ضربة قاضية: سقط قائد الحرس رايدن', 2.4);
     } else if (u.type === 'mnk') {
       unlockLore(sv, 'boss_raiden_jinkai');
-      addWorldEvent(sv, 'defeat_mnk', 'سقوط الراهب جينكاي', 'استعدت صدى جرس معبد القمر.');
+      addWorldEvent(sv, 'defeat_mnk', 'سقوط الراهب جينكاي', 'استعدت صدى جرس معبد كاسومي.');
       if ((sv.q.moon_bell || 0) === 1) sv.qStage = { ...sv.qStage, moon_bell: 3 };
       say('ضربة قاضية: سقط الراهب جينكاي', 2.4);
     } else if (isMainBoss(u.type) && !MAIN_BOSS_MAP[u.type].existingEnemy) {

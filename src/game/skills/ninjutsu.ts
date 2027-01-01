@@ -64,7 +64,7 @@ export const NINJUTSU_ARTS: NinjutsuDef[] = [
     cost: 7,
     unlockSp: 3,
     bossSource: 'mb_north',
-    bossName: 'حارس السرداب',
+    bossName: 'جلّاد السفوح «هاراد»',
     color: 0xd82034,
     accent: '#ff485c',
   },

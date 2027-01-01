@@ -167,7 +167,7 @@ export const REMATCH_BOSSES: RematchBossDef[] = [
   { id: 'boss', name: 'الشوغون كاغي', title: 'الزعيم الرئيسي (3 مراحل)', targetSec: 120, icon: '将' },
   { id: 'oni', name: 'العملاق غورو', title: 'سيد الغابة الملعون (مرحلتان)', targetSec: 85, icon: '鬼' },
   { id: 'cap', name: 'قائد الحرس رايدن', title: 'حارس القرية الشمالية', targetSec: 55, icon: '衛' },
-  { id: 'mnk', name: 'الراهب الساقط جينكاي', title: 'حامي معبد القمر', targetSec: 55, icon: '僧' },
+  { id: 'mnk', name: 'الراهب الساقط جينكاي', title: 'حامي معبد كاسومي', targetSec: 55, icon: '僧' },
   { id: 'mb_gate', name: 'كورين', title: 'حارس البوابة الجنوبية', targetSec: 45, icon: '門' },
   { id: 'mb_bamboo', name: 'كاجيرو', title: 'شبح الخيزران (مرحلتان)', targetSec: 65, icon: '竹' },
   { id: 'mb_east', name: 'نوبورو', title: 'سيّاف الشرق', targetSec: 50, icon: '東' },

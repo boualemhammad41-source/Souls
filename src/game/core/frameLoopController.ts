@@ -1369,6 +1369,10 @@ export function createFrameLoopController(ctx: FrameLoopControllerContext): Fram
           sv.q = { ...sv.q, sovereign_seals: 1 };
           sv.qStage = { ...sv.qStage, sovereign_seals: 1 };
         }
+        if (regObj.id === 'tetsumori_citadel' && (sv.q.citadel_oath || 0) === 0) {
+          sv.q = { ...sv.q, citadel_oath: 1 };
+          sv.qStage = { ...sv.qStage, citadel_oath: 1 };
+        }
         sound(540, 0.16);
       }
       pt = 3.6;
