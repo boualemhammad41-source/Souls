@@ -200,6 +200,15 @@ describe('Exploration: Idols, Grapples, Shortcuts & Secret Spots', () => {
       }
       return baseH;
     };
+    const rectTop = (b: [number, number, number, number]) => {
+      let capY = 10;
+      for (const c of ceilings) {
+        if (b[0] >= c[0] - 0.05 && b[1] <= c[1] + 0.05 && b[2] >= c[2] - 0.05 && b[3] <= c[3] + 0.05) {
+          capY = Math.min(capY, c[5]);
+        }
+      }
+      return capY;
+    };
     const isBlocked = (x: number, z: number, r: number, y: number) => {
       for (const b of plats) {
         if (b[4] > y + 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
@@ -212,7 +221,7 @@ describe('Exploration: Idols, Grapples, Shortcuts & Secret Spots', () => {
           if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < (r + c[2]) ** 2) return true;
         }
         for (const b of rects) {
-          if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
+          if (y < rectTop(b) - 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
         }
       }
       return false;
@@ -231,5 +240,23 @@ describe('Exploration: Idols, Grapples, Shortcuts & Secret Spots', () => {
     assert.ok(kokuenPillar);
     assert.equal(isBlocked(kokuenPillar.x, kokuenPillar.z, 0.35, kokuenPillar.y), false);
     assert.equal(isBlocked(kokuenPillar.x, kokuenPillar.z, 0.35, groundY(kokuenPillar.x, kokuenPillar.z)), false);
+
+    // Every grapple point across all buildings, roofs, towers, pagodas, and arenas must be unblocked with escape routes
+    for (const gp of GRAPPLE_POINTS) {
+      const fy = floorAt(gp.x, gp.z, gp.y);
+      assert.equal(isBlocked(gp.x, gp.z, 0.35, gp.y), false, `${gp.id} should not land inside solid geometry at y=${gp.y}`);
+      assert.equal(isBlocked(gp.x, gp.z, 0.35, fy), false, `${gp.id} should not trap player on landing floor y=${fy}`);
+      const freeDirs = [
+        [0.5, 0],
+        [-0.5, 0],
+        [0, 0.5],
+        [0, -0.5],
+      ].filter(([dx, dz]) => !isBlocked(gp.x + dx, gp.z + dz, 0.35, fy)).length;
+      assert.ok(freeDirs >= 2, `${gp.id} should have >=2 unblocked escape directions, got ${freeDirs}`);
+    }
+
+    // Enterable house walls still block at ground level (y=0) while remaining unblocked on their roof (y=3.4)
+    assert.equal(isBlocked(-16, 131.9, 0.35, 0), true, 'Enterable farmhouse back wall should block at ground level');
+    assert.equal(isBlocked(-16, 132, 0.35, 3.4), false, 'Enterable farmhouse roof grapple spot must be unblocked');
   });
 });

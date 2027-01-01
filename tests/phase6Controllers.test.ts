@@ -237,6 +237,7 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
       let gp: { x: number; y: number; z: number } | null = null;
       let act: { i?: number } | null = null;
       let floorVal = 0;
+      let blockedFn: ((x: number, z: number, r: number, y?: number) => boolean) | undefined = undefined;
       let waterZone: { y: number } | null = null;
       const bursts: number[] = [];
       const says: string[] = [];
@@ -308,6 +309,7 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
           plats: [],
           floorAt: () => floorVal,
           waterAtAt: () => waterZone as ReturnType<Parameters<typeof createExplorationController>[0]['w']['waterAtAt']>,
+          blocked: (x, z, r, y) => (blockedFn ? blockedFn(x, z, r, y) : false),
         },
         collectedEmblemNodes: new Set(),
         hasSkill: () => false,
@@ -358,6 +360,7 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
         getLand: () => land,
         setWaterZone: (wz: { y: number } | null) => (waterZone = wz),
         setFloorVal: (v: number) => (floorVal = v),
+        setBlockedFn: (fn: typeof blockedFn) => (blockedFn = fn),
         setHeal: (v: number) => (heal = v),
         getDied: () => died,
         getGainedEmblems: () => gainedEmblems,
@@ -378,6 +381,16 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
       assert.equal(h.P.position.y, 6);
       assert.equal(h.getLand(), 0.18);
       assert.equal(h.isHeavyLand(), false);
+    });
+
+    it('repositions player out of a blocked wall or building if travel ends inside collision', () => {
+      const h = buildExplorationHarness();
+      h.setFloorVal(3.4);
+      h.setBlockedFn((x, z) => x >= 9.4 && x <= 10.6 && z >= -0.6 && z <= 0.6);
+      h.setMove({ a: new THREE.Vector3(4, 0, 0), b: new THREE.Vector3(10, 3.4, 0), t: 0.9, d: 0.5, arc: 2 });
+      h.ctrl.explore(0.1, 0, 0);
+      assert.equal(h.getMove(), null);
+      assert.ok(h.P.position.x < 9.4 || h.P.position.x > 10.6 || h.P.position.z < -0.6 || h.P.position.z > 0.6);
     });
 
     it('enters water safely when landing into a deep water zone', () => {

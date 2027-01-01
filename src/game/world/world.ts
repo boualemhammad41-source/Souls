@@ -490,6 +490,7 @@ export function createWorld(mountEl: HTMLElement) {
   const platGrid = new Map<number, [number, number, number, number, number][]>();
   const tallPlatGrid = new Map<number, [number, number, number, number, number][]>();
   const ceilGrid = new Map<number, [number, number, number, number, number, number][]>();
+  const rectTopMap = new Map<[number, number, number, number], number>();
   let indexedCircles = -1;
   let indexedRects = -1;
   let indexedPlats = -1;
@@ -533,11 +534,20 @@ export function createWorld(mountEl: HTMLElement) {
         }
       }
     }
-    if (rects.length !== indexedRects) {
+    const ceilsChanged = ceilings.length !== indexedCeils;
+    if (rects.length !== indexedRects || ceilsChanged) {
       indexedRects = rects.length;
       rectGrid.clear();
+      rectTopMap.clear();
       for (const b of rects) {
         insertBox(rectGrid, b[0], b[1], b[2], b[3], b);
+        let capY = 10;
+        for (const c of ceilings) {
+          if (b[0] >= c[0] - 0.05 && b[1] <= c[1] + 0.05 && b[2] >= c[2] - 0.05 && b[3] <= c[3] + 0.05) {
+            capY = Math.min(capY, c[5]);
+          }
+        }
+        rectTopMap.set(b, capY);
       }
     }
     if (plats.length !== indexedPlats) {
@@ -551,7 +561,7 @@ export function createWorld(mountEl: HTMLElement) {
         }
       }
     }
-    if (ceilings.length !== indexedCeils) {
+    if (ceilsChanged) {
       indexedCeils = ceilings.length;
       ceilGrid.clear();
       for (const c of ceilings) {
@@ -602,7 +612,8 @@ export function createWorld(mountEl: HTMLElement) {
       if (rb) {
         for (let i = 0; i < rb.length; i++) {
           const b = rb[i];
-          if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
+          const topY = rectTopMap.get(b) ?? 10;
+          if (y < topY - 0.35 && x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return true;
         }
       }
     }
@@ -648,7 +659,8 @@ export function createWorld(mountEl: HTMLElement) {
     if (rb) {
       for (let i = 0; i < rb.length; i++) {
         const b = rb[i];
-        considerBox(b[0], b[1], b[2], b[3], 6.5);
+        const topY = rectTopMap.get(b);
+        considerBox(b[0], b[1], b[2], b[3], topY !== undefined && topY < 10 ? topY : 6.5);
       }
     }
     return best;
@@ -800,6 +812,7 @@ export function createWorld(mountEl: HTMLElement) {
     circleGrid.clear();
     largeCircleGrid.clear();
     rectGrid.clear();
+    rectTopMap.clear();
     platGrid.clear();
     tallPlatGrid.clear();
     ceilGrid.clear();

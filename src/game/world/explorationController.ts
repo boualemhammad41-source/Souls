@@ -119,7 +119,7 @@ export interface ExplorationControllerContext {
     | 'plats'
     | 'floorAt'
     | 'waterAtAt'
-  >;
+  > & { blocked?: WorldCtx['blocked'] };
   collectedEmblemNodes: Set<string>;
   hasSkill: (id: string) => boolean;
   hasRelic: (id: string) => boolean;
@@ -262,7 +262,31 @@ export function createExplorationController(ctx: ExplorationControllerContext): 
         a.needsUpdate = true;
       }
       if (t >= 1) {
-        base = v.b.y;
+        if (w.blocked && w.blocked(p.x, p.z, 0.35, p.y)) {
+          const gySnap = w.floorAt(p.x, p.z, p.y + 0.8);
+          if (gySnap > p.y - 0.1 && gySnap <= p.y + 0.8 && !w.blocked(p.x, p.z, 0.35, gySnap)) {
+            p.y = gySnap;
+          } else {
+            const backDir = Math.atan2(v.a.x - v.b.x, v.a.z - v.b.z);
+            let freed = false;
+            for (const dist of [0.45, 0.9, 1.35, 1.8]) {
+              for (let k = 0; k < 8; k++) {
+                const ang = backDir + (k * Math.PI) / 4;
+                const cx = v.b.x + Math.sin(ang) * dist;
+                const cz = v.b.z + Math.cos(ang) * dist;
+                const cy = w.floorAt(cx, cz, v.b.y + 0.5);
+                const tryY = Math.abs(cy - v.b.y) <= 0.6 ? cy : v.b.y;
+                if (!w.blocked(cx, cz, 0.35, tryY)) {
+                  p.set(cx, tryY, cz);
+                  freed = true;
+                  break;
+                }
+              }
+              if (freed) break;
+            }
+          }
+        }
+        base = p.y;
         fallPeakY = base;
         setMove(null);
         w.rope.visible = false;

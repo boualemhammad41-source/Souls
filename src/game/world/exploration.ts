@@ -172,35 +172,35 @@ export const GRAPPLE_POINTS: GrappleDef[] = [
   { id: 'grap_aokiba_tower', label: 'برج حراسة أوكيبا', regionId: 'aokiba_hamlet', x: 26, y: 5.8, z: 108 },
   // 02 Mizunari Wilds
   { id: 'grap_mizunari_branch_w', label: 'غصن السرو الغربي العالي', regionId: 'mizunari_wilds', x: -24, y: 4.8, z: 62 },
-  { id: 'grap_mizunari_gorge', label: 'جرف الوادي الأوسط', regionId: 'mizunari_wilds', x: 18, y: 4.5, z: 42 },
+  { id: 'grap_mizunari_gorge', label: 'جرف الوادي الأوسط', regionId: 'mizunari_wilds', x: 16.5, y: 4.5, z: 42 },
   { id: 'grap_mizunari_canopy', label: 'مظلة السرو الشمالية', regionId: 'mizunari_wilds', x: -8, y: 5.2, z: 24 },
-  { id: 'grap_mizunari_cavern', label: 'مدخل كهف السرو الخفي', regionId: 'mizunari_wilds', x: -38, y: 4.0, z: 28 },
+  { id: 'grap_mizunari_cavern', label: 'مدخل كهف السرو الخفي', regionId: 'mizunari_wilds', x: -40, y: 5.8, z: 22 },
   // 03 Tetsumori Citadel
-  { id: 'grap_tetsumori_gatehouse', label: 'سقف بوابة تيتسوموري', regionId: 'tetsumori_citadel', x: 84, y: 6.4, z: 62 },
+  { id: 'grap_tetsumori_gatehouse', label: 'سقف بوابة تيتسوموري', regionId: 'tetsumori_citadel', x: 74, y: 6.2, z: 62 },
   { id: 'grap_tetsumori_watch_n', label: 'برج المراقبة الشمالي', regionId: 'tetsumori_citadel', x: 106, y: 7.4, z: 28 },
-  { id: 'grap_tetsumori_barracks', label: 'سطح ثكنة الحصن', regionId: 'tetsumori_citadel', x: 138, y: 6.6, z: 68 },
+  { id: 'grap_tetsumori_barracks', label: 'سطح ثكنة الحصن', regionId: 'tetsumori_citadel', x: 136.5, y: 6.55, z: 68 },
   { id: 'grap_tetsumori_keep', label: 'متراس برج القلعة الشرقية', regionId: 'tetsumori_citadel', x: 156, y: 8.2, z: 36 },
   // 04 Kasumi Shrine
-  { id: 'grap_kasumi_pagoda_1', label: 'شرفة باغودا كاسومي الأولى', regionId: 'kasumi_shrine', x: 104, y: 6.8, z: -38 },
-  { id: 'grap_kasumi_pagoda_2', label: 'شرفة باغودا كاسومي العليا', regionId: 'kasumi_shrine', x: 104, y: 10.2, z: -38 },
+  { id: 'grap_kasumi_pagoda_1', label: 'شرفة باغودا كاسومي الأولى', regionId: 'kasumi_shrine', x: 98.3, y: 6.8, z: -38 },
+  { id: 'grap_kasumi_pagoda_2', label: 'شرفة باغودا كاسومي العليا', regionId: 'kasumi_shrine', x: 100.1, y: 10.2, z: -38 },
   { id: 'grap_kasumi_falls', label: 'حافة الشلال المقدس', regionId: 'kasumi_shrine', x: 132, y: 5.8, z: -68 },
   { id: 'grap_kasumi_north', label: 'صخرة الصعود نحو الثلوج', regionId: 'kasumi_shrine', x: 86, y: 6.2, z: -86 },
   // 05 Namikage Shore
   { id: 'grap_namikage_mast', label: 'صاري السفينة التجارية', regionId: 'namikage_shore', x: -168, y: 4.8, z: 122 },
-  { id: 'grap_namikage_cliff', label: 'جرف المنارة البحري', regionId: 'namikage_shore', x: -162, y: 4.6, z: 74 },
+  { id: 'grap_namikage_cliff', label: 'جرف المنارة البحري', regionId: 'namikage_shore', x: -162, y: 4.6, z: 76 },
   { id: 'grap_namikage_islet', label: 'صخرة الجزيرة الشمالية', regionId: 'namikage_shore', x: -186, y: 3.8, z: 42 },
   // 06 Takehara Basin
   { id: 'grap_takehara_canopy', label: 'أعالي غابة الخيزران', regionId: 'takehara_basin', x: -78, y: 4.6, z: 68 },
-  { id: 'grap_takehara_ruin', label: 'سقف أطلال الخيزران', regionId: 'takehara_basin', x: -102, y: 4.4, z: 34 },
+  { id: 'grap_takehara_ruin', label: 'سقف أطلال الخيزران', regionId: 'takehara_basin', x: -102, y: 3.35, z: 35.8 },
   { id: 'grap_takehara_ridge', label: 'حافة ممر الساحل', regionId: 'takehara_basin', x: -116, y: 4.2, z: 98 },
   // 07 Kagaribi District
-  { id: 'grap_kagaribi_roof_s', label: 'سطح السوق المحترق', regionId: 'kagaribi_district', x: -72, y: 4.4, z: -12 },
-  { id: 'grap_kagaribi_catwalk', label: 'جسر الألواح المعلّق', regionId: 'kagaribi_district', x: -34, y: 5.2, z: -52 },
-  { id: 'grap_kagaribi_tower', label: 'برج الرماد الشمالي', regionId: 'kagaribi_district', x: -84, y: 5.6, z: -72 },
+  { id: 'grap_kagaribi_roof_s', label: 'سطح السوق المحترق', regionId: 'kagaribi_district', x: -74.5, y: 3.35, z: -14.5 },
+  { id: 'grap_kagaribi_catwalk', label: 'جسر الألواح المعلّق', regionId: 'kagaribi_district', x: -35, y: 3.55, z: -51 },
+  { id: 'grap_kagaribi_tower', label: 'برج الرماد الشمالي', regionId: 'kagaribi_district', x: -85, y: 3.35, z: -71.5 },
   { id: 'grap_kagaribi_alley', label: 'شرفة الزقاق الغربي', regionId: 'kagaribi_district', x: -106, y: 4.2, z: -32 },
   // 08 Yukitsume Peaks
   { id: 'grap_yukitsume_chasm', label: 'وتد جرف الهاوية الثلجي', regionId: 'yukitsume_peaks', x: 96, y: 7.5, z: -116 },
-  { id: 'grap_yukitsume_village', label: 'سطح كوخ الثلوج العالي', regionId: 'yukitsume_peaks', x: 132, y: 10.4, z: -144 },
+  { id: 'grap_yukitsume_village', label: 'سطح كوخ الثلوج العالي', regionId: 'yukitsume_peaks', x: 132, y: 10.35, z: -144 },
   { id: 'grap_yukitsume_summit', label: 'ذروة الممر الجبلي الشمالي', regionId: 'yukitsume_peaks', x: 118, y: 9.2, z: -182 },
   // 09 Kokuen Depths
   { id: 'grap_kokuen_arch', label: 'قوس البهو الملكي', regionId: 'kokuen_depths', x: -42, y: 1.8, z: -148 },
@@ -208,10 +208,10 @@ export const GRAPPLE_POINTS: GrappleDef[] = [
   { id: 'grap_kokuen_pillar_w', label: 'عمود السراديب الغربي', regionId: 'kokuen_depths', x: -84, y: -1.0, z: -150 },
   // 10 Tsukishiro Dominion
   { id: 'grap_tsukishiro_gate', label: 'قمة البوابة الإمبراطورية', regionId: 'tsukishiro_dominion', x: 0, y: 7.6, z: -214 },
-  { id: 'grap_tsukishiro_noble', label: 'سطح قصر النبلاء الغربي', regionId: 'tsukishiro_dominion', x: -74, y: 6.4, z: -236 },
-  { id: 'grap_tsukishiro_admin', label: 'سطح ديوان الحكم الشرقي', regionId: 'tsukishiro_dominion', x: 78, y: 6.6, z: -234 },
+  { id: 'grap_tsukishiro_noble', label: 'سطح قصر النبلاء الغربي', regionId: 'tsukishiro_dominion', x: -84, y: 4.95, z: -234.2 },
+  { id: 'grap_tsukishiro_admin', label: 'سطح ديوان الحكم الشرقي', regionId: 'tsukishiro_dominion', x: 88, y: 4.95, z: -234.2 },
   { id: 'grap_tsukishiro_keep_1', label: 'شرفة القصر الأولى', regionId: 'tsukishiro_dominion', x: -12, y: 8.6, z: -264 },
-  { id: 'grap_tsukishiro_keep_2', label: 'متراس البرج الإمبراطوري', regionId: 'tsukishiro_dominion', x: 10, y: 13.2, z: -272 },
+  { id: 'grap_tsukishiro_keep_2', label: 'متراس البرج الإمبراطوري', regionId: 'tsukishiro_dominion', x: 9.5, y: 10.1, z: -275 },
   // 10 Main Boss Arena Grapple Anchors
   ...MAIN_BOSSES.flatMap((mb) =>
     mb.grappleSpots.map((gs) => ({ id: gs.id, label: gs.label, regionId: mb.regionId, x: gs.x, y: gs.y, z: gs.z }))
