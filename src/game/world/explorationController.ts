@@ -609,28 +609,40 @@ export function createExplorationController(ctx: ExplorationControllerContext): 
       (c) => !sv.chests.includes(c.def.id) && (p.x - c.def.x) ** 2 + (p.z - c.def.z) ** 2 < 6.25 && Math.abs(p.y - c.def.y) < 2.2
     );
     const nearMountainGate =
-      !sv.keys.includes('opened_gate_tetsumori_kasumi') && Math.hypot(p.x - 112, p.z - 15) < 3.4 && Math.abs(p.y - 3.2) < 1.6;
+      !sv.keys.includes('opened_gate_tetsumori_kasumi') &&
+      Math.abs(p.x - 336) < 13.0 &&
+      Math.abs(p.z - 45) < 4.5 &&
+      Math.abs(p.y - 3.2) < 1.8;
     const nearIcePass =
-      !sv.keys.includes('opened_sc_yukitsume_tsukishiro') && Math.hypot(p.x - 118, p.z + 195) < 3.8 && Math.abs(p.y - 7.0) < 1.8;
+      !sv.keys.includes('opened_sc_yukitsume_tsukishiro') &&
+      Math.abs(p.x - 354) < 11.5 &&
+      Math.abs(p.z + 585) < 4.8 &&
+      Math.abs(p.y - 7.0) < 2.0;
     const nearKokuenGate =
-      !sv.keys.includes('opened_sc_kagaribi_kokuen') && Math.hypot(p.x + 48, p.z + 95) < 3.6;
+      !sv.keys.includes('opened_sc_kagaribi_kokuen') && Math.abs(p.x + 144) < 9.5 && Math.abs(p.z + 285) < 4.5;
     const nearKokuenRoyalDoor =
-      !sv.keys.includes('opened_kokuen_royal_door') && Math.hypot(p.x + 42, p.z + 195) < 4.2 && Math.abs(p.y + 3.0) < 2.0;
+      !sv.keys.includes('opened_kokuen_royal_door') &&
+      Math.abs(p.x + 126) < 11.5 &&
+      Math.abs(p.z + 585) < 4.8 &&
+      Math.abs(p.y + 3.0) < 2.2;
     const nearTsukishiroSealGate =
       !sv.keys.includes('opened_tsukishiro_seal_gate') &&
-      Math.abs(p.x) < 20.5 &&
-      Math.abs(p.z + 250.4) < 3.6 &&
-      Math.abs(p.y - 3.6) < 2.2;
+      Math.abs(p.x) < 38.0 &&
+      Math.abs(p.z + 751.2) < 4.8 &&
+      Math.abs(p.y - 3.6) < 2.4;
     const nearScAokibaTakehara =
-      !sv.keys.includes('opened_sc_aokiba_takehara') && Math.hypot(p.x + 45, p.z - 118) < 3.2;
+      !sv.keys.includes('opened_sc_aokiba_takehara') && Math.abs(p.x + 135) < 4.5 && Math.abs(p.z - 354) < 7.5;
     const nearScTetsumoriKagaribi =
-      !sv.keys.includes('opened_sc_tetsumori_kagaribi') && Math.hypot(p.x - 36, p.z - 8) < 3.6 && Math.abs(p.y + 2.2) < 1.8;
+      !sv.keys.includes('opened_sc_tetsumori_kagaribi') &&
+      Math.abs(p.x - 108) < 5.0 &&
+      Math.abs(p.z - 24) < 8.5 &&
+      Math.abs(p.y + 2.2) < 2.0;
     const nearScNamikageKagaribi =
-      !sv.keys.includes('opened_sc_namikage_kagaribi') && Math.hypot(p.x + 125, p.z + 18) < 3.6;
+      !sv.keys.includes('opened_sc_namikage_kagaribi') && Math.abs(p.x + 375) < 4.8 && Math.abs(p.z + 54) < 7.5;
     const nearSealEast =
-      !sv.keys.includes('seal_kokuen_east') && Math.hypot(p.x - 18, p.z + 138) < 3.2 && Math.abs(p.y + 3.0) < 1.8;
+      !sv.keys.includes('seal_kokuen_east') && Math.hypot(p.x - 54, p.z + 414) < 3.6 && Math.abs(p.y + 3.0) < 1.8;
     const nearSealWest =
-      !sv.keys.includes('seal_kokuen_west') && Math.hypot(p.x + 86, p.z + 148) < 3.2 && Math.abs(p.y + 6.0) < 1.8;
+      !sv.keys.includes('seal_kokuen_west') && Math.hypot(p.x + 258, p.z + 444) < 3.6 && Math.abs(p.y + 6.0) < 1.8;
 
     const act: ExplorationActState | null =
       i >= 0
@@ -657,7 +669,7 @@ export function createExplorationController(ctx: ExplorationControllerContext): 
                             ? { shortcut: 'sc_tetsumori_kagaribi' }
                             : nearScNamikageKagaribi
                               ? { shortcut: 'sc_namikage_kagaribi' }
-                              : !sv.door && p.x > 112.4 && Math.hypot(p.x - 112, p.z - 38) < 3.2 && p.y < 1.5
+                              : !sv.door && p.x > 336.8 && p.x < 341.0 && Math.abs(p.z - 114) < 10.5 && p.y < 1.5
                                 ? { door: 1 }
                                 : null;
     setAct(act);
@@ -703,7 +715,7 @@ export function createExplorationController(ctx: ExplorationControllerContext): 
                               : IDOL_DEFS[currentAct.i!]?.name || 'تمثال النحّات';
       setText(actEl, actLabel);
     }
-    if (!sv.door && !currentAct && p.x < 111.5 && Math.hypot(p.x - 112, p.z - 38) < 2.8 && p.y < 1.5) say('تُفتح من الجهة الأخرى', 0.3);
+    if (!sv.door && !currentAct && p.x < 335.2 && p.x > 331.0 && Math.abs(p.z - 114) < 10.5 && p.y < 1.5) say('تُفتح من الجهة الأخرى', 0.3);
   }
 
   let trkB: HTMLElement | null = null;
@@ -713,14 +725,14 @@ export function createExplorationController(ctx: ExplorationControllerContext): 
   let trkRotLast = '';
   function questsTick(t: number) {
     const p = P.position;
-    if (!sv.arr && p.z < -252 && p.y >= 3.0 && Math.abs(p.x) < 28) {
+    if (!sv.arr && p.z < -754 && p.y >= 3.0 && Math.abs(p.x) < 60) {
       sv.arr = true;
       if ((sv.q.main || 0) === 1 && (sv.qStage.main || 1) < 2) sv.qStage = { ...sv.qStage, main: 2 };
       addWorldEvent(sv, 'enter_court', 'دخول القصر الإمبراطوري', 'عبرت بوابات إمارة تسوكيشيرو الإمبراطورية نحو القصر الداخلي.');
       persist();
       say('وصلت إلى فناء القصر الإمبراطوري في تسوكيشيرو', 2);
     }
-    if (getQuestState('ruins') === 1 && !sv.found && (p.x + 64) ** 2 + (p.z + 44) ** 2 < 20) {
+    if (getQuestState('ruins') === 1 && !sv.found && (p.x + 192) ** 2 + (p.z + 138) ** 2 < 25) {
       sv.found = true;
       if ((sv.qStage.ruins || 1) < 2) sv.qStage = { ...sv.qStage, ruins: 2 };
       persist();

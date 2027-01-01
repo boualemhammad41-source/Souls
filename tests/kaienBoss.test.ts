@@ -83,7 +83,7 @@ describe('Admiral Kaien (mboss_namikage) Boss Protocol Verification', () => {
     assert.equal(mb.enemy.pm, 0.62);
     assert.equal(mb.enemy.reach, 2.75);
     assert.equal(mb.enemy.spd, 2.8);
-    assert.deepEqual(mb.enemy.arena, [-194, -170, 60, 84]);
+    assert.deepEqual(mb.enemy.arena, [-558, -534, 204, 228]);
     assert.deepEqual(mb.resist, {
       burn: 0.65,
       poison: 0.45,

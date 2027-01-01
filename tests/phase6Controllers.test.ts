@@ -431,16 +431,16 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
       h.me.hp = 20;
       h.me.statuses.poison.active = 5;
       h.setHeal(0.45);
-      h.items.push({ m: new THREE.Mesh(), x: 78, y: 0, z: 26, i: 77, k: 'b' });
-      h.P.position.set(78, 0, 26);
+      h.items.push({ m: new THREE.Mesh(), x: 54, y: 0, z: 66, i: 77, k: 'b' });
+      h.P.position.set(54, 0, 66);
       h.emblemPickups.push({
-        def: { id: 'ep1', x: 78, y: 0, z: 26, qty: 3, label: 'شظية' } as Parameters<typeof createExplorationController>[0]['w']['EMBLEM_PICKUPS'][number]['def'],
+        def: { id: 'ep1', x: 54, y: 0, z: 66, qty: 3, label: 'شظية' } as Parameters<typeof createExplorationController>[0]['w']['EMBLEM_PICKUPS'][number]['def'],
         g: new THREE.Group(),
         core: new THREE.Mesh(),
         halo: new THREE.Mesh(),
       });
       h.questSpots.push({
-        def: { id: 'sp1', x: 78, y: 0, z: 26, xp: 50, coin: 20, emblems: 2, name: 'مزار', discoveryText: 'كشف', npcName: 'راوي' } as Parameters<typeof createExplorationController>[0]['w']['QUEST_SPOT_MARKERS'][number]['def'],
+        def: { id: 'sp1', x: 54, y: 0, z: 66, xp: 50, coin: 20, emblems: 2, name: 'مزار', discoveryText: 'كشف', npcName: 'راوي' } as Parameters<typeof createExplorationController>[0]['w']['QUEST_SPOT_MARKERS'][number]['def'],
         g: new THREE.Group(),
         orb: new THREE.Mesh(),
         ring: new THREE.Mesh(),
@@ -458,7 +458,7 @@ describe('Phase 6 Controllers: explorationController, tickController & frameLoop
       const sv = defaultSave();
       sv.q = { ...sv.q, main: 1 };
       const h = buildExplorationHarness(sv);
-      h.P.position.set(0, 3.5, -260);
+      h.P.position.set(0, 3.5, -780);
       h.ctrl.questsTick(1.2);
       assert.equal(sv.arr, true);
       assert.equal(h.dom.getFake('trk').hidden, false);

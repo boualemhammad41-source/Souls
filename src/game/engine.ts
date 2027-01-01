@@ -1617,53 +1617,53 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
   }
 
   const foes: FoeMesh[] = [
-    foe('sam', 0, 122, 0, 102),
-    foe('dual', -76, 80, -76, 56),
-    foe('spear', 88, 68, 104, 68),
-    foe('sam', -12, -222, 12, -222),
-    foe('boss', 0, -270, undefined, undefined, 3.6),
-    foe('sam', -48, -28, -48, -48),
-    foe('sam', 88, 48, 104, 48),
-    foe('spear', 84, -18),
-    foe('oni', -28, 28),
-    foe('sam', 0, 68, 0, 42),
-    foe('spear', -42, -142, undefined, undefined, -3.0),
-    foe('cap', -66, -24),
-    foe('mnk', 64, -12),
+    foe('sam', 0, 366, 0, 306),
+    foe('dual', -228, 240, -228, 168),
+    foe('spear', 264, 204, 312, 204),
+    foe('sam', -36, -666, 36, -666),
+    foe('boss', 0, -810, undefined, undefined, 3.6),
+    foe('sam', -144, -84, -144, -144),
+    foe('sam', 264, 144, 312, 144),
+    foe('spear', 252, -54),
+    foe('oni', -84, 84),
+    foe('sam', 0, 204, 0, 126),
+    foe('spear', -126, -426, undefined, undefined, -3.0),
+    foe('cap', -198, -72),
+    foe('mnk', 192, -36),
     // Existing 5 Legacy Regional Mini-Bosses repositioned along Kagetsuro roads/terraces
-    foe('mb_gate', 12, 134),
-    foe('mb_bamboo', -92, 68),
-    foe('mb_east', 34, 48),
-    foe('mb_temple', 110, -48, undefined, undefined, 3.0),
-    foe('mb_north', 104, -142, undefined, undefined, 7.0),
+    foe('mb_gate', 36, 402),
+    foe('mb_bamboo', -276, 204),
+    foe('mb_east', 102, 144),
+    foe('mb_temple', 330, -144, undefined, undefined, 3.0),
+    foe('mb_north', 312, -426, undefined, undefined, 7.0),
     // Existing 6 Rare Strong Enemies
-    foe('rare_village', -28, 114),
-    foe('rare_ruins', -88, -64),
-    foe('rare_bamboo_shrine', -104, 34),
-    foe('rare_mist_peak', 134, -166, undefined, undefined, 7.0),
-    foe('rare_crypt', -88, -162, undefined, undefined, -6.0),
-    foe('rare_oni_hollow', -44, 24),
+    foe('rare_village', -84, 342),
+    foe('rare_ruins', -264, -192),
+    foe('rare_bamboo_shrine', -318, 102),
+    foe('rare_mist_peak', 402, -498, undefined, undefined, 7.0),
+    foe('rare_crypt', -264, -486, undefined, undefined, -6.0),
+    foe('rare_oni_hollow', -116, 66),
     // Underwater Enemies & Offshore Island Guardian
-    foe('uw_kelpie', -84, 72, -82, 60, -2.8),
-    foe('uw_kelpie', 128, -32, 134, -36, -0.5),
-    foe('uw_spirit', -182, 92, -176, 76, -3.2),
-    foe('rare_grotto', -186, 42, undefined, undefined, 0.8),
+    foe('uw_kelpie', -252, 216, -246, 180, -2.8),
+    foe('uw_kelpie', 384, -96, 402, -108, -0.5),
+    foe('uw_spirit', -546, 276, -528, 228, -3.2),
+    foe('rare_grotto', -564, 120, undefined, undefined, 0.8),
     // 8 Unconventional Combat Archetypes across the 10 Kagetsuro Regions
-    foe('armored_knight', 132, 58, undefined, undefined, 3.2),
-    foe('armored_knight', -56, -226, undefined, undefined, 1.6),
-    foe('archer_sniper', 78, 62),
-    foe('archer_sniper', -38, -56),
-    foe('archer_sniper', 122, -124, undefined, undefined, 7.0),
-    foe('beast_wolf', -16, 74, -26, 60),
-    foe('beast_wolf', -74, 96, -86, 86),
-    foe('venom_viper', -68, 42, -56, 36),
-    foe('venom_viper', 24, 34, 36, 26),
-    foe('terror_wraith', -36, -152, undefined, undefined, -3.0),
-    foe('terror_wraith', -68, -124, undefined, undefined, -3.8),
-    foe('storm_caller', 98, -28, undefined, undefined, 3.0),
-    foe('storm_caller', 126, -152, undefined, undefined, 7.0),
-    foe('colossus_golem', 142, 42, undefined, undefined, 3.2),
-    foe('iron_dancer', -142, 64),
+    foe('armored_knight', 396, 174, undefined, undefined, 3.2),
+    foe('armored_knight', -168, -678, undefined, undefined, 1.6),
+    foe('archer_sniper', 234, 186),
+    foe('archer_sniper', -114, -168),
+    foe('archer_sniper', 366, -372, undefined, undefined, 7.0),
+    foe('beast_wolf', -48, 222, -78, 180),
+    foe('beast_wolf', -222, 288, -258, 258),
+    foe('venom_viper', -204, 126, -168, 108),
+    foe('venom_viper', 72, 102, 108, 78),
+    foe('terror_wraith', -108, -456, undefined, undefined, -3.0),
+    foe('terror_wraith', -204, -372, undefined, undefined, -3.8),
+    foe('storm_caller', 294, -84, undefined, undefined, 3.0),
+    foe('storm_caller', 378, -456, undefined, undefined, 7.0),
+    foe('colossus_golem', 426, 126, undefined, undefined, 3.2),
+    foe('iron_dancer', -426, 192),
     // 20 Named Regional Mini-Bosses + 10 Post-Boss World Progression Mini-Bosses
     ...ALL_MINI_BOSSES.map((mb) => foe(mb.id, mb.x, mb.z, undefined, undefined, mb.homeY)),
     // 8 New Regional Main Bosses (oni & boss are already spawned above)
@@ -2059,7 +2059,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     persist();
   };
 
-  const look = new T.Vector3(5, 1.6, 148);
+  const look = new T.Vector3(15, 1.6, 444);
 
   const respawn = () => {
     const s = SHR[sv.s] || SHR[0];
@@ -2681,7 +2681,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     startGauntlet: (gauntlet) => enterArena('gauntlet', { gauntlet }),
   });
 
-  w.applyAtmosphere(sv.boss, isLightEnding(), false, regionAt(SHR[sv.s]?.x || 5, SHR[sv.s]?.z || 148).id);
+  w.applyAtmosphere(sv.boss, isLightEnding(), false, regionAt(SHR[sv.s]?.x || 15, SHR[sv.s]?.z || 444).id);
 
   // Prosthetic Arm (11 tools: 5 original + 6 new)
   const DUR = [0.35, 0.45, 0.92, 1.3, 0.68, 0.35, 0.28, 0.56, 0.58, 0.32, 0.54];
@@ -7535,8 +7535,8 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
           sv.qResult = { ...sv.qResult, sovereign_seals: 'حطّمت الحاجز القرمزي بأختام زعماء الأقاليم.' };
         }
         openTsukishiroSealGate();
-        spawnSlashWave(P.position.clone().setZ(-250.4), 10.5, 0xff4238, 1.45);
-        burst(P.position.clone().set(0, 5.2, -250.4), 1800, 0.24, 0xff7040);
+        spawnSlashWave(P.position.clone().setZ(-751.2), 10.5, 0xff4238, 1.45);
+        burst(P.position.clone().set(0, 5.2, -751.2), 1800, 0.24, 0xff7040);
         shake = 0.52;
         addWorldEvent(sv, 'open_tsukishiro_seal', 'كسر ختم القصر الإمبراطوري', 'حطّمت الحاجز القرمزي بفضل أختام زعماء الأقاليم وفتحت فناء الشوغون كاغي.');
         say('انكسر ختم التنين القرمزي! الطريق إلى الشوغون كاغي مفتوح الآن!', 3.6);
@@ -7548,7 +7548,7 @@ export function mountGame(mountEl: HTMLElement, options: MountGameOptions = {}):
     }
     if (act.shortcut) {
       if (act.shortcut === 'sc_aokiba_takehara' && !sv.keys.includes('opened_sc_aokiba_takehara')) {
-        if (P.position.x > -45.5 && !sv.keys.includes('key_bamboo_seal')) {
+        if (P.position.x > -135.5 && !sv.keys.includes('key_bamboo_seal')) {
           say(`يُفتح من جهة وادي تاكيهارا أو بـ${PROGRESSION_KEYS.key_bamboo_seal.name}`, 2.2);
           return;
         }

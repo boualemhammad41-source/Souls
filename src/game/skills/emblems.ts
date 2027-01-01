@@ -17,18 +17,18 @@ export interface WorldEmblemNode {
 // Collected wisps replenish carried emblems (overflow goes to the reserve bank)
 // and respawn when resting at a Sculptor's Idol.
 export const WORLD_EMBLEM_NODES: readonly WorldEmblemNode[] = [
-  { id: 'emb_aokiba', x: -16, y: 0, z: 138, qty: 3, label: 'تميمة قرية أوكيبا' },
-  { id: 'emb_mizunari', x: 18, y: 0, z: 42, qty: 3, label: 'تميمة براري ميزوناري' },
-  { id: 'emb_tetsumori', x: 138, y: 0, z: 54, qty: 3, label: 'تميمة حصن تيتسوموري' },
-  { id: 'emb_kasumi', x: 96, y: 3.0, z: -38, qty: 3, label: 'تميمة معبد كاسومي' },
-  { id: 'emb_namikage', x: -158, y: 0, z: 96, qty: 3, label: 'تميمة ساحل ناميكاغي' },
-  { id: 'emb_takehara', x: -78, y: 0, z: 52, qty: 3, label: 'تميمة وادي تاكيهارا' },
-  { id: 'emb_takehara_uw', x: -84, y: -2.5, z: 68, qty: 3, label: 'تميمة نهر تاكيهارا المغمورة' },
-  { id: 'emb_kagaribi', x: -58, y: 0, z: -26, qty: 3, label: 'تميمة حي كاغاريبي' },
-  { id: 'emb_yukitsume', x: 108, y: 7.0, z: -156, qty: 4, label: 'تميمة قمم يوكيتسومي' },
-  { id: 'emb_kokuen', x: -24, y: -3.0, z: -142, qty: 4, label: 'تميمة أعماق كوكوين' },
-  { id: 'emb_tsukishiro_plaza', x: 14, y: 0, z: -222, qty: 4, label: 'تميمة أسواق تسوكيشيرو' },
-  { id: 'emb_tsukishiro_keep', x: -16, y: 3.6, z: -266, qty: 4, label: 'تميمة القصر الإمبراطوري' },
+  { id: 'emb_aokiba', x: -48, y: 0, z: 414, qty: 3, label: 'تميمة قرية أوكيبا' },
+  { id: 'emb_mizunari', x: 54, y: 0, z: 126, qty: 3, label: 'تميمة براري ميزوناري' },
+  { id: 'emb_tetsumori', x: 414, y: 3.2, z: 162, qty: 3, label: 'تميمة حصن تيتسوموري' },
+  { id: 'emb_kasumi', x: 288, y: 3.0, z: -114, qty: 3, label: 'تميمة معبد كاسومي' },
+  { id: 'emb_namikage', x: -444, y: 0, z: 288, qty: 3, label: 'تميمة ساحل ناميكاغي' },
+  { id: 'emb_takehara', x: -234, y: 0, z: 156, qty: 3, label: 'تميمة وادي تاكيهارا' },
+  { id: 'emb_takehara_uw', x: -252, y: -2.5, z: 204, qty: 3, label: 'تميمة نهر تاكيهارا المغمورة' },
+  { id: 'emb_kagaribi', x: -174, y: 0, z: -78, qty: 3, label: 'تميمة حي كاغاريبي' },
+  { id: 'emb_yukitsume', x: 324, y: 7.0, z: -468, qty: 4, label: 'تميمة قمم يوكيتسومي' },
+  { id: 'emb_kokuen', x: -72, y: -3.0, z: -426, qty: 4, label: 'تميمة أعماق كوكوين' },
+  { id: 'emb_tsukishiro_plaza', x: 42, y: 0, z: -666, qty: 4, label: 'تميمة أسواق تسوكيشيرو' },
+  { id: 'emb_tsukishiro_keep', x: -48, y: 3.6, z: -798, qty: 4, label: 'تميمة القصر الإمبراطوري' },
 ];
 
 export function emblemRoom(carried: number, maxCarried: number, bank: number) {

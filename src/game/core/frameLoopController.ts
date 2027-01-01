@@ -440,14 +440,14 @@ export function createFrameLoopController(ctx: FrameLoopControllerContext): Fram
       const t = nowMs / 1000;
       const ang = Math.sin(t * 0.14) * 0.55;
       const cx = Math.sin(ang) * 16.5;
-      const cz = 158 + Math.cos(ang) * 11.5;
+      const cz = 474 + Math.cos(ang) * 11.5;
       C.position.set(cx, 5.4 + Math.sin(t * 0.25) * 0.45, cz);
-      C.lookAt(0, 2.2, 136);
-      moon.position.set(-25, 42, 174);
-      moon.target.position.set(0, 0, 145);
+      C.lookAt(0, 2.2, 438);
+      moon.position.set(-25, 42, 492);
+      moon.target.position.set(0, 0, 444);
       disc.position.set(-90, 95, -60);
-      w.updateRegionStreaming(0, 145);
-      w.updateLights(0, 145);
+      w.updateRegionStreaming(0, 444);
+      w.updateLights(0, 444);
       if ((leafFrame++ & 1) === 0) {
         const sway = Math.sin(t) * realT * 0.9;
         const drop = realT * 1.2;
@@ -458,7 +458,7 @@ export function createFrameLoopController(ctx: FrameLoopControllerContext): Fram
         }
         lg.attributes.position.needsUpdate = true;
       }
-      leaves.position.set(0, 0, 148);
+      leaves.position.set(0, 0, 444);
       R.render(S, C);
       return;
     }

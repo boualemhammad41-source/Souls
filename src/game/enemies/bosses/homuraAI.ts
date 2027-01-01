@@ -11,7 +11,7 @@ export const HOMURA_BLADE_HEAT_MAX = 100;
 export const HOMURA_BLADE_COOL_DUR = 2.0;
 export const HOMURA_EMBER_ZONE_DUR = 4.0;
 export const HOMURA_EMBER_ZONE_RAD = 2.65;
-export const HOMURA_QUENCH_POS: readonly [number, number, number] = [4.5, 0, -24.5];
+export const HOMURA_QUENCH_POS: readonly [number, number, number] = [34.5, 0, -92.5];
 export const HOMURA_QUENCH_RAD = 2.0;
 
 // ─── Reusable 5-DOF Poses tuned for Cinder Greatsword ─────────────────────────

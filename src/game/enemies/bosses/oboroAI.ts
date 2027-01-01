@@ -2,7 +2,7 @@ import type { MoveKey, Pose } from '../../combat/combat';
 import type { BossComboDef, BossPhaseTuning } from './bossCombatAI';
 
 export const OBORO_ID = 'mboss_kokuen';
-export const OBORO_ARENA: [number, number, number, number] = [-27, 1, -163, -133];
+export const OBORO_ARENA: [number, number, number, number] = [-55, -27, -459, -429];
 export const OBORO_PERIL_MIN_GAP = 0.7;
 export const OBORO_SMOKE_BLIND_DUR = 1.5;
 export const OBORO_OPENER_FEINT_DELAY = 0.25;
@@ -15,12 +15,12 @@ export const OBORO_VANISH_DISABLE_TORCH_COUNT = 2;
 export const OBORO_TORCH_LIGHT_RAD = 2.6;
 export const OBORO_ARENA_MARGIN = 1.4;
 
-// 4 Crypt Torch brazier positions inside Oboro's arena [-27, 1, -163, -133] (clear of columns)
+// 4 Crypt Torch brazier positions inside Oboro's arena [-55, -27, -459, -429] (clear of columns)
 export const OBORO_TORCH_SPOTS: ReadonlyArray<{ id: string; x: number; z: number; label: string }> = [
-  { id: 'torch_nw', x: -23, z: -158, label: 'المشعل الشمالي الغربي' },
-  { id: 'torch_ne', x: -4, z: -158, label: 'المشعل الشمالي الشرقي' },
-  { id: 'torch_sw', x: -23, z: -138, label: 'المشعل الجنوبي الغربي' },
-  { id: 'torch_se', x: -4, z: -138, label: 'المشعل الجنوبي الشرقي' },
+  { id: 'torch_nw', x: -51, z: -454, label: 'المشعل الشمالي الغربي' },
+  { id: 'torch_ne', x: -32, z: -454, label: 'المشعل الشمالي الشرقي' },
+  { id: 'torch_sw', x: -51, z: -434, label: 'المشعل الجنوبي الغربي' },
+  { id: 'torch_se', x: -32, z: -434, label: 'المشعل الجنوبي الشرقي' },
 ];
 
 // ─── Reusable 5-DOF Poses tuned for Royal Crypt Scythe & Twin Dark Blades ────

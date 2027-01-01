@@ -9,18 +9,18 @@ import { ALL_MINI_BOSSES } from '../enemies/miniBosses';
 import { MAIN_BOSSES } from '../enemies/mainBosses';
 
 export const ITEMS_DATA: readonly [string, number, number, number][] = [
-  ['b', 18, 3.4, 124],
-  ['b', 106, 7.4, 28],
-  ['b', -44, 0, 22],
-  ['g', -74, 0, -48],
-  ['g', 132, 7.0, -144],
-  ['b', -28, 0, 22],
-  ['g', 36, 3.6, -264],
-  ['b', -86, -6.0, -148],
-  ['b', -102, 0, 34],
-  ['g', -42, -3.0, -172],
-  ['r', 152, 7.0, -178],
-  ['r', -188, 0, 44],
+  ['b', 54, 3.4, 366],
+  ['b', 318, 7.4, 84],
+  ['b', -132, 0, 66],
+  ['g', -222, 0, -144],
+  ['g', 396, 7.0, -432],
+  ['b', -84, 0, 66],
+  ['g', 96, 3.6, -792],
+  ['b', -258, -6.0, -456],
+  ['b', -294, 0, 102],
+  ['g', -126, -3.0, -516],
+  ['r', 456, 7.0, -534],
+  ['r', -564, 0.8, 120],
 ];
 
 export const RARE_WORLD_RELICS: Record<number, { name: string; desc: string }> = {

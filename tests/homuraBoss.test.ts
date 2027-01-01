@@ -87,7 +87,7 @@ describe('Homura the Hellsmith (mboss_kagaribi) Boss Protocol Verification', () 
     assert.equal(mb.enemy.spd, 2.85);
     assert.equal(mb.enemy.guard, 2);
     assert.equal(mb.enemy.phase3HpPct, 0.42);
-    assert.deepEqual(mb.enemy.arena, [1, 29, -48, -20]);
+    assert.deepEqual(mb.enemy.arena, [31, 59, -116, -88]);
     assert.deepEqual(mb.resist, {
       burn: 0.15,
       poison: 1.0,
@@ -202,13 +202,13 @@ describe('Homura the Hellsmith (mboss_kagaribi) Boss Protocol Verification', () 
     assert.equal(HOMURA_BLADE_COOL_DUR, 2.0);
   });
 
-  it('clamps eruption and leap points safely inside Homura arena bounds [1, 29, -48, -20]', () => {
-    const arena: [number, number, number, number] = [1, 29, -48, -20];
-    const pLow = clampHomuraArenaPoint(-10, -60, arena);
+  it('clamps eruption and leap points safely inside Homura arena bounds [31, 59, -116, -88]', () => {
+    const arena: [number, number, number, number] = [31, 59, -116, -88];
+    const pLow = clampHomuraArenaPoint(10, -140, arena);
     assert.ok(pLow.x >= arena[0] + 1.6 && pLow.x <= arena[1] - 1.6);
     assert.ok(pLow.z >= arena[2] + 1.6 && pLow.z <= arena[3] - 1.6);
 
-    const pHigh = clampHomuraArenaPoint(50, 10, arena);
+    const pHigh = clampHomuraArenaPoint(80, -60, arena);
     assert.ok(pHigh.x >= arena[0] + 1.6 && pHigh.x <= arena[1] - 1.6);
     assert.ok(pHigh.z >= arena[2] + 1.6 && pHigh.z <= arena[3] - 1.6);
 

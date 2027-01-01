@@ -83,10 +83,10 @@ describe('Warlord Kurogane (mboss_tetsumori) Full Design Verification', () => {
     assert.equal(mb.sealId, 'seal_tetsumori');
     assert.equal(mb.weaponStyle, 'iron_halberd');
     assert.equal(mb.enemy.weapon, 'spear');
-    assert.equal(mb.x, 158);
+    assert.equal(mb.x, 474);
     assert.equal(mb.homeY, 3.2);
-    assert.equal(mb.z, 54);
-    assert.deepEqual(mb.arena, [146, 172, 43, 65]);
+    assert.equal(mb.z, 162);
+    assert.deepEqual(mb.arena, [462, 488, 151, 173]);
     assert.equal(mb.grappleSpots.length, 2);
     assert.equal(mb.grappleSpots[0].id, 'grap_mboss_tetsumori_w');
     assert.equal(mb.grappleSpots[1].id, 'grap_mboss_tetsumori_e');

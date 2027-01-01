@@ -62,9 +62,9 @@ describe('World & Kagetsuro Regions', () => {
       const hit = regionAt(cx, cz);
       assert.ok(hit && hit.id, `Expected region at center of ${reg.id}`);
     }
-    const startHit = regionAt(0, 145);
+    const startHit = regionAt(0, 435);
     assert.equal(startHit.id, 'aokiba_hamlet');
-    const palaceHit = regionAt(0, -270);
+    const palaceHit = regionAt(0, -810);
     assert.equal(palaceHit.id, 'tsukishiro_dominion');
   });
 
@@ -256,7 +256,7 @@ describe('Exploration: Idols, Grapples, Shortcuts & Secret Spots', () => {
     }
 
     // Enterable house walls still block at ground level (y=0) while remaining unblocked on their roof (y=3.4)
-    assert.equal(isBlocked(-16, 131.9, 0.35, 0), true, 'Enterable farmhouse back wall should block at ground level');
-    assert.equal(isBlocked(-16, 132, 0.35, 3.4), false, 'Enterable farmhouse roof grapple spot must be unblocked');
+    assert.equal(isBlocked(-48, 399.9, 0.35, 0), true, 'Enterable farmhouse back wall should block at ground level');
+    assert.equal(isBlocked(-48, 400, 0.35, 3.4), false, 'Enterable farmhouse roof grapple spot must be unblocked');
   });
 });

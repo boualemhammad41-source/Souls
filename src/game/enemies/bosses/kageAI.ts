@@ -2,7 +2,7 @@ import { mir, type MoveKey, type Pose } from '../../combat/combat';
 import type { BossComboDef, BossPhaseTuning } from './bossCombatAI';
 
 export const KAGE_ID = 'boss';
-export const KAGE_ARENA: [number, number, number, number] = [-24, 24, -288, -254];
+export const KAGE_ARENA: [number, number, number, number] = [-24, 24, -828, -794];
 export const KAGE_P3_BARRIER_INSET = 4.5;
 export const KAGE_PERIL_MIN_GAP = 0.7;
 export const KAGE_SMOKE_BLIND_DUR = 1.5;

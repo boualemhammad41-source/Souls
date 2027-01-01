@@ -84,7 +84,7 @@ describe('Suigetsu (mboss_kasumi) Boss Protocol Verification', () => {
     assert.equal(mb.enemy.pm, 0.58);
     assert.equal(mb.enemy.reach, 2.8);
     assert.equal(mb.enemy.spd, 3.1);
-    assert.deepEqual(mb.enemy.arena, [101, 132, -93, -71]);
+    assert.deepEqual(mb.enemy.arena, [333, 364, -257, -235]);
     assert.deepEqual(mb.resist, {
       burn: 0.85,
       poison: 0.5,

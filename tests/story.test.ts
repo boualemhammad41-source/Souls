@@ -149,15 +149,15 @@ describe('Quests, NPCs & Region Milestones', () => {
 
     // Verify dragon_truth dynamically points to the missing covenant tablet
     sv.storyItems = [];
-    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-42, -168]);
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-126, -504]);
     sv.storyItems = ['kage_altar_tablet'];
-    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-182, 74]);
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-564, 324]);
     sv.storyItems = ['kage_altar_tablet', 'sunken_edict'];
-    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [136, -148]);
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [408, -444]);
     sv.storyItems = ['kage_altar_tablet', 'tsune_blueprint'];
-    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-182, 74]);
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [-564, 324]);
     sv.storyItems = ['kage_altar_tablet', 'sunken_edict', 'tsune_blueprint'];
-    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [96, -48]);
+    assert.deepEqual(QUESTS.dragon_truth.goal(sv).slice(1, 3), [288, -144]);
 
     const sunken = STORY_ITEMS.find((s) => s.id === 'sunken_edict')!;
     assert.equal(sunken.y, 0.8);
@@ -186,74 +186,74 @@ describe('Quests, NPCs & Region Milestones', () => {
   it('aligns quest goal coordinates, NPC positions, story items, and sunken chest depths', () => {
     const sv = defaultSave();
 
-    // Moon bell -> Stage 1 tablet (118, -48), Stage 2 Monk Jinkai (64, -12), turn-in Ayame (96, -48)
-    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 3), [118, -48]);
+    // Moon bell -> Stage 1 tablet (354, -144), Stage 2 Monk Jinkai (192, -36), turn-in Ayame (288, -144)
+    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 3), [354, -144]);
     sv.qStage = { ...sv.qStage, moon_bell: 2 };
-    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 3), [64, -12]);
+    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 3), [192, -36]);
     sv.claimed = ['mnk'];
-    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 4), [96, -48, true]);
+    assert.deepEqual(QUESTS.moon_bell.goal(sv).slice(1, 4), [288, -144, true]);
     sv.claimed = [];
 
-    // Spy network -> Ledger (-82, -70), Captain Raiden spawn (-66, -24), turn-in Sadao (-18, -56)
-    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 3), [-82, -70]);
+    // Spy network -> Ledger (-246, -210), Captain Raiden spawn (-198, -72), turn-in Sadao (-54, -168)
+    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 3), [-246, -210]);
     sv.storyItems = ['guard_ledger'];
-    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 3), [-66, -24]);
+    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 3), [-198, -72]);
     sv.claimed = ['cap'];
-    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 4), [-18, -56, true]);
+    assert.deepEqual(QUESTS.spy_network.goal(sv).slice(1, 4), [-54, -168, true]);
 
-    // Ruins return -> Hana (moved clear to -10, 138)
+    // Ruins return -> Hana (moved clear to -30, 414)
     sv.found = true;
-    assert.deepEqual(QUESTS.ruins.goal(sv).slice(1, 3), [-10, 138]);
+    assert.deepEqual(QUESTS.ruins.goal(sv).slice(1, 3), [-30, 414]);
 
-    // Gate & tool_spear -> Takeda (70, 42) / inner gate (114, 38)
+    // Gate & tool_spear -> Takeda (210, 126) / inner gate (336, 114)
     sv.q = { ...sv.q, gate: 1 };
-    assert.deepEqual(QUESTS.gate.goal(sv).slice(1, 3), [114, 38]);
-    assert.deepEqual(QUESTS.tool_spear.goal(sv).slice(1, 3), [114, 38]);
-    assert.ok(QUESTS.tool_spear.stages[0].desc.includes('114'));
+    assert.deepEqual(QUESTS.gate.goal(sv).slice(1, 3), [336, 114]);
+    assert.deepEqual(QUESTS.tool_spear.goal(sv).slice(1, 3), [336, 114]);
+    assert.ok(QUESTS.tool_spear.stages[0].desc.includes('336'));
 
     // Citadel oath dynamic progression across garrison leaders
     sv.claimed = [];
-    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [12, 134]);
+    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [36, 402]);
     sv.claimed = ['mb_gate'];
-    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [34, 48]);
+    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [102, 144]);
     sv.claimed = ['mb_gate', 'mb_east'];
-    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [104, -142]);
+    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 3), [312, -426]);
     sv.claimed = ['mb_gate', 'mb_east', 'mb_north'];
-    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 4), [70, 42, true]);
+    assert.deepEqual(QUESTS.citadel_oath.goal(sv).slice(1, 4), [210, 126, true]);
 
     // Tool quests point to real boss spawns
     sv.claimed = [];
-    assert.deepEqual(QUESTS.tool_raven.goal(sv).slice(1, 3), [-62, 128]);
+    assert.deepEqual(QUESTS.tool_raven.goal(sv).slice(1, 3), [-186, 384]);
     sv.storyItems = [];
-    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-82, -70]);
+    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-246, -210]);
     sv.storyItems = ['guard_ledger'];
-    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-66, -24]);
+    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-198, -72]);
     sv.claimed = ['cap'];
     sv.seen = [];
-    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-110, -64]);
+    assert.deepEqual(QUESTS.tool_sabimaru.goal(sv).slice(1, 3), [-330, -192]);
     sv.claimed = [];
-    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [128, -148]);
+    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [384, -444]);
     sv.seen = ['yukitsume_peaks'];
-    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [86, -164]);
+    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [258, -492]);
     sv.claimed = ['mb_yukitsume_frost'];
     sv.seen = [];
-    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [128, -148]);
+    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 3), [384, -444]);
     sv.seen = ['yukitsume_peaks'];
-    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 4), [128, -148, true]);
+    assert.deepEqual(QUESTS.tool_abduction.goal(sv).slice(1, 4), [384, -444, true]);
 
     // Verified clear coordinates for NPCs, story item, and chests
     const npcById = (id: string) => NPCS.find((n) => n.id === id)!;
-    assert.deepEqual([npcById('hana').x, npcById('hana').z], [-10, 138]);
-    assert.deepEqual([npcById('gimpei').x, npcById('gimpei').z], [10, 124]);
-    assert.deepEqual([npcById('takeda').x, npcById('takeda').z], [70, 42]);
-    assert.deepEqual([npcById('haruki').x, npcById('haruki').y, npcById('haruki').z], [128, 7.0, -148]);
+    assert.deepEqual([npcById('hana').x, npcById('hana').z], [-30, 414]);
+    assert.deepEqual([npcById('gimpei').x, npcById('gimpei').z], [30, 372]);
+    assert.deepEqual([npcById('takeda').x, npcById('takeda').z], [210, 126]);
+    assert.deepEqual([npcById('haruki').x, npcById('haruki').y, npcById('haruki').z], [384, 7.0, -444]);
     assert.equal(npcById('ayame').y, 3.0);
 
     const diary = STORY_ITEMS.find((s) => s.id === 'kurosawa_diary')!;
-    assert.deepEqual([diary.x, diary.y, diary.z], [-16, 0, 138]);
+    assert.deepEqual([diary.x, diary.y, diary.z], [-48, 0, 414]);
 
     const chestNorth = CHESTS.find((c) => c.id === 'chest_north')!;
-    assert.equal(chestNorth.z, 80);
+    assert.equal(chestNorth.z, 240);
 
     for (const sunkenId of [
       'chest_sunken_south',

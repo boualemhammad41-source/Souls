@@ -92,7 +92,7 @@ describe('Oboro, Undying Crypt Sentinel (mboss_kokuen) Boss Protocol Verificatio
     assert.equal(mb.enemy.guard, 2);
     assert.equal(mb.enemy.antiAir, true);
     assert.equal(mb.homeY, -3.0);
-    assert.deepEqual(mb.arena, [-27, 1, -163, -133]);
+    assert.deepEqual(mb.arena, [-55, -27, -459, -429]);
     assert.deepEqual(mb.enemy.arena, OBORO_ARENA);
     assert.deepEqual(mb.resist, {
       burn: 0.5,
@@ -218,14 +218,14 @@ describe('Oboro, Undying Crypt Sentinel (mboss_kokuen) Boss Protocol Verificatio
   });
 
   it('places blink destinations safely inside crypt arena, clear of pillars, and never behind player', () => {
-    const playerX = -14;
-    const playerZ = -148;
+    const playerX = -42;
+    const playerZ = -444;
     const playerYaw = 0; // facing +Z
-    const blockedPt = { x: -14 + Math.sin(Math.PI * 0.5) * 4.6, z: -148 + Math.cos(Math.PI * 0.5) * 4.6 };
+    const blockedPt = { x: -42 + Math.sin(Math.PI * 0.5) * 4.6, z: -444 + Math.cos(Math.PI * 0.5) * 4.6 };
 
     const dest = pickOboroBlinkDest(
-      -14,
-      -149,
+      -42,
+      -445,
       playerX,
       playerZ,
       playerYaw,
@@ -259,7 +259,7 @@ describe('Oboro, Undying Crypt Sentinel (mboss_kokuen) Boss Protocol Verificatio
       assert.ok(t.z > OBORO_ARENA[2] && t.z < OBORO_ARENA[3]);
     }
 
-    const vec = getTorchShadowVector(-23, -158, -10, -145);
+    const vec = getTorchShadowVector(-51, -454, -38, -441);
     assert.ok(Math.abs(Math.hypot(vec.dx, vec.dz) - 1) < 1e-6);
     assert.ok(vec.dx > 0 && vec.dz > 0);
     assert.ok(Math.abs(vec.yaw - Math.atan2(13, 13)) < 1e-6);

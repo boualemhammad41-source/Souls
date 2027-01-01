@@ -288,9 +288,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_gate',
     name: 'صندوق حراسة أوكيبا',
     regionId: 'aokiba_hamlet',
-    x: 20,
+    x: 45,
     y: 0,
-    z: 146,
+    z: 438,
     loot: [
       { id: 'iron', qty: 2 },
       { id: 'rice', qty: 2 },
@@ -302,9 +302,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_village',
     name: 'صندوق مطحنة أوكيبا',
     regionId: 'aokiba_hamlet',
-    x: -22,
+    x: -66,
     y: 0,
-    z: 118,
+    z: 354,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'silk', qty: 2 },
@@ -316,9 +316,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_bamboo',
     name: 'صندوق صيادي تاكيهارا',
     regionId: 'takehara_basin',
-    x: -108,
+    x: -324,
     y: 0,
-    z: 112,
+    z: 336,
     loot: [
       { id: 'seed', qty: 1 },
       { id: 'wood', qty: 2 },
@@ -329,9 +329,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_east',
     name: 'صندوق براري ميزوناري',
     regionId: 'mizunari_wilds',
-    x: 38,
+    x: 114,
     y: 0,
-    z: 48,
+    z: 144,
     loot: [
       { id: 'moon', qty: 1 },
       { id: 'salt', qty: 2 },
@@ -342,9 +342,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_temple',
     name: 'صندوق خزينة كاسومي',
     regionId: 'kasumi_shrine',
-    x: 138,
+    x: 414,
     y: 3.0,
-    z: -48,
+    z: -144,
     loot: [
       { id: 'seed', qty: 1 },
       { id: 'ward', qty: 2 },
@@ -356,9 +356,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_ruins',
     name: 'صندوق السوق المحترق',
     regionId: 'kagaribi_district',
-    x: -92,
+    x: -276,
     y: 0,
-    z: -18,
+    z: -54,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'powder', qty: 3 },
@@ -369,9 +369,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_cliff',
     name: 'صندوق قرية يوكيتسومي',
     regionId: 'yukitsume_peaks',
-    x: 142,
+    x: 426,
     y: 7.0,
-    z: -134,
+    z: -402,
     loot: [
       { id: 'moon', qty: 1 },
       { id: 'silk', qty: 2 },
@@ -382,9 +382,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_road',
     name: 'صندوق عتاد تيتسوموري العسكري',
     regionId: 'tetsumori_citadel',
-    x: 148,
+    x: 444,
     y: 3.2,
-    z: 66,
+    z: 198,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'iron', qty: 3 },
@@ -396,9 +396,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_court',
     name: 'خزينة القصر الإمبراطوري',
     regionId: 'tsukishiro_dominion',
-    x: -68,
+    x: -204,
     y: 1.6,
-    z: -242,
+    z: -726,
     loot: [
       { id: 'moon', qty: 2 },
       { id: 'tear', qty: 1 },
@@ -410,9 +410,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_north',
     name: 'صندوق ثكنة تيتسوموري',
     regionId: 'tetsumori_citadel',
-    x: 92,
+    x: 276,
     y: 0,
-    z: 80,
+    z: 240,
     loot: [
       { id: 'essence', qty: 1 },
       { id: 'iron', qty: 3 },
@@ -423,9 +423,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_bamboo_shrine',
     name: 'صندوق أطلال تاكيهارا',
     regionId: 'takehara_basin',
-    x: -102,
+    x: -306,
     y: 0,
-    z: 28,
+    z: 84,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'seed', qty: 1 },
@@ -437,9 +437,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_mist_peak',
     name: 'صندوق الحافة الثلجية',
     regionId: 'yukitsume_peaks',
-    x: 78,
+    x: 234,
     y: 7.0,
-    z: -178,
+    z: -534,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'moon', qty: 2 },
@@ -451,9 +451,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_secret_crypt',
     name: 'تابوت المقبرة الملكية',
     regionId: 'kokuen_depths',
-    x: -96,
+    x: -288,
     y: -6.0,
-    z: -168,
+    z: -504,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'seed', qty: 1 },
@@ -466,9 +466,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_oni_hollow',
     name: 'كنز كهف السرو الغربي',
     regionId: 'mizunari_wilds',
-    x: -48,
+    x: -135,
     y: 0,
-    z: 20,
+    z: 66,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'amber', qty: 1 },
@@ -480,9 +480,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_sunken_south',
     name: 'صندوق نهر أوكيبا الغارق',
     regionId: 'aokiba_hamlet',
-    x: -28,
+    x: -84,
     y: -2.2,
-    z: 126,
+    z: 372,
     loot: [
       { id: 'iron', qty: 3 },
       { id: 'wood', qty: 2 },
@@ -494,9 +494,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_sunken_east',
     name: 'كنز شلالات كاسومي المغمور',
     regionId: 'kasumi_shrine',
-    x: 132,
+    x: 396,
     y: -1.2,
-    z: -34,
+    z: -102,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'essence', qty: 1 },
@@ -507,9 +507,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_sunken_bamboo',
     name: 'صندوق بحيرة تاكيهارا المغمور',
     regionId: 'takehara_basin',
-    x: -82,
+    x: -246,
     y: -3.8,
-    z: 66,
+    z: 198,
     loot: [
       { id: 'seed', qty: 1 },
       { id: 'silk', qty: 3 },
@@ -521,9 +521,9 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_sunken_grotto',
     name: 'كنز ميناء ناميكاغي الغارق',
     regionId: 'namikage_shore',
-    x: -182,
+    x: -546,
     y: -3.9,
-    z: 96,
+    z: 288,
     loot: [
       { id: 'bead', qty: 1 },
       { id: 'seed', qty: 1 },
@@ -554,9 +554,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'قرية أوكيبا',
     hint: 'قرب بوابة التوريي الجنوبية لقرية أوكيبا.',
     loreId: 'lore_edict',
-    x: -4,
+    x: -12,
     y: 0,
-    z: 136,
+    z: 408,
     worldPickup: true,
     summary: 'مرسوم مختوم بالشمع الأسود يأمر بإغلاق طرق مملكة كاغيتسورو وعزل العاصمة عن الأقاليم.',
   },
@@ -566,9 +566,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'قرية أوكيبا',
     hint: 'شرق ساحة أوكيبا قرب الحقول المدرجة.',
     loreId: 'lore_gate_wardens',
-    x: 24,
+    x: 72,
     y: 0,
-    z: 132,
+    z: 396,
     worldPickup: true,
     summary: 'قائمة بأسماء الحراس الذين راقبوا الحدود الجنوبية لقرية أوكيبا.',
   },
@@ -578,9 +578,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'قرية أوكيبا',
     hint: 'بين البيوت الخشبية في قرية أوكيبا.',
     loreId: 'lore_kurosawa',
-    x: -16,
+    x: -48,
     y: 0,
-    z: 138,
+    z: 414,
     worldPickup: true,
     summary: 'دفتر بالٍ يروي كيف اختفت القوافل التجارية المتجهة نحو العاصمة تسوكيشيرو.',
   },
@@ -590,9 +590,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'وادي تاكيهارا',
     hint: 'وسط غابة الخيزران الكثيفة في تاكيهارا.',
     loreId: 'lore_bamboo',
-    x: -72,
+    x: -216,
     y: 0,
-    z: 62,
+    z: 186,
     worldPickup: true,
     summary: 'لوح خشبي محفور عليه عهد مبارز الخيزران بحراسة الممر الضيق.',
   },
@@ -602,9 +602,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'براري ميزوناري',
     hint: 'قرب الجسر الأوسط فوق وادي ميزوناري.',
     loreId: 'lore_east_scouts',
-    x: 24,
+    x: 72,
     y: 0,
-    z: 58,
+    z: 174,
     worldPickup: true,
     summary: 'مذكرات توثق انتشار الأشباح والذئاب في غابات السرو بين الحصن والقرية.',
   },
@@ -614,9 +614,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'معبد كاسومي',
     hint: 'عند شرفة الشلالات خلف باغودا كاسومي.',
     loreId: 'lore_moon_temple',
-    x: 118,
+    x: 354,
     y: 3.0,
-    z: -48,
+    z: -144,
     worldPickup: true,
     summary: 'نقش حجري يروي قصة جرس كاسومي الفضي وتطهير مياه الجبل المقدسة.',
   },
@@ -626,9 +626,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'حي كاغاريبي',
     hint: 'بين الأنقاض المحترقة وسط حي كاغاريبي.',
     loreId: 'lore_miko',
-    x: -64,
+    x: -192,
     y: 0,
-    z: -44,
+    z: -138,
     worldPickup: true,
     summary: 'رسالة مطوية داخل وشاح ممزق: «لم أُختطف يا هانا، جئت أستعيد قلادة أمي من رماد بيتنا».',
   },
@@ -638,9 +638,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'حي كاغاريبي',
     hint: 'قرب برج الرماد الشمالي في حي كاغاريبي.',
     loreId: 'lore_guard_ledger',
-    x: -82,
+    x: -246,
     y: 0,
-    z: -70,
+    z: -210,
     worldPickup: true,
     summary: 'قائمة أوامر قائد الحرس رايدن بإشعال الحي وإغلاق طرق الإمداد.',
   },
@@ -650,9 +650,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'حصن تيتسوموري',
     hint: 'في ساحة التدريب العليا داخل حصن تيتسوموري.',
     loreId: 'lore_monks_cliff',
-    x: 126,
+    x: 378,
     y: 3.2,
-    z: 42,
+    z: 126,
     worldPickup: true,
     summary: 'مخطوطة تشرح كيف صاغ الحدّادون والرهبان الذراع الاصطناعية لقتال لعنة المملكة.',
   },
@@ -662,9 +662,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'براري ميزوناري',
     hint: 'عند دائرة السرو الحجرية في غرب ميزوناري.',
     loreId: 'lore_goro',
-    x: -14,
+    x: -42,
     y: 0,
-    z: 26,
+    z: 78,
     worldPickup: true,
     summary: 'نحت خشن على جذع سرو ضخم يروي قصة الحطاب غورو قبل أن يسلب الضباب عقله.',
   },
@@ -674,9 +674,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'حصن تيتسوموري',
     hint: 'عند البوابة الغربية لحصن تيتسوموري.',
     loreId: 'lore_takeda',
-    x: 78,
+    x: 234,
     y: 0,
-    z: 46,
+    z: 138,
     worldPickup: true,
     summary: 'رسالة كُسِر ختمها: «حين رفضت حرق حي كاغاريبي، طردوني خارج أسوار تيتسوموري».',
   },
@@ -688,7 +688,7 @@ export const STORY_ITEMS: StoryItemDef[] = [
     loreId: 'lore_kage_fall',
     x: 0,
     y: 3.6,
-    z: -272,
+    z: -816,
     worldPickup: false,
     summary: 'خوذة متصدعة تتوهج بوهج قاتم؛ دليل ميثاق الشوغون مع دم التنين الأسود.',
   },
@@ -698,9 +698,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'وادي تاكيهارا',
     hint: 'عند الأطلال الحجرية شمال غرب وادي تاكيهارا.',
     loreId: 'lore_bamboo_shrine',
-    x: -102,
+    x: -306,
     y: 0,
-    z: 40,
+    z: 120,
     worldPickup: true,
     summary: 'لوح يشمي قديم يكشف تاريخ مدرسة السيفين التي ازدهرت بين أشجار الخيزران.',
   },
@@ -710,9 +710,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'قمم يوكيتسومي',
     hint: 'في القرية الجبلية المعزولة بقمم يوكيتسومي.',
     loreId: 'lore_tsune_blueprint',
-    x: 136,
+    x: 408,
     y: 7.0,
-    z: -148,
+    z: -444,
     worldPickup: true,
     summary: 'رسوم هندسية توثّق أسرار بناء الحصون والذراع الميكانيكية فوق المرتفعات الثلجية.',
   },
@@ -722,9 +722,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'أعماق كوكوين',
     hint: 'في قاعة الدفن الملكية العميقة تحت الأرض.',
     loreId: 'lore_kage_crypt',
-    x: -42,
+    x: -126,
     y: -3.0,
-    z: -168,
+    z: -504,
     worldPickup: true,
     summary: 'نقش قديم يكشف كيف خُتمت السراديب الملكية تحت العاصمة لحماية إرث الأباطرة.',
   },
@@ -734,9 +734,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'ساحل ناميكاغي',
     hint: 'عند الجزيرة الصخرية غرب مرفأ ناميكاغي.',
     loreId: 'lore_sunken_tunnel',
-    x: -182,
+    x: -564,
     y: 0.8,
-    z: 74,
+    z: 324,
     worldPickup: true,
     summary: 'لوح حجري يروي حكاية الكهف الساحلي الذي يربط بحر ناميكاغي بمجاري كاغاريبي.',
   },
@@ -746,9 +746,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'إمارة تسوكيشيرو',
     hint: 'في الجناح الإداري الشرقي لإمارة تسوكيشيرو.',
     loreId: 'lore_goro_roots',
-    x: 82,
+    x: 246,
     y: 1.6,
-    z: -242,
+    z: -726,
     worldPickup: true,
     summary: 'ختم إمبراطوري قديم يثبت أن تسوكيشيرو كانت عاصمة السلم قبل صعود الظلال.',
   },
@@ -758,9 +758,9 @@ export const STORY_ITEMS: StoryItemDef[] = [
     region: 'ساحل ناميكاغي',
     hint: 'داخل كهف المد شمال ساحل ناميكاغي.',
     loreId: 'lore_sunken_grotto',
-    x: -136,
+    x: -408,
     y: 0,
-    z: -14,
+    z: -42,
     worldPickup: true,
     summary: 'وثيقة مهربي البحر توضح فتح بوابة المجاري المؤدية إلى حي كاغاريبي.',
   },
@@ -1329,13 +1329,13 @@ export const QUESTS: Record<string, QuestDef> = {
       { title: 'القرار الأخير', desc: 'عُد إلى الراهب إنشين في قرية أوكيبا لحسم مصير المملكة.' },
     ],
     goal: (sv) => {
-      if (sv.boss) return ['عُد إلى الراهب إنشين في قرية أوكيبا', -5, 142, true];
-      if (sv.arr) return ['اهزم الشوغون كاغي في القصر الإمبراطوري', 0, -270];
+      if (sv.boss) return ['عُد إلى الراهب إنشين في قرية أوكيبا', -15, 426, true];
+      if (sv.arr) return ['اهزم الشوغون كاغي في القصر الإمبراطوري', 0, -810];
       const sealCount = countRegionalSeals(sv.keys || []);
       if (sealCount < MAIN_BOSS_REQUIRED_SEALS && !sv.keys.includes('opened_tsukishiro_seal_gate')) {
-        return [`اهزم زعماء الأقاليم لجمع أختام القصر (${sealCount}/${MAIN_BOSS_REQUIRED_SEALS})`, 0, -250];
+        return [`اهزم زعماء الأقاليم لجمع أختام القصر (${sealCount}/${MAIN_BOSS_REQUIRED_SEALS})`, 0, -750];
       }
-      return ['توجّه إلى القصر الإمبراطوري في تسوكيشيرو وكسر ختم التنين', 0, -252];
+      return ['توجّه إلى القصر الإمبراطوري في تسوكيشيرو وكسر ختم التنين', 0, -756];
     },
   },
   ruins: {
@@ -1346,14 +1346,14 @@ export const QUESTS: Record<string, QuestDef> = {
     summary: 'انطلقت أخت هانا «ميكو» إلى حي كاغاريبي المحترق ولم تعد. ابحث عنها أو عن وشاحها وسط الأنقاض.',
     stages: [
       { title: 'تتبع الأثر', desc: 'اتجه شمالًا نحو حي كاغاريبي المحترق.' },
-      { title: 'لقاء ميكو أو الوشاح', desc: 'اعثر على ميكو وسط الرماد (-64، -46) واختر مصيرها.' },
+      { title: 'لقاء ميكو أو الوشاح', desc: 'اعثر على ميكو وسط الرماد (-192، -138) واختر مصيرها.' },
       { title: 'إبلاغ هانا', desc: 'عُد إلى هانا في قرية أوكيبا.' },
     ],
     goal: (sv) => {
       if (sv.choices.ruins === 'return_miko' || sv.choices.ruins === 'stay_miko' || sv.found) {
-        return ['عُد إلى هانا في قرية أوكيبا', -10, 138, true];
+        return ['عُد إلى هانا في قرية أوكيبا', -30, 414, true];
       }
-      return ['ابحث عن ميكو في حي كاغاريبي المحترق', -64, -46];
+      return ['ابحث عن ميكو في حي كاغاريبي المحترق', -192, -138];
     },
   },
   moon_bell: {
@@ -1363,15 +1363,15 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'معبد كاسومي',
     summary: 'تطلب الراهبة أيامي استعادة سر جرس كاسومي من الراهب الساقط جينكاي في التلال الصاعدة.',
     stages: [
-      { title: 'لوح المعبد', desc: 'تفقّد لوح معبد كاسومي المكسور عند الشلال (118، -48).' },
+      { title: 'لوح المعبد', desc: 'تفقّد لوح معبد كاسومي المكسور عند الشلال (354، -144).' },
       { title: 'سقوط جينكاي', desc: 'اهزم الراهب الساقط جينكاي فوق شرفة المعبد.' },
       { title: 'اختيار المصير', desc: 'عُد إلى أيامي لاختيار مصير الجرس المقدس.' },
     ],
     goal: (sv) => {
       const stage = sv.qStage.moon_bell || 1;
-      if (sv.claimed.includes('mnk')) return ['عُد إلى الراهبة أيامي في معبد كاسومي', 96, -48, true];
-      if (stage >= 2 || sv.storyItems.includes('moon_tablet')) return ['اهزم الراهب الساقط جينكاي', 64, -12];
-      return ['تفقّد اللوح المكسور خلف معبد كاسومي', 118, -48];
+      if (sv.claimed.includes('mnk')) return ['عُد إلى الراهبة أيامي في معبد كاسومي', 288, -144, true];
+      if (stage >= 2 || sv.storyItems.includes('moon_tablet')) return ['اهزم الراهب الساقط جينكاي', 192, -36];
+      return ['تفقّد اللوح المكسور خلف معبد كاسومي', 354, -144];
     },
   },
   giant_hunt: {
@@ -1381,14 +1381,14 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'وادي تاكيهارا ← براري ميزوناري',
     summary: 'يطلب الصياد كينجي اكتشاف ما أصاب الحطّاب العملاق غورو ووضع حد لمعاناته في براري ميزوناري.',
     stages: [
-      { title: 'أثر العملاق', desc: 'تفقّد نقش العملاق غورو (-14، 26) في غرب ميزوناري.' },
+      { title: 'أثر العملاق', desc: 'تفقّد نقش العملاق غورو (-42، 78) في غرب ميزوناري.' },
       { title: 'معركة العملاق', desc: 'اهزم العملاق غورو في الدائرة الحجرية.' },
       { title: 'التكريم أو العتاد', desc: 'عُد إلى الصياد كينجي في وادي تاكيهارا.' },
     ],
     goal: (sv) => {
-      if (sv.oni) return ['عُد إلى الصياد كينجي في وادي تاكيهارا', -62, 96, true];
-      if (sv.storyItems.includes('goro_carving') || sv.seen.includes('mizunari_wilds')) return ['اهزم العملاق غورو في براري ميزوناري', -28, 22];
-      return ['ابحث عن نقش غورو في غرب براري ميزوناري', -14, 26];
+      if (sv.oni) return ['عُد إلى الصياد كينجي في وادي تاكيهارا', -186, 288, true];
+      if (sv.storyItems.includes('goro_carving') || sv.seen.includes('mizunari_wilds')) return ['اهزم العملاق غورو في براري ميزوناري', -84, 84];
+      return ['ابحث عن نقش غورو في غرب براري ميزوناري', -42, 78];
     },
   },
   spy_network: {
@@ -1398,16 +1398,16 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'حي كاغاريبي ← حصن تيتسوموري',
     summary: 'كشف خيانة قائد الحرس رايدن في حي كاغاريبي وتسليم الوثائق إلى ساداو أو تاكيدا.',
     stages: [
-      { title: 'سرقة السجل', desc: 'التقط «سجل الحرس السري» شمال حي كاغاريبي (-82، -70).' },
-      { title: 'إسقاط رايدن', desc: 'اهزم قائد الحرس رايدن (-66، -24).' },
-      { title: 'تسليم الوثائق', desc: 'سلّم السجل إلى ساداو (-18، -56) أو إلى تاكيدا (70، 42).' },
+      { title: 'سرقة السجل', desc: 'التقط «سجل الحرس السري» شمال حي كاغاريبي (-246، -210).' },
+      { title: 'إسقاط رايدن', desc: 'اهزم قائد الحرس رايدن (-198، -72).' },
+      { title: 'تسليم الوثائق', desc: 'سلّم السجل إلى ساداو (-54، -168) أو إلى تاكيدا (210، 126).' },
     ],
     goal: (sv) => {
       if (sv.storyItems.includes('guard_ledger') && sv.claimed.includes('cap')) {
-        return ['سلّم السجل إلى ساداو أو تاكيدا الجريح', -18, -56, true];
+        return ['سلّم السجل إلى ساداو أو تاكيدا الجريح', -54, -168, true];
       }
-      if (sv.storyItems.includes('guard_ledger')) return ['اهزم قائد الحرس رايدن', -66, -24];
-      return ['احصل على سجل الحرس السري شمال حي كاغاريبي', -82, -70];
+      if (sv.storyItems.includes('guard_ledger')) return ['اهزم قائد الحرس رايدن', -198, -72];
+      return ['احصل على سجل الحرس السري شمال حي كاغاريبي', -246, -210];
     },
   },
   blade: {
@@ -1418,12 +1418,12 @@ export const QUESTS: Record<string, QuestDef> = {
     summary: 'يطارد الكشّاف رين أخبار مبارز وادي تاكيهارا ذي السيفين، وتتنوع المكافأة حسب أسلوب قتالك.',
     stages: [
       { title: 'آثار تاكيهارا', desc: 'ادخل غابة الخيزران في وادي تاكيهارا.' },
-      { title: 'حسم النزال', desc: 'اهزم ذا السيفين في وادي تاكيهارا (-82، 62).' },
+      { title: 'حسم النزال', desc: 'اهزم ذا السيفين في وادي تاكيهارا (-228، 204).' },
       { title: 'تقرير الكشّاف', desc: 'عُد إلى الكشّاف رين في براري ميزوناري.' },
     ],
     goal: (sv) => {
-      if ((sv.kills.dual || 0) > (sv.dualBase || 0)) return ['عُد إلى الكشّاف رين', 22, 74, true];
-      return ['اهزم ذا السيفين في وادي تاكيهارا', -82, 62];
+      if ((sv.kills.dual || 0) > (sv.dualBase || 0)) return ['عُد إلى الكشّاف رين', 66, 222, true];
+      return ['اهزم ذا السيفين في وادي تاكيهارا', -228, 204];
     },
   },
   gate: {
@@ -1433,10 +1433,10 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'حصن تيتسوموري',
     summary: 'يريد الجندي المنشق تاكيدا فتح البوابة الداخلية لحصن تيتسوموري لتسهيل المرور عبر المتاريس.',
     stages: [
-      { title: 'فتح المزلاج', desc: 'التف داخل الساحة الداخلية لحصن تيتسوموري وافتح البوابة (114، 38).' },
-      { title: 'تبشير تاكيدا', desc: 'عُد إلى تاكيدا الجريح عند مدخل الحصن (70، 42).' },
+      { title: 'فتح المزلاج', desc: 'التف داخل الساحة الداخلية لحصن تيتسوموري وافتح البوابة (336، 114).' },
+      { title: 'تبشير تاكيدا', desc: 'عُد إلى تاكيدا الجريح عند مدخل الحصن (210، 126).' },
     ],
-    goal: (sv) => (sv.door ? ['أخبر تاكيدا بأن بوابة الحصن الداخلية فُتحت', 70, 42, true] : ['افتح البوابة الداخلية لحصن تيتسوموري من الداخل', 114, 38]),
+    goal: (sv) => (sv.door ? ['أخبر تاكيدا بأن بوابة الحصن الداخلية فُتحت', 210, 126, true] : ['افتح البوابة الداخلية لحصن تيتسوموري من الداخل', 336, 114]),
   },
   sovereign_seals: {
     id: 'sovereign_seals',
@@ -1447,17 +1447,17 @@ export const QUESTS: Record<string, QuestDef> = {
     summary: `اجمع ${MAIN_BOSS_REQUIRED_SEALS} أختام من زعماء الأقاليم الرئيسيين لكسر الحاجز القرمزي أمام قصر تسوكيشيرو.`,
     stages: [
       { title: 'مواجهة زعماء الأقاليم', desc: 'اهزم الزعماء الرئيسيين في الأقاليم المحيطة لانتزاع أختامهم.' },
-      { title: 'كسر الحاجز القرمزي', desc: 'تقدّم إلى بوابة القصر في تسوكيشيرو (-250) وحطّم حاجز التنين.' },
+      { title: 'كسر الحاجز القرمزي', desc: 'تقدّم إلى بوابة القصر في تسوكيشيرو (-750) وحطّم حاجز التنين.' },
     ],
     goal: (sv) => {
       const seals = countRegionalSeals(sv.keys || []);
       if (sv.keys.includes('opened_tsukishiro_seal_gate') || sv.boss) {
-        return ['انفتح طريق القصر الإمبراطوري في تسوكيشيرو', 0, -270, true];
+        return ['انفتح طريق القصر الإمبراطوري في تسوكيشيرو', 0, -810, true];
       }
       if (seals >= MAIN_BOSS_REQUIRED_SEALS) {
-        return ['توجّه إلى حاجز تسوكيشيرو لكسر ختم التنين', 0, -252, true];
+        return ['توجّه إلى حاجز تسوكيشيرو لكسر ختم التنين', 0, -756, true];
       }
-      return [`اجمع أختام زعماء الأقاليم (${seals}/${MAIN_BOSS_REQUIRED_SEALS})`, 0, -250];
+      return [`اجمع أختام زعماء الأقاليم (${seals}/${MAIN_BOSS_REQUIRED_SEALS})`, 0, -750];
     },
   },
   dragon_truth: {
@@ -1483,12 +1483,12 @@ export const QUESTS: Record<string, QuestDef> = {
       if (missing.length > 0) {
         const [missId, label] = missing[0];
         const it = STORY_ITEMS.find((s) => s.id === missId);
-        return [`ابحث عن ${label} (${tabs}/3)`, it ? it.x : -42, it ? it.z : -168];
+        return [`ابحث عن ${label} (${tabs}/3)`, it ? it.x : -126, it ? it.z : -504];
       }
-      if (!sv.bellPurify) return ['طهّر جرس معبد كاسومي مع الراهبة أيامي', 96, -48];
-      if (seals < 5) return [`اجمع المزيد من أختام الأقاليم (${seals}/5)`, 0, -250];
-      if (!sv.boss) return ['اهزم الشوغون كاغي في تسوكيشيرو', 0, -270];
-      return ['عُد إلى إنشين لاختيار النهاية الحقيقية', -5, 142, true];
+      if (!sv.bellPurify) return ['طهّر جرس معبد كاسومي مع الراهبة أيامي', 288, -144];
+      if (seals < 5) return [`اجمع المزيد من أختام الأقاليم (${seals}/5)`, 0, -750];
+      if (!sv.boss) return ['اهزم الشوغون كاغي في تسوكيشيرو', 0, -810];
+      return ['عُد إلى إنشين لاختيار النهاية الحقيقية', -15, 426, true];
     },
   },
   citadel_oath: {
@@ -1503,14 +1503,14 @@ export const QUESTS: Record<string, QuestDef> = {
     ],
     goal: (sv) => {
       const leaders: [string, string, number, number][] = [
-        ['mb_gate', 'كورين (أوكيبا)', 12, 134],
-        ['mb_east', 'نوبورو (ميزوناري)', 34, 48],
-        ['mb_north', 'هاراد (يوكيتسومي)', 104, -142],
-        ['cap', 'رايدن (كاغاريبي)', -66, -24],
+        ['mb_gate', 'كورين (أوكيبا)', 36, 402],
+        ['mb_east', 'نوبورو (ميزوناري)', 102, 144],
+        ['mb_north', 'هاراد (يوكيتسومي)', 312, -426],
+        ['cap', 'رايدن (كاغاريبي)', -198, -72],
       ];
       const remaining = leaders.filter(([id]) => !sv.claimed.includes(id));
       const count = leaders.length - remaining.length;
-      if (count >= 3) return ['أبلغ تاكيدا أو تسونه بتأمين الممرات', 70, 42, true];
+      if (count >= 3) return ['أبلغ تاكيدا أو تسونه بتأمين الممرات', 210, 126, true];
       const [, name, lx, lz] = remaining[0];
       return [`أسقط قادة الحامية (${count}/3) · التالي: ${name}`, lx, lz];
     },
@@ -1522,20 +1522,20 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'وادي تاكيهارا ← براري ميزوناري',
     summary: 'استكشف براري ميزوناري واعثر على نقش العملاق غورو أو أسقط دب السرو/غورو لتنال الفأس المحمّل من كينجي.',
     stages: [
-      { title: 'آثار براري ميزوناري', desc: 'ادخل براري ميزوناري (-28، 22) وابحث عن نقش الحطّاب غورو (-14، 26).' },
+      { title: 'آثار براري ميزوناري', desc: 'ادخل براري ميزوناري (-84، 84) وابحث عن نقش الحطّاب غورو (-42، 78).' },
       { title: 'اختبار القوة', desc: 'اهزم العملاق غورو أو دب السرو أو 3 أعداء لإثبات قدرتك على حمل الفأس الثقيل.' },
-      { title: 'استلام الفأس المحمّل', desc: 'عُد إلى الصياد كينجي في وادي تاكيهارا (-62، 96) لاستلام الفأس المحمّل.' },
+      { title: 'استلام الفأس المحمّل', desc: 'عُد إلى الصياد كينجي في وادي تاكيهارا (-186، 288) لاستلام الفأس المحمّل.' },
     ],
     goal: (sv) => {
       const hasMark = sv.storyItems?.includes('goro_carving') || sv.oni || sv.claimed.includes('mb_mizunari_boar');
       const totalKills = Object.values(sv.kills || {}).reduce((a, b) => a + (Number(b) || 0), 0);
       const proved = sv.oni || sv.claimed.includes('mb_mizunari_boar') || totalKills >= 3;
       if (sv.seen.includes('mizunari_wilds') && hasMark && proved) {
-        return ['عُد إلى الصياد كينجي في وادي تاكيهارا لاستلام الفأس المحمّل', -62, 96, true];
+        return ['عُد إلى الصياد كينجي في وادي تاكيهارا لاستلام الفأس المحمّل', -186, 288, true];
       }
-      if (!sv.seen.includes('mizunari_wilds')) return ['استكشف براري ميزوناري', -14, 26];
-      if (!hasMark) return ['اعثر على نقش غورو في براري ميزوناري', -14, 26];
-      return ['أثبت قوتك في ميزوناري (غورو أو دب السرو أو 3 أعداء)', -28, 22];
+      if (!sv.seen.includes('mizunari_wilds')) return ['استكشف براري ميزوناري', -42, 78];
+      if (!hasMark) return ['اعثر على نقش غورو في براري ميزوناري', -42, 78];
+      return ['أثبت قوتك في ميزوناري (غورو أو دب السرو أو 3 أعداء)', -84, 84];
     },
   },
   tool_raven: {
@@ -1545,9 +1545,9 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'براري ميزوناري ← وادي تاكيهارا',
     summary: 'ادخل وادي تاكيهارا وتفوّق على مبارزي الظل هناك ليكشف لك الكشّاف رين سرّ ريشة غراب الضباب.',
     stages: [
-      { title: 'مراقبة الوادي', desc: 'استكشف وادي تاكيهارا غرب براري ميزوناري (-82، 62).' },
+      { title: 'مراقبة الوادي', desc: 'استكشف وادي تاكيهارا غرب براري ميزوناري (-186، 384).' },
       { title: 'صمت الريش', desc: 'اهزم هوتارو أو حارس الخيزران أو مبارزاً بسيفين لإثبات رشاقتك.' },
-      { title: 'استلام غراب الضباب', desc: 'عُد إلى الكشّاف رين في براري ميزوناري (22، 74) لاستلام غراب الضباب.' },
+      { title: 'استلام غراب الضباب', desc: 'عُد إلى الكشّاف رين في براري ميزوناري (66، 222) لاستلام غراب الضباب.' },
     ],
     goal: (sv) => {
       const done =
@@ -1555,10 +1555,10 @@ export const QUESTS: Record<string, QuestDef> = {
         sv.claimed.includes('mb_bamboo') ||
         (sv.kills?.dual || 0) >= 1;
       if (sv.seen.includes('takehara_basin') && done) {
-        return ['عُد إلى الكشّاف رين لاستلام غراب الضباب', 22, 74, true];
+        return ['عُد إلى الكشّاف رين لاستلام غراب الضباب', 66, 222, true];
       }
-      if (!sv.seen.includes('takehara_basin')) return ['استكشف وادي تاكيهارا', -62, 128];
-      return ['اهزم هوتارو أو مبارزاً بسيفين في تاكيهارا', -62, 128];
+      if (!sv.seen.includes('takehara_basin')) return ['استكشف وادي تاكيهارا', -186, 384];
+      return ['اهزم هوتارو أو مبارزاً بسيفين في تاكيهارا', -186, 384];
     },
   },
   tool_sabimaru: {
@@ -1568,9 +1568,9 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'حي كاغاريبي المحترق',
     summary: 'تسلّل إلى حي كاغاريبي لاستعادة سجل الحرس السري وإسقاط رايدن أو كاجيرا مقابل نصل سابيمارو المسموم.',
     stages: [
-      { title: 'أطلال كاغاريبي', desc: 'تسلّل إلى حي كاغاريبي واستعد سجل الحرس السري (-82، -70).' },
+      { title: 'أطلال كاغاريبي', desc: 'تسلّل إلى حي كاغاريبي واستعد سجل الحرس السري (-246، -210).' },
       { title: 'تصفية الرقيب', desc: 'أسقط قائد الحرس رايدن أو كاجيرا مشعل الرماد أو أفعى سامّة.' },
-      { title: 'استلام سابيمارو', desc: 'عُد إلى المنبوذ ساداو شرق حي كاغاريبي (-18، -56) لاستلام سابيمارو.' },
+      { title: 'استلام سابيمارو', desc: 'عُد إلى المنبوذ ساداو شرق حي كاغاريبي (-54، -168) لاستلام سابيمارو.' },
     ],
     goal: (sv) => {
       const hasLedger = Boolean(sv.storyItems?.includes('guard_ledger'));
@@ -1579,11 +1579,11 @@ export const QUESTS: Record<string, QuestDef> = {
         sv.claimed.includes('mb_kagaribi_pyro') ||
         (sv.kills?.venom_viper || 0) >= 1;
       if (sv.seen.includes('kagaribi_district') && hasLedger && foeDown) {
-        return ['عُد إلى المنبوذ ساداو لاستلام سابيمارو', -18, -56, true];
+        return ['عُد إلى المنبوذ ساداو لاستلام سابيمارو', -54, -168, true];
       }
-      if (!hasLedger) return ['استعد سجل الحرس السري شمال حي كاغاريبي', -82, -70];
-      if (!sv.claimed.includes('cap')) return ['أسقط قائد الحرس رايدن في حي كاغاريبي', -66, -24];
-      return ['أسقط كاجيرا مشعل الرماد في حي كاغاريبي', -110, -64];
+      if (!hasLedger) return ['استعد سجل الحرس السري شمال حي كاغاريبي', -246, -210];
+      if (!sv.claimed.includes('cap')) return ['أسقط قائد الحرس رايدن في حي كاغاريبي', -198, -72];
+      return ['أسقط كاجيرا مشعل الرماد في حي كاغاريبي', -330, -192];
     },
   },
   tool_spear: {
@@ -1593,9 +1593,9 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'حصن تيتسوموري',
     summary: 'افتح البوابة الداخلية لحصن تيتسوموري وأسقط أحد قادته أو رمّاحيه لاستعادة الرمح المحمّل.',
     stages: [
-      { title: 'اختراق المتراس', desc: 'افتح البوابة الداخلية لحصن تيتسوموري من الداخل (114، 38).' },
+      { title: 'اختراق المتراس', desc: 'افتح البوابة الداخلية لحصن تيتسوموري من الداخل (336، 114).' },
       { title: 'استعادة الرمح', desc: 'اهزم أحد قادة الحصن أو اثنين من حاملي الرماح.' },
-      { title: 'استلام الرمح المحمّل', desc: 'عُد إلى تاكيدا الجريح (70، 42) لاستلام الرمح المحمّل.' },
+      { title: 'استلام الرمح المحمّل', desc: 'عُد إلى تاكيدا الجريح (210، 126) لاستلام الرمح المحمّل.' },
     ],
     goal: (sv) => {
       const foeDown =
@@ -1604,10 +1604,10 @@ export const QUESTS: Record<string, QuestDef> = {
         sv.claimed.includes('mb_tetsumori_cannon') ||
         (sv.kills?.spear || 0) >= 2;
       if (sv.door && foeDown) {
-        return ['عُد إلى تاكيدا الجريح لاستلام الرمح المحمّل', 70, 42, true];
+        return ['عُد إلى تاكيدا الجريح لاستلام الرمح المحمّل', 210, 126, true];
       }
-      if (!sv.door) return ['افتح البوابة الداخلية لحصن تيتسوموري', 114, 38];
-      return ['اهزم قائد الحصن أو اثنين من الرمّاحين', 92, 48];
+      if (!sv.door) return ['افتح البوابة الداخلية لحصن تيتسوموري', 336, 114];
+      return ['اهزم قائد الحصن أو اثنين من الرمّاحين', 276, 144];
     },
   },
   tool_abduction: {
@@ -1617,7 +1617,7 @@ export const QUESTS: Record<string, QuestDef> = {
     region: 'قمم يوكيتسومي الجليدية',
     summary: 'اصعد إلى قمم يوكيتسومي وأثبت صفاء روحك بهزيمة أحد حراس القمم أو الراهب جينكاي لتنال أداة الاختطاف الإلهي.',
     stages: [
-      { title: 'رحلة القمم البيضاء', desc: 'اعبر الجسور الجليدية نحو قمم يوكيتسومي (128، -148).' },
+      { title: 'رحلة القمم البيضاء', desc: 'اعبر الجسور الجليدية نحو قمم يوكيتسومي (384، -444).' },
       { title: 'إسكات حارس العاصفة', desc: 'اهزم تينغو القمم البيضاء أو فارس الصقيع أو الراهب جينكاي.' },
       { title: 'استلام الاختطاف الإلهي', desc: 'عُد إلى الناسك هاروكي في يوكيتسومي لاستلام مروحة الاختطاف الإلهي.' },
     ],
@@ -1627,12 +1627,12 @@ export const QUESTS: Record<string, QuestDef> = {
         sv.claimed.includes('mb_yukitsume_frost') ||
         sv.claimed.includes('mnk');
       if (sv.seen.includes('yukitsume_peaks') && foeDown) {
-        return ['عُد إلى الناسك هاروكي لاستلام الاختطاف الإلهي', 128, -148, true];
+        return ['عُد إلى الناسك هاروكي لاستلام الاختطاف الإلهي', 384, -444, true];
       }
-      if (!sv.seen.includes('yukitsume_peaks')) return ['اصعد إلى قمم يوكيتسومي الجليدية', 128, -148];
-      if (!sv.claimed.includes('mb_yukitsume_frost')) return ['اهزم فارس الصقيع هيوغا في قمم يوكيتسومي', 86, -164];
-      if (!sv.claimed.includes('mb_yukitsume_tengu')) return ['اهزم تينغو القمم سويجين في قمم يوكيتسومي', 158, -156];
-      return ['اهزم الراهب الساقط جينكاي في معبد كاسومي', 64, -12];
+      if (!sv.seen.includes('yukitsume_peaks')) return ['اصعد إلى قمم يوكيتسومي الجليدية', 384, -444];
+      if (!sv.claimed.includes('mb_yukitsume_frost')) return ['اهزم فارس الصقيع هيوغا في قمم يوكيتسومي', 258, -492];
+      if (!sv.claimed.includes('mb_yukitsume_tengu')) return ['اهزم تينغو القمم سويجين في قمم يوكيتسومي', 474, -468];
+      return ['اهزم الراهب الساقط جينكاي في معبد كاسومي', 192, -36];
     },
   },
 };
@@ -1680,8 +1680,8 @@ export const NPCS: NpcDef[] = [
     role: 'حارس بوابة التوريي الأولى',
     story: 'راهب مسن نجا من تطهير المعابد؛ يعيش عند البوابة الجنوبية ليحذّر العابرين من لعنة القلعة ويحفظ توازن الأختام.',
     q: 'main',
-    x: -5,
-    z: 142,
+    x: -15,
+    z: 426,
     c: 0x8a4a1a,
     sit: 1,
     loreId: 'char_enshin',
@@ -1717,8 +1717,8 @@ export const NPCS: NpcDef[] = [
     role: 'ناجية من قرية أوكيبا',
     story: 'تعيش في قرية أوكيبا وتراقب الطريق الشمالي ليل نهار بانتظار عودة أختها الصغرى ميكو من حي كاغاريبي المحترق.',
     q: 'ruins',
-    x: -10,
-    z: 138,
+    x: -30,
+    z: 414,
     c: 0x3a5a6a,
     walk: 2.5,
     loreId: 'char_hana_miko',
@@ -1750,8 +1750,8 @@ export const NPCS: NpcDef[] = [
     n: 'التاجر جيمبي',
     role: 'تاجر الإمدادات في أوكيبا',
     story: 'بائع متجول علق في أوكيبا منذ إغلاق طرق تسوكيشيرو؛ يجمع البضائع النادرة ويبيعها مقابل عملة Sen.',
-    x: 10,
-    z: 124,
+    x: 30,
+    z: 372,
     c: 0x5a4a2a,
     shop: 1,
     hi: 'بضاعة جيدة لمن يجرؤ على عبور غابات ميزوناري أو خوض الساحل الغربي.',
@@ -1778,8 +1778,8 @@ export const NPCS: NpcDef[] = [
     role: 'كشّاف براري ميزوناري',
     story: 'مراقب صامت يتابع تحركات الدوريات بين غابة السرو ووادي تاكيهارا.',
     q: 'blade',
-    x: 22,
-    z: 74,
+    x: 66,
+    z: 222,
     c: 0x2f4a30,
     look: 1,
     hi: 'أراقب ممرات السرو. احذر الجسور فوق الوادي فالرمّاح والذئاب قريبة.',
@@ -1808,8 +1808,8 @@ export const NPCS: NpcDef[] = [
     role: 'جندي منشق عن حصن تيتسوموري',
     story: 'أحد قادة حامية تيتسوموري؛ أصيب حين رفض حرق حي كاغاريبي ووقف عند أطراف الحصن.',
     q: 'gate',
-    x: 70,
-    z: 42,
+    x: 210,
+    z: 126,
     c: 0x4a2626,
     sit: 1,
     loreId: 'char_sadao_takeda',
@@ -1841,8 +1841,8 @@ export const NPCS: NpcDef[] = [
     n: 'العطّارة يوكي',
     role: 'عالمة الأعشاب في معبد كاسومي',
     story: 'تقيم عند سفح درجات معبد كاسومي لدراسة الأعشاب الجبلية وعلاج تعفّن التنين.',
-    x: 54,
-    z: -18,
+    x: 162,
+    z: -54,
     c: 0x6a3a5a,
     shop: 'yuki',
     hi: 'أعشابي تنقذ الأرواح وتبدد ثقل السلاح قبل صعود شلالات كاسومي.',
@@ -1867,8 +1867,8 @@ export const NPCS: NpcDef[] = [
     n: 'الحدّاد تسونه',
     role: 'صانع الذراع الاصطناعية',
     story: 'حدّاد ماهر اتخذ زاوية الحدادة داخل حصن تيتسوموري؛ هو من صاغ أجزاء الذراع الاصطناعية.',
-    x: 86,
-    z: 68,
+    x: 258,
+    z: 204,
     c: 0x3a3a40,
     shop: 'smith',
     hi: 'هات المواد النادرة: فولاذ القمر وكهرمان التنين وجوهر القمر لتصل أدواتك وسيفك للقمة.',
@@ -1901,9 +1901,9 @@ export const NPCS: NpcDef[] = [
     role: 'حارسة معبد كاسومي الصامتة',
     story: 'تقف عند شرفة الشلالات في معبد كاسومي منذ سقوط الراهب جينكاي، وتحرس طقوس الجرس الفضي.',
     q: 'moon_bell',
-    x: 96,
+    x: 288,
     y: 3.0,
-    z: -48,
+    z: -144,
     c: 0x2c4b5c,
     sit: 1,
     loreId: 'char_ayame',
@@ -1938,8 +1938,8 @@ export const NPCS: NpcDef[] = [
     role: 'صياد وادي تاكيهارا',
     story: 'عرف العملاق غورو يوم كان حطابًا طيبًا؛ نجا من غضبته في غابة السرو ويسكن تخوم تاكيهارا.',
     q: 'giant_hunt',
-    x: -62,
-    z: 96,
+    x: -186,
+    z: 288,
     c: 0x4b5332,
     look: 1,
     loreId: 'char_kenji',
@@ -1973,8 +1973,8 @@ export const NPCS: NpcDef[] = [
     n: 'ميكو (أخت هانا)',
     role: 'الناجية المختبئة في كاغاريبي',
     story: 'لم تُختطف كما ظنت هانا؛ بل بقيت بين رماد بيتها في حي كاغاريبي تحرس ذكرى والديها.',
-    x: -64,
-    z: -46,
+    x: -192,
+    z: -138,
     c: 0x4f687a,
     sit: 1,
     loreId: 'char_hana_miko',
@@ -2002,8 +2002,8 @@ export const NPCS: NpcDef[] = [
     role: 'جاسوس سابق ضد الحرس الأحمر',
     story: 'يختبئ شرق حي كاغاريبي المحترق قرب مدخل القناة القديمة ويجمع الأدلة على جرائم الحرس.',
     q: 'spy_network',
-    x: -18,
-    z: -56,
+    x: -54,
+    z: -168,
     c: 0x3b2c3d,
     look: 1,
     loreId: 'char_sadao_takeda',
@@ -2037,9 +2037,9 @@ export const NPCS: NpcDef[] = [
     n: 'الناسك هاروكي',
     role: 'حكيم قمم يوكيتسومي الجليدية',
     story: 'مؤرخ متوحد يسكن القرية الجبلية المعزولة في يوكيتسومي ويوثّق طرق مملكة كاغيتسورو السرية.',
-    x: 128,
+    x: 384,
     y: 7.0,
-    z: -148,
+    z: -444,
     c: 0x5c5340,
     sit: 1,
     loreId: 'char_haruki',

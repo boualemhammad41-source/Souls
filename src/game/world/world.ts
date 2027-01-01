@@ -58,10 +58,10 @@ export function createWorld(mountEl: HTMLElement) {
 
   const S = new T.Scene();
 
-  const fog = new T.FogExp2(0x1b2736, 0.011);
+  const fog = new T.FogExp2(0x1b2736, 0.007);
   S.fog = fog;
   S.background = new T.Color(0x1b2736);
-  const C = new T.PerspectiveCamera(60, 1, 0.1, 420);
+  const C = new T.PerspectiveCamera(60, 1, 0.1, 720);
 
   const hemi = new T.HemisphereLight(0x8eaad0, 0x242015, 0.8);
   S.add(hemi);
@@ -149,10 +149,10 @@ export function createWorld(mountEl: HTMLElement) {
 
   const textures = createWorldTextures(rnd);
 
-  // Unified Single-Draw-Call Vertex-Colored Biome Terrain covering X:-215..185, Z:-305..185
-  const gGeo = new T.PlaneGeometry(400, 490, 140, 172);
+  // Unified Single-Draw-Call Vertex-Colored Biome Terrain covering X:-645..555, Z:-915..555
+  const gGeo = new T.PlaneGeometry(1200, 1470, 300, 368);
   gGeo.rotateX(-Math.PI / 2);
-  gGeo.translate(-15, 0, -60);
+  gGeo.translate(-45, 0, -180);
   const gPos = gGeo.attributes.position as T.BufferAttribute;
   const colors = new Float32Array(gPos.count * 3);
   for (let i = 0; i < gPos.count; i++) {
@@ -351,7 +351,7 @@ export function createWorld(mountEl: HTMLElement) {
       pl.intensity = 0;
     }
   };
-  updateLights(5, 148);
+  updateLights(15, 444);
 
   // Shrines (14 Sculptor's Idols)
   SHR.forEach(({ x, y, z }) => {
@@ -365,18 +365,18 @@ export function createWorld(mountEl: HTMLElement) {
 
   // World Secret Pickups (beads, seeds & hidden rare relics - synced with economy.ts ITEMS_DATA)
   const ITEMS = ([
-    ['b', 112, 3.2, 62],
-    ['b', 132, 3.0, -52],
-    ['b', -28, 0, 26],
-    ['g', -72, 0, -40],
-    ['g', 136, 7.0, -142],
-    ['b', -82, -6.0, -138],
-    ['g', 78, 0, 74],
-    ['b', -46, 1.6, -242],
-    ['b', -98, 0, 26],
-    ['g', -42, -3.0, -158],
-    ['r', 152, 7.0, -168],
-    ['r', -182, -3.4, 48],
+    ['b', 54, 3.4, 366],
+    ['b', 318, 7.4, 84],
+    ['b', -132, 0, 66],
+    ['g', -222, 0, -144],
+    ['g', 396, 7.0, -432],
+    ['b', -84, 0, 66],
+    ['g', 96, 3.6, -792],
+    ['b', -258, -6.0, -456],
+    ['b', -294, 0, 102],
+    ['g', -126, -3.0, -516],
+    ['r', 456, 7.0, -534],
+    ['r', -564, 0.8, 120],
   ] as const).map(([kind, x, y, z], i) => {
     const col = kind === 'b' ? 0xffc040 : kind === 'g' ? 0x66dd66 : 0xc682ff;
     const em = kind === 'b' ? 0xaa7010 : kind === 'g' ? 0x228822 : 0x6e24c8;
@@ -573,13 +573,13 @@ export function createWorld(mountEl: HTMLElement) {
   const blocked = (x: number, z: number, r: number, y = 0) => {
     if ((x - DOJO_ARENA.x) ** 2 + (z - DOJO_ARENA.z) ** 2 <= (DOJO_ARENA.r + 11) ** 2) return false;
     // Kingdom Kagetsuro Outer World Bounds
-    if (x < -204 || x > 174 || z > 174 || z < -294) return true;
+    if (x < -612 || x > 522 || z > 522 || z < -882) return true;
     // Trim corners where no region exists
-    if (x < -125 && z > 155) return true;
-    if (x < -125 && z < -45 && z > -195) return true;
-    if (x < -135 && z <= -195) return true;
-    if (x > 55 && z > 105) return true;
-    if (x > 155 && z < -195) return true;
+    if (x < -375 && z > 465) return true;
+    if (x < -375 && z < -135 && z > -585) return true;
+    if (x < -405 && z <= -585) return true;
+    if (x > 165 && z > 315) return true;
+    if (x > 465 && z < -585) return true;
 
     ensureSpatialIndex();
     const cx = Math.floor(x / GRID_CELL);

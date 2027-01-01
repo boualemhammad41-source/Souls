@@ -86,7 +86,7 @@ describe('Hayate, Tengu of the Storm (mboss_yukitsume) Boss Protocol Verificatio
     assert.equal(mb.enemy.guard, 2);
     assert.equal(mb.enemy.antiAir, true);
     assert.equal(mb.homeY, 7.0);
-    assert.deepEqual(mb.enemy.arena, [141, 170, -123, -97]);
+    assert.deepEqual(mb.enemy.arena, [451, 480, -343, -317]);
     assert.deepEqual(mb.resist, {
       burn: 1.25,
       poison: 0.8,

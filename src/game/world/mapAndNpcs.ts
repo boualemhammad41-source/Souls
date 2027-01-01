@@ -41,18 +41,18 @@ export interface NpcInstance {
 }
 
 const FOG_CELL = 18;
-const WORLD_X0 = -205;
-const WORLD_Z0 = -295;
-const WORLD_W = 380;
-const WORLD_H = 470;
+const WORLD_X0 = -615;
+const WORLD_Z0 = -885;
+const WORLD_W = 1140;
+const WORLD_H = 1410;
 
 export function createNpcInstances(w: WorldCtx, sv: SaveState) {
   const GIVE = glyph('!', '#ffd23a');
   const DONE = glyph('✓', '#8fe06a');
 
   const instances: NpcInstance[] = NPCS.map((n) => {
-    const startX = n.id === 'miko' && sv.choices.ruins === 'return_miko' ? -8 : n.x;
-    const startZ = n.id === 'miko' && sv.choices.ruins === 'return_miko' ? 128 : n.z;
+    const startX = n.id === 'miko' && sv.choices.ruins === 'return_miko' ? -24 : n.x;
+    const startZ = n.id === 'miko' && sv.choices.ruins === 'return_miko' ? 384 : n.z;
     const startY = n.y || 0;
 
     const g = w.grp(startX, startZ);
@@ -82,10 +82,10 @@ export function createNpcInstances(w: WorldCtx, sv: SaveState) {
   const relocateMiko = () => {
     const miko = instances.find((n) => n.def.id === 'miko');
     if (!miko) return;
-    miko.x = -8;
+    miko.x = -24;
     miko.y = 0;
-    miko.z = 128;
-    miko.g.position.set(-8, 0, 128);
+    miko.z = 384;
+    miko.g.position.set(-24, 0, 384);
   };
 
   const updateNpcInstances = (
@@ -190,7 +190,7 @@ export function createMapController(opts: {
     return added;
   };
   // Seed initial hamlet entry visibility so first open shows Aokiba Hamlet gate
-  revealAround(5, 148, 30);
+  revealAround(15, 444, 48);
 
   const seen = (id: string) => sv.seen.includes(id);
   const seenAt = (x: number, z: number) => seen(regionAt(x, z).id) && isCellSeen(x, z);
@@ -450,16 +450,16 @@ export function createMapController(opts: {
         drawMapMarker(c, 'story_item', X(it.x), Y(it.z), Math.max(3.4, s_ * 0.82));
       }
     });
-    if (!sv.keys.includes('opened_tsukishiro_seal_gate') && seenAt(0, -250)) {
+    if (!sv.keys.includes('opened_tsukishiro_seal_gate') && seenAt(0, -750)) {
       c.save();
       c.strokeStyle = '#ff2a4b';
       c.lineWidth = labels ? 3.5 : 2.5;
       c.beginPath();
-      c.moveTo(X(-20), Y(-250.4));
-      c.lineTo(X(20), Y(-250.4));
+      c.moveTo(X(-36), Y(-751.2));
+      c.lineTo(X(36), Y(-751.2));
       c.stroke();
       c.restore();
-      drawMapMarker(c, 'seal_gate', X(0), Y(-250.4), labels ? s_ * 1.15 : 6.4);
+      drawMapMarker(c, 'seal_gate', X(0), Y(-751.2), labels ? s_ * 1.15 : 6.4);
     }
     foes.forEach((f) => {
       const u = f.u;
@@ -522,7 +522,7 @@ export function createMapController(opts: {
 
     if (zoomMode) {
       const targetReg = (focusRegId && REG.find((r) => r.id === focusRegId)) || regionAt(P.position.x, P.position.z);
-      const pad = 20;
+      const pad = 36;
       spanX = targetReg.x1 - targetReg.x0 + pad * 2;
       spanZ = targetReg.z1 - targetReg.z0 + pad * 2;
       viewX0 = targetReg.x0 - pad;
@@ -582,7 +582,7 @@ export function createMapController(opts: {
     const b = $('big').getBoundingClientRect();
     const x = (e.clientX - b.left) / K_ + viewX0;
     const z = (e.clientY - b.top) / K_ + viewZ0;
-    const hitRadius = zoomMode ? 6.5 : 10;
+    const hitRadius = zoomMode ? 9 : 22;
     const by = (a: number, c: number) => Math.hypot(a - x, c - z) < hitRadius;
     sel = -1;
     $('go').hidden = true;
@@ -610,7 +610,7 @@ export function createMapController(opts: {
       const spotHit = SECRET_QUEST_SPOTS.find((sp) => sv.visitedSpots.includes(sp.id) && seenAt(sp.x, sp.z) && by(sp.x, sp.z));
       const scHit = SHORTCUT_DEFS.find((sc) => (seenAt(sc.x, sc.z) || seenAt(sc.toX, sc.toZ)) && by(sc.x, sc.z));
       const gpHit = zoomMode
-        ? GRAPPLE_POINTS.find((gpItem) => seenAt(gpItem.x, gpItem.z) && Math.hypot(gpItem.x - x, gpItem.z - z) < 5)
+        ? GRAPPLE_POINTS.find((gpItem) => seenAt(gpItem.x, gpItem.z) && Math.hypot(gpItem.x - x, gpItem.z - z) < 8)
         : null;
       const r = regionAt(x, z);
       if (i >= 0) {
@@ -629,7 +629,7 @@ export function createMapController(opts: {
               ? `تحدٍّ متقدّم — ${bo.u.y.n} (${done ? 'مهزوم ✓' : `ظهر بعد سقوط ${pbDef.unlockAfterMainBossName}`})`
               : bo.u.y.n + (done ? ' (مهزوم ✓)' : '')
         );
-      } else if (!sv.keys.includes('opened_tsukishiro_seal_gate') && seenAt(0, -250) && Math.abs(x) < 22 && Math.abs(z + 250.4) < 8) {
+      } else if (!sv.keys.includes('opened_tsukishiro_seal_gate') && seenAt(0, -750) && Math.abs(x) < 38 && Math.abs(z + 751.2) < 18) {
         const sc = countRegionalSeals(sv.keys || []);
         info(`حاجز القصر الإمبراطوري (مختوم): اجمع ${MAIN_BOSS_REQUIRED_SEALS} أختام من زعماء الأقاليم (${sc}/${MAIN_BOSS_REQUIRED_SEALS}).`);
       } else if (ch) {
@@ -708,10 +708,10 @@ export function createMapController(opts: {
     const p = P.position;
     const r = regionAt(p.x, p.z);
     let changed = false;
-    if ((p.x - lastFogPx) ** 2 + (p.z - lastFogPz) ** 2 > 36) {
+    if ((p.x - lastFogPx) ** 2 + (p.z - lastFogPz) ** 2 > 144) {
       lastFogPx = p.x;
       lastFogPz = p.z;
-      if (revealAround(p.x, p.z, 26)) changed = true;
+      if (revealAround(p.x, p.z, 44)) changed = true;
     }
     const add_ = <TVal>(list: TVal[], v: TVal) => {
       if (!list.includes(v)) {
@@ -746,7 +746,7 @@ export function createMapController(opts: {
       onMilestoneChange();
     }
     if (frame++ % 6 === 0) {
-      paint(miniCtx, 192, 192, (x) => 96 + (x - p.x) * 2.4, (z) => 96 + (z - p.z) * 2.4, 2.4, false);
+      paint(miniCtx, 192, 192, (x) => 96 + (x - p.x) * 1.5, (z) => 96 + (z - p.z) * 1.5, 1.5, false);
     }
   };
 

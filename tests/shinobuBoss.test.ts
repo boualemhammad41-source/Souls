@@ -84,7 +84,7 @@ describe('Lady Shinobu of Emerald Mist (mboss_takehara) Boss Protocol Verificati
     assert.equal(mb.enemy.reach, 2.0);
     assert.equal(mb.enemy.spd, 4.15);
     assert.equal(mb.enemy.phase3HpPct, 0.45);
-    assert.deepEqual(mb.enemy.arena, [-97, -71, 17, 40]);
+    assert.deepEqual(mb.enemy.arena, [-265, -239, 73, 96]);
     assert.deepEqual(mb.resist, {
       burn: 1.3,
       poison: 0.12,

@@ -89,7 +89,7 @@ describe('Shogun Kage (boss) Boss Protocol Verification', () => {
     assert.equal(mb.enemy.guard, 2);
     assert.equal(mb.enemy.antiAir, true);
     assert.equal(mb.homeY, 3.6);
-    assert.deepEqual(mb.arena, [-24, 24, -288, -254]);
+    assert.deepEqual(mb.arena, [-24, 24, -828, -794]);
     assert.deepEqual(mb.enemy.arena, KAGE_ARENA);
     assert.deepEqual(mb.resist, {
       burn: 0.7,

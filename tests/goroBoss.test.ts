@@ -121,7 +121,7 @@ describe('Main Boss 02 — Goro (oni) Full Combat Design', () => {
     assert.equal(goro.sealId, 'seal_mizunari');
     assert.equal(goro.xp, 520);
     assert.equal(goro.weaponStyle, 'oni_kanabo');
-    assert.deepEqual(goro.arena, [-42, -14, 16, 40]);
+    assert.deepEqual(goro.arena, [-98, -70, 72, 96]);
     assert.equal(goro.grappleSpots.length, 2);
 
     assert.equal(goro.enemy.hp, 290);
